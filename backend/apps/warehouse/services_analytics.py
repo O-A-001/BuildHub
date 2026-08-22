@@ -27,6 +27,8 @@ from django.db.models import Count, DecimalField, Exists, F, OuterRef, Q, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
+from apps.permissions.services import authz
+
 from .models_issues import MaterialConsumption, MaterialConsumptionLine
 from .models_stock import (
     StockBatch,
@@ -93,6 +95,9 @@ class AnalyticsQuery:
     warehouse_id: Any | None = None
     project_id: Any | None = None
     material_id: Any | None = None
+    #: Доираи авторизатсия — ``authz.project_scope_ids``. ``None`` = бе ҳад,
+    #: ``()`` = ҲЕҶ лоиҳа. Ин ``project_id``-и филтри корбар НЕСТ.
+    project_scope: tuple[Any, ...] | None = None
 
 
 def build_query(
@@ -104,6 +109,7 @@ def build_query(
     warehouse: Any = None,
     project: Any = None,
     material: Any = None,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     moment = now or timezone.now()
     return AnalyticsQuery(
@@ -115,6 +121,7 @@ def build_query(
         warehouse_id=getattr(warehouse, "pk", warehouse),
         project_id=getattr(project, "pk", project),
         material_id=getattr(material, "pk", material),
+        project_scope=project_scope,
     )
 
 
@@ -152,6 +159,30 @@ def _material_q(query: AnalyticsQuery, field: str = "material_id") -> Q:
     return Q(**{field: query.material_id}) if query.material_id is not None else Q()
 
 
+def _scope_q(query: AnalyticsQuery, field: str, *, nullable: bool = False) -> Q:
+    """Доираи АВТОРИЗАТСИЯ (на филтри ``?project=``) ҳамчун ``Q``.
+
+    *** ЧАРО ҶУДО АЗ ФИЛТРИ КОРБАР ***
+
+    Дар ин модул роҳи филтри ``?project=`` дар ҳар ҷадвал дигар аст
+    (``consumption__project_id`` дар истеъмол, ``warehouse__project_id`` дар
+    захира) ва ҷои даъвати он аллакай сатр ба сатр навишта шудааст. Доира
+    бошад ҲАМЕША ва дар ҲАР пурсиш зарур аст — бинобар ин функсияи алоҳида,
+    ки ҳеҷ пурсиши базавӣ онро фаромӯш карда наметавонад.
+
+    ``nullable=True`` барои роҳҳое, ки ба анбори БЕ лоиҳа (марказӣ) ё
+    ҳуҷҷати бе лоиҳа мерасанд — экран ҳамон сатрҳоро нишон медиҳад
+    (``project_scope_nullable`` дар viewset), пас ҷамъ низ бояд.
+    ``is not None`` ҳатмист: ``Q() | Q(isnull=True)`` доираи «бе маҳдудият»-ро
+    ба «танҳо сатрҳои бе лоиҳа» табдил медод.
+    """
+    scope = authz.project_scope_q(query.project_scope, field)
+    if nullable and query.project_scope is not None:
+        relation = field[:-3] if field.endswith("_id") else field
+        scope |= Q(**{f"{relation}__isnull": True})
+    return scope
+
+
 # =============================================================================
 # Кэш
 # =============================================================================
@@ -160,6 +191,13 @@ def stock_cache_key(query: AnalyticsQuery) -> str:
     # echo-и filters/date_* дар `_envelope`), бояд дар калид бошанд — вагарна
     # дархости дигар-филтр ҷавоби кэшшудаи филтри ПЕШИНАРО мегирад (ҳамон
     # қарордоди `procurement.summary_cache_key`).
+    # ДОИРА ҲАТМАН ҷузъи калид аст: бе он соҳиб ва мудири лоиҳа бо ҳамон
+    # филтрҳо ЯК калид медоштанд ва рақамҳои соҳиб ба мудир дода мешуданд —
+    # холигоҳе, ки на дар SQL, балки дар Redis мешавад. ``None`` (тамоми
+    # ширкат) ва ``()`` (ҳеҷ лоиҳа) ду сатри ГУНОГУН медиҳанд.
+    scope = (
+        "all" if query.project_scope is None else ",".join(sorted(map(str, query.project_scope)))
+    )
     raw = "|".join(
         (
             "warehouse-stock",
@@ -170,6 +208,7 @@ def stock_cache_key(query: AnalyticsQuery) -> str:
             str(query.warehouse_id),
             str(query.project_id),
             str(query.material_id),
+            scope,
         )
     )
     return f"warehouse:analytics:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -196,7 +235,14 @@ def stock(query: AnalyticsQuery, *, use_cache: bool = False) -> dict[str, Any]:
 
 def _stock_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     company_id = query.company_id
-    scope = _warehouse_q(query) & _material_q(query)
+    # Доира ПЕШ аз ҳар ҷамъбандӣ: ``items`` асоси ҳар шаш пурсиш аст, бинобар
+    # ин филтр як маротиба ин ҷо гузошта мешавад ва ягон ҷамъ аз он берун
+    # намемонад. ``StockItem`` лоиҳаро тавассути анбор мебинад.
+    scope = (
+        _warehouse_q(query)
+        & _material_q(query)
+        & _scope_q(query, "warehouse__project_id", nullable=True)
+    )
     items = StockItem.objects.for_company(company_id).filter(scope)
 
     # пурсиши №1: GROUP BY material + HAVING total < reorder_level (танҳо
@@ -220,7 +266,15 @@ def _stock_fresh(query: AnalyticsQuery) -> dict[str, Any]:
     )
 
     soon = query.today + dt.timedelta(days=EXPIRY_SOON_DAYS)
-    batches = StockBatch.objects.for_company(company_id).filter(_material_q(query))
+    # ``StockBatch`` на анбор дорад ва на лоиҳа — вай ба МАВОД баста аст.
+    # Доира тавассути слотҳои захираи ҳамон партия меравад: партия он вақт
+    # ба корбар дахл дорад, ки дар анбори БА Ӯ ДИДАШАВАНДА хобидааст.
+    # Филтр ҲАТМАН пеш аз ``annotate`` меистад, то ``Sum`` низ маҳз ҳамон
+    # сатрҳоро гирад (як JOIN барои ҳарду).
+    batch_scope = _material_q(query) & _scope_q(
+        query, "stock_items__warehouse__project_id", nullable=True
+    )
+    batches = StockBatch.objects.for_company(company_id).filter(batch_scope)
     # пурсиши №4: партияи OK бо мӯҳлати дар 30 рӯз мегузашта, ки ҲАНӮЗ захира
     # дорад — партияи холӣ огоҳии бардурӯғ медод.
     expiring = (
@@ -234,13 +288,19 @@ def _stock_fresh(query: AnalyticsQuery) -> dict[str, Any]:
         .filter(on_hand__gt=0)
         .count()
     )
-    quarantine = batches.filter(  # пурсиши №5
-        quality_status=StockBatch.QualityStatus.QUARANTINE
-    ).count()
+    # пурсиши №5: ``distinct`` ҳатмист — JOIN-и ``stock_items`` як партияро
+    # барои ҳар слоти он такрор мекунад.
+    quarantine = (
+        batches.filter(quality_status=StockBatch.QualityStatus.QUARANTINE).distinct().count()
+    )
 
     pending_counts = (  # пурсиши №6
         StockCount.objects.for_company(company_id)
-        .filter(_warehouse_q(query) & Q(status__in=PENDING_COUNT_STATUSES))
+        .filter(
+            _warehouse_q(query)
+            & _scope_q(query, "warehouse__project_id", nullable=True)
+            & Q(status__in=PENDING_COUNT_STATUSES)
+        )
         .count()
     )
     return {
@@ -295,7 +355,11 @@ def stock_value(query: AnalyticsQuery) -> dict[str, Any]:
     БУҶЕТИ ПУРСИШ: 2 (ҷамъи арзиш, слоти сустҳаракат).
     """
     company_id = query.company_id
-    scope = _warehouse_q(query) & _material_q(query)
+    scope = (
+        _warehouse_q(query)
+        & _material_q(query)
+        & _scope_q(query, "warehouse__project_id", nullable=True)
+    )
     if query.project_id is not None:
         scope &= Q(warehouse__project_id=query.project_id)
     items = StockItem.objects.for_company(company_id).filter(scope)
@@ -372,6 +436,9 @@ def consumption(query: AnalyticsQuery) -> dict[str, Any]:
         counted
         & _window("consumption__consumed_at__date", query)
         & _material_q(query, "issue_line__material_id")
+        # Истеъмол лоиҳаи ХУДРО дорад (FK ҳатмист) — доира мустақим аст ва
+        # сатри бе лоиҳа вуҷуд надорад, пас ``nullable`` лозим нест.
+        & _scope_q(query, "consumption__project_id")
     )
     if query.project_id is not None:
         scope &= Q(consumption__project_id=query.project_id)
@@ -430,6 +497,7 @@ def movements(query: AnalyticsQuery) -> dict[str, Any]:
     start = query.date_from or (end - dt.timedelta(days=MOVEMENT_WINDOW_DAYS - 1))
     base = StockMovement.objects.for_company(company_id).filter(
         _warehouse_q(query)
+        & _scope_q(query, "warehouse__project_id", nullable=True)
         & Q(status=StockMovement.Status.POSTED)
         & Q(posted_at__date__gte=start)
         & Q(posted_at__date__lte=end)

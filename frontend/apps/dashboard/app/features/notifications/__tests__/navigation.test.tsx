@@ -20,7 +20,10 @@ import {
   showNotificationsBell,
   visibleNotificationNavItems,
 } from "../navigation";
-import { NOTIFICATION_PERMISSIONS, notificationRoutes } from "../shared/constants";
+import {
+  NOTIFICATION_PERMISSIONS,
+  notificationRoutes,
+} from "../shared/constants";
 import { NotificationBell } from "../views/bell";
 import { resetUnreadCount } from "../shared/unreadStore";
 import { makeNotificationsAuth } from "./_support";
@@ -35,7 +38,10 @@ vi.mock("@buildhub/auth", () => ({
 }));
 
 const t = (key: string): string => translate("tg", key);
-const allow = (...codes: string[]) => (code: string) => codes.includes(code);
+const allow =
+  (...codes: string[]) =>
+  (code: string) =>
+    codes.includes(code);
 
 afterEach(() => {
   // *** ЧАРО `auth.state` ИН ҶО ТОЗА КАРДА НАМЕШАВАД ***
@@ -110,11 +116,15 @@ describe("навигатсия · гейти зангӯла", () => {
     expect(showNotificationsBell(() => false)).toBe(false);
     // Иҷозати дигари ҳамон домен низ дарро намекушояд: сарҳад маҳз
     // `notification.view`-ро талаб мекунад.
-    expect(showNotificationsBell(allow(NOTIFICATION_PERMISSIONS.managePreferences))).toBe(false);
+    expect(
+      showNotificationsBell(allow(NOTIFICATION_PERMISSIONS.managePreferences)),
+    ).toBe(false);
   });
 
   it("бо `notification.view` зангӯла ҳаст", () => {
-    expect(showNotificationsBell(allow(NOTIFICATION_PERMISSIONS.view))).toBe(true);
+    expect(showNotificationsBell(allow(NOTIFICATION_PERMISSIONS.view))).toBe(
+      true,
+    );
   });
 
   it("гейти ПЛАН вуҷуд надорад — аргументи дуюм натиҷаро иваз намекунад", () => {
@@ -134,7 +144,9 @@ describe("навигатсия · гейти зангӯла", () => {
     auth.state = makeNotificationsAuth({ notifications: { unreadCount } });
 
     const has = () => false;
-    renderWithLocale(<>{showNotificationsBell(has) ? <NotificationBell /> : null}</>);
+    renderWithLocale(
+      <>{showNotificationsBell(has) ? <NotificationBell /> : null}</>,
+    );
 
     expect(screen.queryByRole("link")).toBeNull();
     expect(unreadCount).not.toHaveBeenCalled();
@@ -145,9 +157,14 @@ describe("навигатсия · гейти зангӯла", () => {
     auth.state = makeNotificationsAuth({ notifications: { unreadCount } });
 
     const has = allow(NOTIFICATION_PERMISSIONS.view);
-    renderWithLocale(<>{showNotificationsBell(has) ? <NotificationBell /> : null}</>);
+    renderWithLocale(
+      <>{showNotificationsBell(has) ? <NotificationBell /> : null}</>,
+    );
 
-    expect(await screen.findByRole("link")).toHaveAttribute("href", NOTIFICATIONS_HOME);
+    expect(await screen.findByRole("link")).toHaveAttribute(
+      "href",
+      NOTIFICATIONS_HOME,
+    );
     await waitFor(() => expect(unreadCount).toHaveBeenCalledTimes(1));
   });
 });

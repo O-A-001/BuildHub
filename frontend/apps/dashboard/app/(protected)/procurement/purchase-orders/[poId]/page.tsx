@@ -35,13 +35,18 @@ import {
   orderActionsFor,
   panelStyle,
   procurementColors,
+  materialLabel,
+  nameResolver,
   procurementRoutes,
   shortId,
+  supplierLabel,
   useOrderDeliveries,
   useOrderSchedules,
   useProcurementError,
+  useProcurementMaterialOptions,
   useProcurementMutation,
   usePurchaseOrder,
+  useSupplierOptions,
   type OrderAction,
   type ProcurementActionSpec,
   type ProcurementColumn,
@@ -235,6 +240,15 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
   const deliveries = useOrderDeliveries(orderId);
   const schedules = useOrderSchedules(orderId);
 
+  // Ном ба ҷои порчаи UUID — `PurchaseOrderSerializer` танҳо ID медиҳад.
+  // `source_rfq`/`source_request` рақами ҳуҷҷат надоранд, то ки як дархости
+  // иловагӣ нашавад — онҳо ҳамчун ID мемонанд (ниг. ҳисобот).
+  const suppliers = useSupplierOptions();
+  const materials = useProcurementMaterialOptions();
+
+  const supplierName = nameResolver(suppliers.data?.results ?? [], supplierLabel);
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+
   const order = detail.data;
 
   if (detail.loading && order === null) return <ProcurementLoadingState rows={6} />;
@@ -257,7 +271,7 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
     {
       key: "material",
       header: t("procurement.orders.line.material"),
-      render: (row) => shortId(row.material),
+      render: (row) => materialName(row.material),
     },
     {
       key: "quantity",
@@ -316,7 +330,7 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
             <span>
               {`${t("procurement.orders.field.supplier")}: `}
               <Link href={procurementRoutes.supplier(order.supplier)} className="bhp-focusable">
-                {shortId(order.supplier)}
+                {supplierName(order.supplier)}
               </Link>
             </span>
             <span>

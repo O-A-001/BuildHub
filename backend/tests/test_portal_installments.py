@@ -513,8 +513,26 @@ def test_plan_endpoints_require_the_installments_permission(make_company, make_u
 # =============================================================================
 # 7. Вазифаҳои даврӣ (§ Celery)
 # =============================================================================
-def test_mark_overdue_installments_is_idempotent(api, make_company):
-    """Тамға идемпотентӣ аст ва огоҳиномаи ҳаррӯза такрор намешавад."""
+def test_mark_overdue_installments_is_idempotent(
+    api, make_company, django_capture_on_commit_callbacks
+):
+    """Тамға идемпотентӣ аст ва огоҳиномаи ҳаррӯза такрор намешавад.
+
+    *** ЧАРО ``django_capture_on_commit_callbacks`` ***
+
+    То ``03e1fee`` вазифаи даврӣ сатри огоҳиномаро ДАСТӢ ва ФАВРАН менавишт
+    (``apps.notifications.services.notify`` рост аз ``_notify``). Он commit
+    вайро ба ``portal.notifications.notify_customer`` гузаронд, то ёдоварии
+    қист ба почта ҳам равад — ва ``notify_customer`` сатрро ҚАСДАН дар
+    ``transaction.on_commit`` менависад (ниг. docstring-и он: ``queue_delivery``
+    ба ``notification.pk`` ниёз дорад ва worker метавонад task-ро пеш аз commit
+    гирад). Дар тести ``django_db``-и оддӣ транзаксия ҳеҷ гоҳ commit намешавад,
+    бинобар ин callback бе ин менеджер УМУМАН иҷро намешавад.
+
+    Ҳадди санҷиш паст НАШУД: ҳамон «як сатр ва танҳо як сатр» талаб мешавад —
+    танҳо акнун он ҷое санҷида мешавад, ки маҳсулот воқеан менависад. Ҳамон
+    намуна дар ``test_portal_notifications_delivery.py`` аст.
+    """
     from django.utils import timezone
 
     from apps.notifications.models import Notification
@@ -553,7 +571,8 @@ def test_mark_overdue_installments_is_idempotent(api, make_company):
 
     # 40 рӯз баъдтар сатри якум мӯҳлаташро гузаронд.
     future = timezone.now() + dt.timedelta(days=40)
-    first = mark_overdue_installments(now=future.isoformat())
+    with django_capture_on_commit_callbacks(execute=True):
+        first = mark_overdue_installments(now=future.isoformat())
     assert first["processed"] == 1
     assert first["notified"] == 1
     assert (
@@ -564,7 +583,8 @@ def test_mark_overdue_installments_is_idempotent(api, make_company):
     )
 
     # Иҷрои ТАКРОРИИ ҳамон рӯз: сатр дигар номзад нест ва огоҳиномаи дуюм нест.
-    second = mark_overdue_installments(now=future.isoformat())
+    with django_capture_on_commit_callbacks(execute=True):
+        second = mark_overdue_installments(now=future.isoformat())
     assert second["processed"] == 0
     assert (
         Notification.objects.filter(
@@ -574,7 +594,17 @@ def test_mark_overdue_installments_is_idempotent(api, make_company):
     )
 
 
-def test_notify_installments_due_soon_uses_a_seven_day_window(api, make_company):
+def test_notify_installments_due_soon_uses_a_seven_day_window(
+    api, make_company, django_capture_on_commit_callbacks
+):
+    """Тиреза 7 рӯз аст ва ҳамон рӯз огоҳиномаи дуюм намесозад.
+
+    ``django_capture_on_commit_callbacks`` барои ҳамон сабабе, ки дар
+    ``test_mark_overdue_installments_is_idempotent`` шарҳ дода шуд: пас аз
+    ``03e1fee`` сатр аз ``transaction.on_commit`` меояд. Ин ҷо он ДУ КОР
+    мекунад — ҳам сатрро намоён мекунад, ҳам дафтари идемпотентиро зинда
+    мегардонад: даъвати такрорӣ маҳз ҳамон сатри навишташударо мебинад.
+    """
     from django.utils import timezone
 
     from apps.notifications.models import Notification
@@ -605,16 +635,19 @@ def test_notify_installments_due_soon_uses_a_seven_day_window(api, make_company)
     services_installment.activate_plan(plan=plan, expected_version=plan.row_version, actor=owner)
 
     # Тирезаи ПЕШФАРЗ 7 рӯз аст — қисти 30-рӯза ба он намедарояд.
-    assert notify_installments_due_soon()["notified"] == 0
+    with django_capture_on_commit_callbacks(execute=True):
+        assert notify_installments_due_soon()["notified"] == 0
 
     # 【ЧАРО ``days``, НА ``now``】Дафтари идемпотентӣ тирезаи худро аз
     # ``moment`` мешуморад, вале ``Notification.created_at`` вақти ВОҚЕИИ
     # база аст. Ҷаҳиш ба оянда бо ``now=`` сатри навишташударо аз тиреза
     # берун мемонд ва тест дедупликатсияи ВОҚЕИРО санҷида наметавонист.
     # Васеъ кардани тиреза ҳамон роҳро бе сафари вақт месанҷад.
-    assert notify_installments_due_soon(days=35)["notified"] == 1
+    with django_capture_on_commit_callbacks(execute=True):
+        assert notify_installments_due_soon(days=35)["notified"] == 1
     # Такрори ҳамон рӯз огоҳиномаи дуюм намесозад.
-    assert notify_installments_due_soon(days=35)["notified"] == 0
+    with django_capture_on_commit_callbacks(execute=True):
+        assert notify_installments_due_soon(days=35)["notified"] == 0
     assert (
         Notification.objects.filter(
             company=company, recipient=alice.user, type="portal.installment.due_soon"

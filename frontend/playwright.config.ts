@@ -46,8 +46,12 @@ function assertSameOrigin(): void {
   // same-origin аст, пас ҳеҷ чиз санҷиданӣ нест. Ин ҷо `new URL(...)` бе base
   // бо `TypeError: Invalid URL` меафтод ва тамоми suite-ро дар лаҳзаи хондани
   // config мекушт — на дар як тест, балки ҳама якбора.
-  const rawApiBase = match[1].trim();
-  if (rawApiBase.startsWith("/")) return;
+  // `match[1]` таҳти `noUncheckedIndexedAccess` метавонад `undefined` бошад:
+  // regex гурӯҳи ҷамъоварӣ дорад, вале навъ инро намедонад. Муҳофиз арзон аст
+  // ва хондани конфигро бехатар мекунад — хато дар ин ҷо тамоми suite-ро дар
+  // лаҳзаи боркунӣ мекушад, на як тестро.
+  const rawApiBase = match[1]?.trim();
+  if (!rawApiBase || rawApiBase.startsWith("/")) return;
 
   const apiOrigin = new URL(rawApiBase).origin;
   const pageOrigin = new URL(baseURL).origin;

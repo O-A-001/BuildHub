@@ -32,9 +32,10 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import lock_and_check, parse_expected_version
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -99,6 +100,16 @@ class ProjectScopedMixin:
         project = Project.objects.for_company(company).filter(pk=self.kwargs["project_id"]).first()
         if project is None:
             raise err.ConstructionProjectNotFound()
+        # *** ДАРВОЗАИ ЯГОНАИ ДОИРАИ ЛОИҲА БАРОИ ТАМОМИ 5.2 ***
+        # Ҷадвал, сатрҳо, marra, вобастагиҳо ва baseline лоиҳаро аз URL
+        # мегиранд, на аз ``get_queryset`` — филтри ``ProjectScopedViewSetMixin``
+        # ба онҳо ҲЕҶ ГОҲ намерасад. Ҳамаи ~20 амалиёти ``SCHEDULE_URLPATTERNS``
+        # маҳз аз ҳамин як функсия мегузаранд, бинобар ин доира ин ҷо як бор
+        # гузошта мешавад ва ҳеҷ роҳи гурез намемонад.
+        # Ҷавоб ҳамон ``ConstructionProjectNotFound`` аст, ки барои лоиҳаи
+        # набуда: 403 худаш мавҷудияти лоиҳаро тасдиқ мекард.
+        if not authz.project_in_scope(getattr(self.request, "membership", None), project.pk):
+            raise err.ConstructionProjectNotFound()
         self._project_cache = project
         return project
 
@@ -128,11 +139,15 @@ def _schedule_payload(schedule: ConstructionSchedule) -> dict[str, Any]:
 class ProjectScheduleViewSet(ProjectScopedMixin, viewsets.ViewSet):
     """Ҷадвали як лоиҳа — сохтан, навсозӣ, ҳолат ва critical path."""
 
-    # `queryset` танҳо барои `drf-spectacular` аст: `router.register("schedules")`
-    # роҳи `schedules/{id}/`-и detail месозад, вале ин ViewSet-и оддӣ queryset
-    # надорад, бинобар ин генератори схема навъи `id`-ро дарёфта наметавонист
-    # («could not derive type of path parameter»). Бо ин атрибут вай навъи UUID-ро
-    # аз калиди аслии модел мегирад. Роҳҳои ҲАҚИҚӢ дар `SCHEDULE_URLPATTERNS`-анд.
+    # `queryset` танҳо барои `drf-spectacular` аст — ин ViewSet-и оддӣ аст ва
+    # генератори схема бе он навъи параметрҳои роҳро дарёфта наметавонад
+    # («could not derive type of path parameter»). Бо ин атрибут вай навъи
+    # UUID-ро аз калиди аслии модел мегирад.
+    #
+    # ЭЗОҲ: пештар ин шарҳ ба `router.register("schedules")` ишора мекард. Он
+    # сабт ХОРИҶ ШУД (ниг. `urls.py`, банди 5.2): роҳи ҳамвори `schedules/{id}/`
+    # `project_id` надошт ва ҳамеша 500 медод. Роҳҳои ЯГОНАИ ҳақиқӣ дар
+    # `SCHEDULE_URLPATTERNS`-и поёнанд ва ҳамаашон `projects/{project_id}/…`.
     queryset = ConstructionSchedule.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION
@@ -615,9 +630,18 @@ def _calendar_integrity_guard() -> Iterator[None]:
         raise mapped from exc
 
 
-class WorkingCalendarViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkingCalendarViewSet(
+    ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Тақвимҳои корӣ ва рӯзҳои истиснои онҳо."""
 
+    #: ``WorkingCalendar.project`` ИХТИЁРӢ аст (``null=True``): тақвими бе
+    #: лоиҳа тақвими УМУМИШИРКАТӢ аст (иди миллӣ, рӯзи истироҳат) ва ҳар
+    #: лоиҳа онро мерос мегирад. Аз ин рӯ ``nullable`` — вагарна мудири лоиҳа
+    #: тақвими асосии ширкатро гум мекард ва ҷадвали ӯ рӯзҳои иди миллиро
+    #: корӣ мешумурд.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
     queryset = WorkingCalendar.objects.all()
     serializer_class = WorkingCalendarWriteSerializer
     detail_serializer_class = WorkingCalendarSerializer

@@ -38,6 +38,12 @@ export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
 export interface PurchaseOrderLine extends ProcurementAuditFields {
   id: UUID;
   order: UUID;
+  /**
+   * Коди хароҷот ИХТИЁРӢ аст: фармоиши кӯҳна бе он навишта шудааст ва хариди
+   * хоҷагии умумӣ онро надорад — ниг. `models_orders.py:151` (`null=True`) ва
+   * `serializers_orders.py:67` (`required=False, allow_null=True`).
+   */
+  cost_code: UUID | null;
   material: UUID;
   quantity: DecimalString;
   unit: UUID;
@@ -51,6 +57,8 @@ export interface PurchaseOrderLine extends ProcurementAuditFields {
 
 /** Сатр дар дохили create-и PO (`PurchaseOrderLineNestedSerializer`). */
 export interface PurchaseOrderLineNestedBody {
+  /** Ниг. `PurchaseOrderLine.cost_code` — навишта мешавад, ҳатмӣ нест. */
+  cost_code?: UUID | null;
   material: UUID;
   quantity: DecimalString;
   unit: UUID;

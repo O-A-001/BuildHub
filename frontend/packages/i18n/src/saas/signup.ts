@@ -29,6 +29,45 @@ export const signup: SaasNamespace = {
     "saas.signup.step.workspace": "Корфазо",
     "saas.signup.step.plan": "План",
     "saas.signup.step.confirm": "Тасдиқ",
+    "saas.signup.step.verify": "Тасдиқи почта",
+
+    // --- қадами ШАШУМ: тасдиқи email (Phase 19) ---
+    //
+    // *** ЧАРО ИН ҚАДАМ УМУМАН ҲАСТ ***
+    // `require_verified_email` ЯГОНА ҳалқаро мебандад — даъвати одамони нав.
+    // То ин қадам ҳеҷ саҳифа рамзи тасдиқро намепурсид, яъне ҳар ширкати аз
+    // signup омада ҳеҷ гоҳ корманд илова карда наметавонист. Дарвоза мулоим
+    // аст, бинобар ин қадам ГУЗАРОНДАШАВАНДА мемонад: мизи корӣ бе тасдиқ низ
+    // кушода мешавад.
+    "saas.signup.verify.title": "Почтаи худро тасдиқ кунед",
+    "saas.signup.verify.subtitle":
+      "Мо ба почтаи шумо рамзи шашрақама фиристодем. То тасдиқ шумо ба мизи корӣ дастрасӣ доред, вале ҳамкоронро даъват карда наметавонед.",
+    "saas.signup.verify.sentTo": "Рамз фиристода шуд ба",
+    "saas.signup.verify.code": "Рамзи тасдиқ",
+    "saas.signup.verify.codeHint": "Рамзро аз мактуб нусхабардорӣ кунед ё ба линки мактуб гузаред.",
+    "saas.signup.verify.submit": "Тасдиқ кардан",
+    "saas.signup.verify.submitting": "Санҷида истодааст…",
+    "saas.signup.verify.resend": "Рамзро аз нав фиристед",
+    "saas.signup.verify.resending": "Фиристода истодааст…",
+    // Ҷавоби сервер барои ҳисоби НАБУДА ҳамон аст — матн набояд мавҷудияти
+    // ҳисобро тасдиқ кунад.
+    "saas.signup.verify.resent": "Агар чунин ҳисоб бошад, рамзи нав фиристода шуд.",
+    "saas.signup.verify.success": "Почта тасдиқ шуд. Акнун шумо ҳамкоронро даъват карда метавонед.",
+    "saas.signup.verify.later": "Баъдтар тасдиқ мекунам",
+    "saas.signup.verify.toDashboard": "Ба мизи корӣ",
+    "saas.signup.verify.error.required": "Рамзи тасдиқро нависед.",
+    "saas.signup.verify.error.email_verification_invalid":
+      "Рамз нодуруст аст. Рамзро аз мактуби охирин нависед.",
+    "saas.signup.verify.error.email_verification_expired":
+      "Мӯҳлати рамз гузашт. Тугмаи «Рамзро аз нав фиристед»-ро пахш кунед.",
+    "saas.signup.verify.error.otp_blocked":
+      "Кӯшишҳо аз ҳад зиёд шуданд ва рамз баста шуд. Рамзи навро дархост кунед.",
+    "saas.signup.verify.error.rate_limited": "Хеле зиёд кӯшиш; чанд дақиқа интизор шавед.",
+    "saas.signup.verify.error.otp_rate_limited": "Хеле барвақт; каме интизор шавед.",
+    "saas.signup.verify.error.failed": "Тасдиқ нашуд. Каме дертар аз нав кӯшиш кунед.",
+    "saas.signup.verify.error.missingEmail":
+      "Почтаи ҳисобро нависед — линки мактуб онро надошт.",
+    "saas.signup.verify.email": "Почтаи электронӣ",
 
     // --- майдонҳо ---
     "saas.signup.field.firstName": "Ном",
@@ -73,11 +112,6 @@ export const signup: SaasNamespace = {
     "saas.signup.error.signup_plan_invalid": "Плани интихобшуда дигар дастрас нест.",
     "saas.signup.error.plansUnavailable": "Рӯйхати планҳо бор нашуд.",
     "saas.signup.error.plansEmpty": "Ҳозир ягон плани оммавӣ вуҷуд надорад.",
-
-    // --- тасдиқи почта ---
-    "saas.signup.verify.title": "Почтаи худро тасдиқ кунед",
-    "saas.signup.verify.hint":
-      "Мо ба почтаи шумо рамз фиристодем. То тасдиқ шудан даъвати ҳамкорон баста мемонад.",
   },
 
   ru: {
@@ -91,6 +125,36 @@ export const signup: SaasNamespace = {
     "saas.signup.step.workspace": "Пространство",
     "saas.signup.step.plan": "План",
     "saas.signup.step.confirm": "Подтверждение",
+    "saas.signup.step.verify": "Подтверждение почты",
+
+    // --- шестой шаг: подтверждение email (Phase 19) — см. блок `tg` ---
+    "saas.signup.verify.title": "Подтвердите свою почту",
+    "saas.signup.verify.subtitle":
+      "Мы отправили на вашу почту шестизначный код. До подтверждения рабочий стол открыт, но приглашать коллег нельзя.",
+    "saas.signup.verify.sentTo": "Код отправлен на",
+    "saas.signup.verify.code": "Код подтверждения",
+    "saas.signup.verify.codeHint": "Скопируйте код из письма или перейдите по ссылке из него.",
+    "saas.signup.verify.submit": "Подтвердить",
+    "saas.signup.verify.submitting": "Проверяем…",
+    "saas.signup.verify.resend": "Отправить код заново",
+    "saas.signup.verify.resending": "Отправляем…",
+    "saas.signup.verify.resent": "Если такая учётная запись существует, новый код отправлен.",
+    "saas.signup.verify.success": "Почта подтверждена. Теперь вы можете приглашать коллег.",
+    "saas.signup.verify.later": "Подтвержу позже",
+    "saas.signup.verify.toDashboard": "На рабочий стол",
+    "saas.signup.verify.error.required": "Введите код подтверждения.",
+    "saas.signup.verify.error.email_verification_invalid":
+      "Код неверный. Введите код из последнего письма.",
+    "saas.signup.verify.error.email_verification_expired":
+      "Срок действия кода истёк. Нажмите «Отправить код заново».",
+    "saas.signup.verify.error.otp_blocked":
+      "Слишком много попыток, код заблокирован. Запросите новый.",
+    "saas.signup.verify.error.rate_limited": "Слишком много попыток; подождите несколько минут.",
+    "saas.signup.verify.error.otp_rate_limited": "Слишком рано; немного подождите.",
+    "saas.signup.verify.error.failed": "Подтвердить не удалось. Повторите чуть позже.",
+    "saas.signup.verify.error.missingEmail":
+      "Укажите почту учётной записи — в ссылке из письма её не было.",
+    "saas.signup.verify.email": "Эл. почта",
 
     "saas.signup.field.firstName": "Имя",
     "saas.signup.field.lastName": "Фамилия",
@@ -130,10 +194,6 @@ export const signup: SaasNamespace = {
     "saas.signup.error.signup_plan_invalid": "Выбранный план больше недоступен.",
     "saas.signup.error.plansUnavailable": "Список планов не загрузился.",
     "saas.signup.error.plansEmpty": "Сейчас нет ни одного публичного плана.",
-
-    "saas.signup.verify.title": "Подтвердите почту",
-    "saas.signup.verify.hint":
-      "Мы отправили код на вашу почту. До подтверждения приглашение коллег недоступно.",
   },
 
   en: {
@@ -147,6 +207,36 @@ export const signup: SaasNamespace = {
     "saas.signup.step.workspace": "Workspace",
     "saas.signup.step.plan": "Plan",
     "saas.signup.step.confirm": "Confirm",
+    "saas.signup.step.verify": "Verify email",
+
+    // --- sixth step: email verification (Phase 19) — see the `tg` block ---
+    "saas.signup.verify.title": "Confirm your email",
+    "saas.signup.verify.subtitle":
+      "We sent a six-digit code to your inbox. Until you confirm it the workspace stays open, but you cannot invite colleagues.",
+    "saas.signup.verify.sentTo": "Code sent to",
+    "saas.signup.verify.code": "Confirmation code",
+    "saas.signup.verify.codeHint": "Copy the code from the email or follow the link it contains.",
+    "saas.signup.verify.submit": "Confirm",
+    "saas.signup.verify.submitting": "Checking…",
+    "saas.signup.verify.resend": "Send the code again",
+    "saas.signup.verify.resending": "Sending…",
+    "saas.signup.verify.resent": "If such an account exists, a new code has been sent.",
+    "saas.signup.verify.success": "Email confirmed. You can now invite colleagues.",
+    "saas.signup.verify.later": "I will confirm later",
+    "saas.signup.verify.toDashboard": "Go to the workspace",
+    "saas.signup.verify.error.required": "Enter the confirmation code.",
+    "saas.signup.verify.error.email_verification_invalid":
+      "The code is wrong. Use the code from the latest email.",
+    "saas.signup.verify.error.email_verification_expired":
+      "The code has expired. Press “Send the code again”.",
+    "saas.signup.verify.error.otp_blocked":
+      "Too many attempts, so the code is blocked. Request a new one.",
+    "saas.signup.verify.error.rate_limited": "Too many attempts; wait a few minutes.",
+    "saas.signup.verify.error.otp_rate_limited": "Too soon; wait a moment.",
+    "saas.signup.verify.error.failed": "Confirmation failed. Try again shortly.",
+    "saas.signup.verify.error.missingEmail":
+      "Enter the account email — the link did not carry it.",
+    "saas.signup.verify.email": "Email",
 
     "saas.signup.field.firstName": "First name",
     "saas.signup.field.lastName": "Last name",
@@ -186,9 +276,5 @@ export const signup: SaasNamespace = {
     "saas.signup.error.signup_plan_invalid": "The selected plan is no longer available.",
     "saas.signup.error.plansUnavailable": "The plan list failed to load.",
     "saas.signup.error.plansEmpty": "There is no public plan at the moment.",
-
-    "saas.signup.verify.title": "Confirm your email",
-    "saas.signup.verify.hint":
-      "We sent a code to your email. Inviting colleagues stays locked until it is confirmed.",
   },
 };

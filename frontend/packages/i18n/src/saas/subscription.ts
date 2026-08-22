@@ -55,13 +55,31 @@ export const subscription: SaasNamespace = {
     "saas.subscription.none": "Ширкат обуна надорад",
     "saas.subscription.noneHint": "Барои кушодани модулҳо планро интихоб кунед.",
 
-    // --- бекоркунӣ ---
+    // --- бекоркунӣ ва барқарорсозӣ ---
+    //
+    // *** ЧАРО ДУ РОҲИ ҶУДОИ БЕКОРКУНӢ МАТНИ ҶУДО ДОРАД ***
+    // `at_period_end=true` (пешфарзи backend) обунаро ҲОЗИР зинда мемонад ва
+    // танҳо парчам мегузорад; `at_period_end=false` дастрасиро дар ҳамон лаҳза
+    // мебандад ва рӯзҳои пардохтшуда месӯзанд. Як матн барои ҳарду маънои
+    // амалиро нобуд мекард — маҳз ҳамон домест, ки `services_subscription.cancel`
+    // онро ошкоро тавсиф мекунад.
+    "saas.subscription.lifecycle": "Идораи обуна",
     "saas.subscription.cancel": "Бекор кардани обуна",
     "saas.subscription.cancelTitle": "Бекор кардани обуна",
     "saas.subscription.cancelHint":
       "Дастрасӣ то анҷоми давраи пардохтшуда кор мекунад, баъд қатъ мешавад.",
     "saas.subscription.cancelReason": "Сабаби бекоркунӣ",
+    "saas.subscription.cancelReasonHint":
+      "Сабаб дар журнали обуна нигоҳ дошта мешавад — бе он ҳисоботи бекоркунӣ холӣ мемонад.",
+    "saas.subscription.cancelImmediate": "Дастрасиро ҳамин лаҳза қатъ кун",
+    "saas.subscription.cancelImmediateHint":
+      "Рӯзҳои боқимондаи давраи пардохтшуда месӯзанд ва пул баргардонида намешавад.",
+    "saas.subscription.cancelScheduled":
+      "Бекоркунӣ қабул шуд. Дастрасӣ то анҷоми давраи пардохтшуда кор мекунад.",
     "saas.subscription.resume": "Барқарор кардани обуна",
+    "saas.subscription.resumeHint":
+      "Бекоркунӣ бардошта мешавад ва обуна дар охири давра муқаррарӣ нав мешавад.",
+    "saas.subscription.resumeDone": "Обуна барқарор шуд — бекоркунӣ бардошта шуд.",
 
     // --- мӯҳлати санҷишӣ ---
     "saas.trial.title": "Мӯҳлати санҷишӣ",
@@ -106,12 +124,23 @@ export const subscription: SaasNamespace = {
     "saas.subscription.none": "У компании нет подписки",
     "saas.subscription.noneHint": "Выберите план, чтобы открыть модули.",
 
+    "saas.subscription.lifecycle": "Управление подпиской",
     "saas.subscription.cancel": "Отменить подписку",
     "saas.subscription.cancelTitle": "Отмена подписки",
     "saas.subscription.cancelHint":
       "Доступ сохранится до конца оплаченного периода, затем будет закрыт.",
     "saas.subscription.cancelReason": "Причина отмены",
+    "saas.subscription.cancelReasonHint":
+      "Причина сохраняется в журнале подписки — без неё отчёт по отменам остаётся пустым.",
+    "saas.subscription.cancelImmediate": "Закрыть доступ прямо сейчас",
+    "saas.subscription.cancelImmediateHint":
+      "Оставшиеся дни оплаченного периода сгорают, деньги не возвращаются.",
+    "saas.subscription.cancelScheduled":
+      "Отмена принята. Доступ работает до конца оплаченного периода.",
     "saas.subscription.resume": "Возобновить подписку",
+    "saas.subscription.resumeHint":
+      "Отмена снимается, и подписка продлевается в конце периода как обычно.",
+    "saas.subscription.resumeDone": "Подписка возобновлена — отмена снята.",
 
     "saas.trial.title": "Пробный период",
     "saas.trial.daysLeft": "Осталось дней",
@@ -155,12 +184,23 @@ export const subscription: SaasNamespace = {
     "saas.subscription.none": "The company has no subscription",
     "saas.subscription.noneHint": "Choose a plan to unlock the modules.",
 
+    "saas.subscription.lifecycle": "Manage the subscription",
     "saas.subscription.cancel": "Cancel subscription",
     "saas.subscription.cancelTitle": "Cancel the subscription",
     "saas.subscription.cancelHint":
       "Access stays until the end of the paid period, then it is closed.",
     "saas.subscription.cancelReason": "Cancellation reason",
+    "saas.subscription.cancelReasonHint":
+      "The reason is stored in the subscription log — without it the cancellation report stays empty.",
+    "saas.subscription.cancelImmediate": "Close access right now",
+    "saas.subscription.cancelImmediateHint":
+      "The remaining days of the paid period are lost and no money is returned.",
+    "saas.subscription.cancelScheduled":
+      "The cancellation is accepted. Access works until the end of the paid period.",
     "saas.subscription.resume": "Resume subscription",
+    "saas.subscription.resumeHint":
+      "The cancellation is lifted and the subscription renews at the end of the period as usual.",
+    "saas.subscription.resumeDone": "The subscription is resumed — the cancellation is lifted.",
 
     "saas.trial.title": "Trial",
     "saas.trial.daysLeft": "Days left",

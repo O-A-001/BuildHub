@@ -121,6 +121,8 @@ export const PLATFORM_MEMBERS_ROOT = `${PLATFORM_ROOT}members/`;
 
 /** `GET /api/v1/platform/audit/` — `platform.audit_view`. */
 export const PLATFORM_AUDIT_ROOT = `${PLATFORM_ROOT}audit/`;
+/** `GET /api/v1/platform/audit/actions/` — ҳамон дарвозаи `platform.audit_view`. */
+export const PLATFORM_AUDIT_ACTIONS = `${PLATFORM_ROOT}audit/actions/`;
 
 /** `GET|POST /api/v1/platform/support-sessions/…` — `platform.impersonate`. */
 export const PLATFORM_SUPPORT_SESSIONS_ROOT = `${PLATFORM_ROOT}support-sessions/`;
@@ -154,7 +156,9 @@ export const PLATFORM_INVOICES_ROOT = `${PLATFORM_ROOT}invoices/`;
 export const PLATFORM_PAYMENTS_ROOT = `${PLATFORM_ROOT}payments/`;
 
 /**
- * `/api/v1/platform/operations/…` — `platform.operations_view` (Phase 17.6).
+ * `/api/v1/platform/operations/…` — ХОНИШ бо `platform.operations_view`
+ * (Phase 17.6), вале `task-failures/{id}/resolve/` бо коди ҶУДОи
+ * `platform.operations_manage` (`billing` онро НАДОРАД).
  *
  * Реша, на роҳи пурра: панҷ зерроҳ дорад (`""`, `attention/`, `health/`,
  * `webhook-deliveries/`, `notification-deliveries/`, `task-failures/`) ва
@@ -203,6 +207,14 @@ export const PLATFORM_BILLING_SUMMARY_ROOT = `${PLATFORM_ROOT}billing/summary/`;
  * `mark-paid` ҚАСДАН НЕСТ: ҳисобнома тавассути сабти ПАРДОХТ пардохта
  * мешавад, на бо байрақи дастӣ.
  *
+ * *** СЕ АМАЛИ P0-2 ***
+ * `confirm`, `reject`, `refund` — қарори ОПЕРАТОР дар бораи эъломияи
+ * пардохти муштарӣ. `services_billing` ҳар се сервисро аз аввал дошт ва
+ * docstring-и он ошкоро менавишт, ки сарҳади онҳо ба `platform_admin`
+ * тааллуқ дорад — вале он ҷо сохта нашуда буд ва `confirm` 404 медод. Дар
+ * якҷоягӣ бо занҷири dunning ин маънои онро дошт, ки муштарӣ метавонист
+ * БОЗДОШТА шавад, гарчанде пулаш ба бонк расида буд.
+ *
  * ДИҚҚАТ: ҳеҷ шарҳи ДОХИЛӢ дар литерали массив набошад — `tsConstArray`-и
  * тести қарордод бо `split(",")` кор мекунад ва матни шарҳро ҳамчун унсур
  * мехонад.
@@ -218,6 +230,9 @@ export const PLATFORM_ACTIONS = [
   "issue",
   "void",
   "resolve",
+  "confirm",
+  "reject",
+  "refund",
 ] as const;
 
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];

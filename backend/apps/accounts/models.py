@@ -50,8 +50,23 @@ class UserManager(models.Manager["User"]):
 
 class User(AbstractBaseUser, PermissionsMixin):
     class Language(models.TextChoices):
+        """Забони афзалиятноки корбар — манбаи ҲАҚИҚАТи зинаи 2-и ``resolve_locale``.
+
+        ``en`` дар ин ҷо НАБУД, ва ин камбудии воқеӣ буд, на интихоби тарҳ:
+        маҳсулот се забон дорад (``apps.common.locale.LOCALES``,
+        ``packages/i18n``-и frontend, ``docs/ARCHITECTURE_TJ.md``), интихобкунаки
+        забони dashboard ҳар серо нишон медиҳад, вале профили корбар англисиро
+        нигоҳ дошта НАМЕТАВОНИСТ. Натиҷа: корбари англисӣ ҳар бор пас аз вуруд
+        ба тоҷикӣ бармегашт, зеро зинаи «забони корбар» барои ӯ ҳеҷ гоҳ ``en``
+        намедод.
+
+        Рӯйхат бо ``LOCALES`` баробар нигоҳ дошта мешавад ва тест мувофиқатро
+        месанҷад — вагарна забони чорум ин ҷо хомӯшона фаромӯш мешуд.
+        """
+
         TAJIK = "tg", "Тоҷикӣ"
         RUSSIAN = "ru", "Русский"
+        ENGLISH = "en", "English"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)

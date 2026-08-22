@@ -20,7 +20,10 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from apps.common import exceptions as err
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 
 from .models_qualification import (
@@ -290,10 +293,12 @@ class QualificationRequirementSerializer(serializers.ModelSerializer):
         from apps.equipment.models_equipment import EquipmentCategory
         from apps.projects.models import Project
 
-        fields["construction_task"] = TenantPrimaryKeyRelatedField(
-            ConstructionTask, required=False, allow_null=True
+        fields["construction_task"] = ProjectScopedPrimaryKeyRelatedField(
+            ConstructionTask, project_field="project_id", required=False, allow_null=True
         )
-        fields["project"] = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
+        fields["project"] = ProjectScopedPrimaryKeyRelatedField(
+            Project, project_field="id", required=False, allow_null=True
+        )
         fields["equipment_category"] = TenantPrimaryKeyRelatedField(
             EquipmentCategory, required=False, allow_null=True
         )

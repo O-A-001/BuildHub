@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 export default function LoginPage() {
@@ -107,6 +108,19 @@ export default function LoginPage() {
         <p className="muted">
           <Link href="/reset-password">{t("customerPortal.auth.login.forgotPassword")}</Link>
         </p>
+
+        {/*
+          *** ЧАРО ЗАБОН МАҲЗ ИН ҶО ***
+          Интихобкунанда то ин мавҷ ТАНҲО дар `(portal)/layout.tsx` буд — паси
+          вуруд. Харидори русзабон, ки истиноди даъватро мекушояд, ҳамин
+          саҳифаро мебинад ва то ворид шудан забонро иваз карда наметавонист:
+          барои расидан ба интихобкунанда бояд аввал ҳамин формаи нофаҳморо
+          мехонд. Бе сессия `setLocale` танҳо ба `localStorage` менависад —
+          ҳеҷ дархост лозим нест.
+        */}
+        <div className="field">
+          <LocaleSwitcher id="portal-login-locale" testId="portal-login-locale-switcher" />
+        </div>
       </form>
     </div>
   );

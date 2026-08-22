@@ -336,15 +336,53 @@ def notify_customer(
 #: Реестри ДУЮМ низ сохта НАШУД — ин ду сатри константа аст, на луғати қолаб.
 #: Ҳамон қарори ``tasks.send_invitation_email``-и даъвати КОРМАНД, ки матни
 #: худро низ дар ҷои даъват нигоҳ медорад. Ниг. «Қарзи ошкор» дар ҳисобот.
-INVITE_EMAIL_SUBJECT: Final = "BuildHub — даъват ба кабинети муштарӣ ({company_name})"
-INVITE_EMAIL_BODY: Final = (
-    "Салом!\n\n"
-    "Ширкати «{company_name}» барои шумо кабинети муштариро дар BuildHub кушод.\n"
-    "Барои гузоштани парол ва фаъол кардани дастрасӣ ин истинодро кушоед:\n\n"
-    "{activation_url}\n\n"
-    "Истинод то {expires_at} эътибор дорад ва ЯК БОР кор мекунад.\n"
-    "Агар шумо ин даъватро интизор набудед, ин мактубро нодида гиред.\n"
-)
+#: 【ЧАРО АКНУН СЕ ЗАБОН】Ин ЯКУМИН мактубест, ки муштарӣ аз BuildHub мебинад —
+#: пеш аз он ки ӯ ҳисоб, кабинет ё ягон танзимот дошта бошад. Матни танҳо
+#: тоҷикӣ маънои онро дошт, ки муштарии русзабон аввалин таассуроти худро дар
+#: забони бегона мегирад ва ҳеҷ роҳи ислоҳ надорад: интихобкунаки забон танҳо
+#: ПАС аз фаъолсозӣ пайдо мешавад.
+#:
+#: Забон аз ``CustomerProfile.preferred_language``-и ХУДИ ӮСТ — корманд онро
+#: ҳангоми сохтани муштарӣ мегузорад — ва набудани он ба забони ШИРКАТ
+#: мефарояд. Ҳамон занҷири ``common.locale.locale_for_recipient``.
+#:
+#: 【ЧАРО РЕЕСТРИ ҚОЛАБ НЕ】``notifications.templates`` ба ``EmailTemplate``
+#: баста аст ва даъватнома он ҷо код надорад. Илова кардани коди даҳум
+#: реестрро ба хотири ДУ сатр васеъ мекард; се сатри константа дар ҷои даъват
+#: ҳамон қарорест, ки ``tasks.send_invitation_email``-и даъвати КОРМАНД дорад.
+INVITE_EMAIL_TEXTS: Final[dict[str, tuple[str, str]]] = {
+    "tg": (
+        "BuildHub — даъват ба кабинети муштарӣ ({company_name})",
+        "Салом!\n\n"
+        "Ширкати «{company_name}» барои шумо кабинети муштариро дар BuildHub кушод.\n"
+        "Барои гузоштани парол ва фаъол кардани дастрасӣ ин истинодро кушоед:\n\n"
+        "{activation_url}\n\n"
+        "Истинод то {expires_at} эътибор дорад ва ЯК БОР кор мекунад.\n"
+        "Агар шумо ин даъватро интизор набудед, ин мактубро нодида гиред.\n",
+    ),
+    "ru": (
+        "BuildHub — приглашение в кабинет клиента ({company_name})",
+        "Здравствуйте!\n\n"
+        "Компания «{company_name}» открыла для вас кабинет клиента в BuildHub.\n"
+        "Чтобы задать пароль и активировать доступ, перейдите по ссылке:\n\n"
+        "{activation_url}\n\n"
+        "Ссылка действует до {expires_at} и срабатывает ОДИН раз.\n"
+        "Если вы не ожидали этого приглашения, просто проигнорируйте письмо.\n",
+    ),
+    "en": (
+        "BuildHub — your customer portal invitation ({company_name})",
+        "Hello,\n\n"
+        "{company_name} has opened a customer portal account for you in BuildHub.\n"
+        "Follow this link to set a password and activate your access:\n\n"
+        "{activation_url}\n\n"
+        "The link is valid until {expires_at} and works ONCE.\n"
+        "If you were not expecting this invitation, please ignore this email.\n",
+    ),
+}
+
+#: Мутобиқати қафо: ду номи пешин ҳанӯз содир мешаванд ва матни тоҷикиро медиҳанд.
+INVITE_EMAIL_SUBJECT: Final = INVITE_EMAIL_TEXTS["tg"][0]
+INVITE_EMAIL_BODY: Final = INVITE_EMAIL_TEXTS["tg"][1]
 
 
 def _local_stamp(company: Any, moment: Any) -> str:
@@ -363,7 +401,64 @@ def _local_stamp(company: Any, moment: Any) -> str:
         return str(moment)
 
 
-def _deliver_invitation_email(invitation_id: str, recipient: str, subject: str, body: str) -> bool:
+def _record_invite_delivery_failure(invitation_id: str, company_id: str) -> None:
+    """Нокомии таҳвилро ба ЖУРНАЛИ АУДИТ мебарорад.
+
+    *** ЧАРО ЛОГ КИФОЯ НЕСТ ***
+
+    Мактуб пас аз ``commit`` меравад, бинобар ин ҷавоби ``POST
+    /customers/{id}/invite/`` дар бораи таҳвил ҳеҷ чиз гуфта наметавонад ва
+    ҳамеша ``200`` мемонад. То ин ҷо ягона нишонаи нокомӣ як сатри
+    ``log.warning`` дар журнали ХИДМАТӢ буд — яъне ба худи ширкат намерасид.
+
+    【ЧЕНИ ВОҚЕӢ дар стеки production-монанд】
+
+        POST /api/v1/customers/{id}/invite/ -> 200
+             {"activation_token": null, "activation_url": null}
+        логи backend: WARNING portal_invite_email_failed
+
+    Менеҷер мутмаин буд, ки муштарӣ даъватнома гирифт; муштарӣ ҳеҷ чиз
+    нагирифт; ва дар истеҳсол токен ҳеҷ гоҳ ошкор намешавад, пас барқарор
+    кардани он ғайриимкон буд. Ягона роҳи дуруст — даъвати НАВ, вале касе
+    намедонист, ки он лозим аст.
+
+    *** ЧАРО ИН ҶО PII НЕСТ ***
+
+    Ҳамон қоидаи қатъии ``_deliver_invitation_email``: суроға ва матн ба ҳеҷ
+    журнал намераванд. Сатр танҳо ``invitation_id`` дорад — ин барои ёфтани
+    даъватнома ва фиристодани такрорӣ кифоя аст.
+
+    Нокомии худи сабт даъватро НАМЕШИКАНАД: даъватнома аллакай сохта шудааст
+    ва ин қадам танҳо намоён кардани ҳолат аст.
+    """
+    if not company_id:  # pragma: no cover — ``invite_customer`` ширкатро талаб мекунад
+        return
+    try:
+        from apps.audit import services as audit
+        from apps.companies.models import Company
+
+        company = Company.objects.filter(pk=company_id).first()
+        if company is None:  # pragma: no cover
+            return
+        audit.record(
+            "customer.invite_delivery_failed",
+            company=company,
+            entity_type="customer_invitation",
+            entity_id=invitation_id,
+            severity="warning",
+            source="portal",
+        )
+    except Exception:  # pragma: no cover — журнал набояд ҷараёнро кушад
+        log.warning("portal_invite_audit_failed", extra={"invitation_id": invitation_id})
+
+
+def _deliver_invitation_email(
+    invitation_id: str,
+    recipient: str,
+    subject: str,
+    body: str,
+    company_id: str = "",
+) -> bool:
     """Худи фиристодан. Ба ЛОГ танҳо ``invitation_id`` ва натиҷа мераванд.
 
     *** ҚОИДАИ ҚАТЪӢ ***
@@ -382,6 +477,7 @@ def _deliver_invitation_email(invitation_id: str, recipient: str, subject: str, 
         # ``str(exc)``-и ``SMTPRecipientsRefused`` суроғаро айнан такрор мекунад
         # — бинобар ин истисно НАВИШТА НАМЕШАВАД, танҳо коди устувор.
         log.warning("portal_invite_email_failed", extra={"invitation_id": invitation_id})
+        _record_invite_delivery_failure(invitation_id, company_id)
         return False
     log.info("portal_invite_email_sent", extra={"invitation_id": invitation_id})
     return True
@@ -410,8 +506,12 @@ def send_customer_invitation_email(*, invitation: Any, activation_url: str) -> N
         "activation_url": activation_url,
         "expires_at": _local_stamp(company, invitation.expires_at),
     }
-    subject = INVITE_EMAIL_SUBJECT.format(**context)
-    body = INVITE_EMAIL_BODY.format(**context)
+    from apps.common.locale import DEFAULT_LOCALE, locale_for_recipient
+
+    locale = locale_for_recipient(customer=getattr(invitation, "customer", None), company=company)
+    subject_text, body_text = INVITE_EMAIL_TEXTS.get(locale, INVITE_EMAIL_TEXTS[DEFAULT_LOCALE])
+    subject = subject_text.format(**context)
+    body = body_text.format(**context)
     recipient = str(invitation.target_normalized or "")
     invitation_id = str(invitation.pk)
     if not recipient:  # pragma: no cover — ``invite_customer`` пештар месанҷад
@@ -430,8 +530,9 @@ def send_customer_invitation_email(*, invitation: Any, activation_url: str) -> N
             extra={"invitation_id": invitation_id, "provider": definition.provider_hint},
         )
 
+    company_id = str(getattr(company, "pk", "") or "")
     transaction.on_commit(
-        lambda: _deliver_invitation_email(invitation_id, recipient, subject, body)
+        lambda: _deliver_invitation_email(invitation_id, recipient, subject, body, company_id)
     )
 
 
@@ -475,6 +576,7 @@ __all__ = [
     "EVENT_TITLES",
     "INVITE_EMAIL_BODY",
     "INVITE_EMAIL_SUBJECT",
+    "INVITE_EMAIL_TEXTS",
     "TITLE_MAX_LENGTH",
     "broadcast_after_commit",
     "customer_channel_preference",

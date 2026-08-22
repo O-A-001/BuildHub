@@ -25,12 +25,21 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
-import { useIssue } from "../../../../features/warehouse/hooks";
+import {
+  useIssue,
+  useMaterialOptions,
+  useUnits,
+  useWarehouseOptions,
+} from "../../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   formatQuantity,
+  materialLabel,
+  nameResolver,
   shortId,
+  unitLabel,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
@@ -50,6 +59,17 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
   const errors = useWarehouseError();
 
   const query = useIssue(issueId);
+
+  // Ном ба ҷои порчаи UUID — serializer танҳо ID медиҳад. `project`, `task` ва
+  // `reservation` ҳамчун ID мемонанд: онҳо ба доменҳои дигар тааллуқ доранд ва
+  // модули анбор рӯйхати онҳоро бор намекунад (ниг. ҳисобот).
+  const materials = useMaterialOptions();
+  const units = useUnits();
+  const warehouses = useWarehouseOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const unitName = nameResolver(units.data?.results ?? [], unitLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
   const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
   // Тасдиқ ваколати ҷудогона аст: backend (`MaterialIssueViewSet`) барои
   // `approve` маҳз `warehouse.manage` мехоҳад — прораб (issue) худашро
@@ -106,7 +126,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
     {
       key: "material",
       header: t("warehouse.issues.line.material"),
-      render: (line) => <code>{shortId(line.material)}</code>,
+      render: (line) => materialName(line.material),
     },
     {
       key: "quantity",
@@ -131,7 +151,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
       key: "unit",
       header: t("warehouse.common.unit"),
       hideOnMobile: true,
-      render: (line) => <code>{shortId(line.unit)}</code>,
+      render: (line) => unitName(line.unit),
     },
   ];
 
@@ -156,7 +176,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
         meta={
           <>
             <span>
-              {t("warehouse.issues.field.warehouse")}: <code>{shortId(issue.warehouse)}</code>
+              {t("warehouse.issues.field.warehouse")}: {warehouseName(issue.warehouse)}
             </span>
             <span>
               {t("warehouse.issues.field.project")}: <code>{shortId(issue.project)}</code>

@@ -369,6 +369,18 @@ export interface SaasConfirmDialogProps {
   cancelLabel?: string;
   pending?: boolean;
   error?: string | null;
+  /**
+   * Дарвозаи ИЛОВАГИИ амал — зери майдони сабаб гузошта мешавад.
+   *
+   * *** ЧАРО ИН ҶО ҶОЙ ДОРАД ***
+   * Баъзе амалҳо ду роҳи КОМИЛАН гуногун доранд, ки як тугма онҳоро фарқ
+   * карда наметавонад: бекоркунии обуна дар ОХИРИ давра ва қатъи ФАВРӢ
+   * (`services_subscription.cancel`). Роҳи дуюм рӯзҳои пардохтшударо
+   * месӯзонад, бинобар ин он бояд интихоби ОШКОРИ корбар бошад — ҳамон
+   * нақшаи `downgrade-force`-и саҳифаи планҳо. Бе ин ҷойгоҳ ҳар даъваткунанда
+   * нусхаи ХУДРО аз диалоги тасдиқ месохт.
+   */
+  children?: ReactNode;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }
@@ -384,6 +396,7 @@ export function SaasConfirmDialog({
   cancelLabel,
   pending = false,
   error = null,
+  children,
   onConfirm,
   onCancel,
 }: SaasConfirmDialogProps) {
@@ -445,6 +458,8 @@ export function SaasConfirmDialog({
           />
         )}
       </SaasField>
+
+      {children}
     </SaasDialog>
   );
 }

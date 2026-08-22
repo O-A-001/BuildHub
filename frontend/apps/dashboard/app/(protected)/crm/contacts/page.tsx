@@ -330,6 +330,19 @@ export default function CrmContactsPage() {
           </CrmField>
         </CrmFilters>
 
+        {/*
+          *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+          Дар `CrmEmptyState` сарлавҳаи ОШКОРО (`title`) ҳамеша аз `variant`
+          боло меистад. Яъне додани матни ДОИМӢ «ҳанӯз контакт нест» ҷадвалеро,
+          ки ТАНҲО АЗ САБАБИ ФИЛТР холӣ мондааст, ҳамчун пойгоҳи холӣ нишон
+          медод — корбар фикр мекард, ки маълумоташ гум шудааст.
+          Ҳамон ифодае, ки ба `filtered` меравад, матнро низ интихоб мекунад,
+          то ду манбаи ҳақиқат пайдо нашавад.
+
+          Бо ҳамин сабаб ҳангоми филтри фаъол тугмаи «Контакти нав» ҲАМ нишон
+          дода намешавад: он бори дигар тасдиқ мекард, ки рӯйхат воқеан холист,
+          дар ҳоле ки амали дуруст — сустсозии филтр аст.
+        */}
         <CrmDataTable<ContactListItem>
           columns={columns}
           rows={list.items}
@@ -341,14 +354,22 @@ export default function CrmContactsPage() {
           ordering={list.filters.ordering === "" ? null : list.filters.ordering}
           onOrderingChange={(ordering) => list.setFilters({ ordering })}
           filtered={list.hasActiveFilters}
-          emptyTitle={t("crm.contacts.empty.title")}
-          emptyHint={t("crm.contacts.empty.hint")}
+          emptyTitle={
+            list.hasActiveFilters
+              ? t("crm.contacts.empty.filteredTitle")
+              : t("crm.contacts.empty.title")
+          }
+          emptyHint={
+            list.hasActiveFilters
+              ? t("crm.contacts.empty.filteredHint")
+              : t("crm.contacts.empty.hint")
+          }
           emptyAction={
-            canCreate ? (
+            list.hasActiveFilters || !canCreate ? null : (
               <Link href={contactRoutes.create} className="crm-focusable">
                 {t("crm.contacts.new")}
               </Link>
-            ) : null
+            )
           }
         />
 

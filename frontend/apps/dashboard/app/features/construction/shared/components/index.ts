@@ -33,6 +33,7 @@ export {
 export {
   ConstructionAssigneePicker,
   assigneeOptionText,
+  assigneeRoleLabel,
   parseManualIds,
   type ConstructionAssigneePickerProps,
 } from "./ConstructionAssigneePicker";

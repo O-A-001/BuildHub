@@ -83,21 +83,28 @@ def error_code(response) -> str:
 # 1. Реестри иҷозатҳо (§16)
 # =============================================================================
 def test_platform_permission_registry_shape():
-    """Се нақш, ёздаҳ код ва ҳеҷ коди берун аз реестр.
+    """Се нақш, ДУВОЗДАҲ код ва ҳеҷ коди берун аз реестр.
 
     Рақам дар Phase 17.6 аз 10 ба 11 расид: ``platform.operations_view``
     илова шуд (саломатии амалиётӣ — вазифаҳои ноком, нокомии webhook ва
     таҳвили паём). Он ба ҳар СЕ нақш дода шудааст, зеро мушкили техникӣ
     саволи молиявӣ нест ва оператори дастгирӣ маҳз ҳамон касест, ки бояд
     онро аввал бубинад.
+
+    Қадами дувоздаҳум ҶУДОИИ ХОНИШ ВА НАВИШТ аст:
+    ``platform.operations_manage`` қайди «нокомии вазифа ҳал шуд»-ро мепӯшонад
+    ва бар хилофи ``operations_view`` ба ҳар се нақш дода НАМЕШАВАД. Аз ин рӯ
+    ҳалқаи поён ҳамоно ``operations_view``-ро барои ҳар нақш талаб мекунад,
+    вале ``operations_manage``-ро НЕ — ҳамин фарқ маънои тамоми ин код аст.
     """
     assert set(PLATFORM_PERMISSIONS) == {
         PlatformRole.SUPER_ADMIN,
         PlatformRole.SUPPORT,
         PlatformRole.BILLING,
     }
-    assert len(PLATFORM_PERMISSION_CODES) == 11
+    assert len(PLATFORM_PERMISSION_CODES) == 12
     assert PlatformPermission.OPERATIONS_VIEW in PLATFORM_PERMISSION_CODES
+    assert PlatformPermission.OPERATIONS_MANAGE in PLATFORM_PERMISSION_CODES
     for role, codes in PLATFORM_PERMISSIONS.items():
         assert set(codes) <= set(PLATFORM_PERMISSION_CODES), role
         # Ҳар нақш бояд дарвозаи умумиро дошта бошад, вагарна вай ба панел
@@ -120,6 +127,12 @@ def test_support_and_billing_are_strict_subsets():
     assert PlatformPermission.IMPERSONATE not in billing
     assert PlatformPermission.IMPERSONATE_WRITE not in support
     assert PlatformPermission.BILLING_MANAGE not in support
+
+    # Ҳарду мушкили амалиётиро МЕБИНАНД, вале танҳо дастгирӣ онро «ҳалшуда»
+    # эълон карда метавонад: ин ваъдаи ТЕХНИКӢ аст, на молиявӣ.
+    assert PlatformPermission.OPERATIONS_MANAGE in support
+    assert PlatformPermission.OPERATIONS_MANAGE not in billing
+    assert PlatformPermission.OPERATIONS_VIEW in billing
 
 
 def test_platform_error_codes_have_expected_status():

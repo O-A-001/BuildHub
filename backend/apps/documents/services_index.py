@@ -26,6 +26,30 @@
 Майдони ``indexed_at`` дар ҷавоби ``GET /documents/`` ҳамоно мемонад: он ҳоло
 синну соли сатрро на ҳамчун огоҳӣ, балки ҳамчун далели тозагӣ нишон медиҳад.
 
+*** ``project_id`` ДЕНОРМАЛИЗАТСИЯ АСТ — КӢ ОНРО ҲАМОҲАНГ НИГОҲ МЕДОРАД ***
+
+Доираи лоиҳа наметавонад ҳангоми пурсиш ҳисоб шавад: он гоҳ як ``GET
+/documents/`` ба 27 ``JOIN``-и шартӣ (аз ``project`` то
+``downtime.equipment.current_project``) табдил меёфт — маҳз ҳамон ``UNION``-и
+27 ҷадвал, ки ин индекс барои гурехтан аз он сохта шудааст. Бинобар ин лоиҳа
+ЯК бор ҳангоми индексатсия ҳисоб мешавад ва дар сутуни ``project_id``
+менишинад.
+
+Нархи ҳар денормализатсия ҳамоҳангист, ва он ин ҷо маҳз ДУ ҷой дорад — ҳеҷ
+ҷои сеюм нест ва набояд бошад:
+
+1. ``build_entry_fields`` — ЯГОНА ҷои ҳисоби ``project_id``. Ҳар се роҳи
+   навиштани индекс (сигнали ``post_save``, ``schedule_reindex_many``-и
+   ошкор ва ``reindex_kind``) маҳз аз он мегузаранд, бинобар ин сатри навро
+   бе лоиҳа сохтан ғайриимкон аст;
+2. ``rebuild_document_index`` (фармон + task-и шабона) — тӯри бехатарӣ, ки
+   ҳамон ``build_entry_fields``-ро барои ҳар сатр аз нав медавонад. Аз ин рӯ
+   ҳар иҷрои он ``project_id``-ро ТАЗА мекунад, на тоза.
+
+``backfill_project_ids`` роҳи сеюм НЕСТ: он ҳамон ``registry.project_field``
+ва ҳамон ``resolve_path``-ро истифода мебарад ва танҳо барои мигратсияи
+деплой вуҷуд дорад (сатрҳои то ин мавҷ индексшуда).
+
 *** ҶУСТУҶӮ: ДУ РОҲ ***
 
 PostgreSQL — ``SearchVector``/``SearchQuery`` бо конфигуратсияи ``simple``
@@ -39,6 +63,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 from typing import Any, Final
 
 from django.db import connection, transaction
@@ -52,6 +77,7 @@ log = logging.getLogger("buildhub.documents")
 
 __all__ = [
     "SEARCH_CONFIG",
+    "backfill_project_ids",
     "index_queryset",
     "load_model",
     "reindex_company",
@@ -64,6 +90,13 @@ __all__ = [
 
 #: Конфигуратсияи луғати PostgreSQL — сабаби интихоб дар ``models_index``.
 SEARCH_CONFIG: Final = "simple"
+
+#: Токени ҷустуҷӯ: ҳарф ё рақам, бе ҳеҷ оператори `tsquery`.
+#:
+#: `\w` дар Python пешфарз Unicode аст, пас кириллӣ ва лотинӣ ҳарду
+#: мегузаранд. Зери хат (`_`) низ ба `\w` дохил мешавад ва барои `tsquery`
+#: безарар аст.
+_SEARCH_TOKEN_RE: Final = re.compile(r"\w+", re.UNICODE)
 
 #: Вазнҳои FTS — ``title``/``number`` муҳимтарин, ``owner_label`` контекст.
 _SEARCH_WEIGHTS: Final[tuple[tuple[str, str], ...]] = (
@@ -115,6 +148,10 @@ def build_entry_fields(kind: DocumentKind, obj: Any) -> dict[str, Any]:
     """
     file_obj = resolve_path(obj, kind.file_field)
     owner = resolve_path(obj, kind.owner_field) if kind.owner_field else None
+    # Роҳ дар реестр эълон ва ҳангоми import тафтиш шудааст
+    # (``registry._check_project_path``), бинобар ин ин ҷо ҳеҷ ҳолати
+    # «майдони ношинос» нест — танҳо ҳалқаи ``None``-и қонунӣ.
+    project = resolve_path(obj, kind.project_field) if kind.project_field else None
     document_date = _as_date(resolve_path(obj, kind.date_field)) if kind.date_field else None
     if document_date is None:
         document_date = _as_date(getattr(obj, "created_at", None))
@@ -126,6 +163,7 @@ def build_entry_fields(kind: DocumentKind, obj: Any) -> dict[str, Any]:
         "owner_id": getattr(owner, "pk", None),
         "module": kind.module,
         "is_confidential": kind.is_confidential(obj),
+        "project_id": getattr(project, "pk", None),
         "status": _text(resolve_path(obj, kind.status_field), "status"),
         "document_date": document_date,
         "file_id": getattr(file_obj, "pk", None),
@@ -202,7 +240,10 @@ def source_queryset(kind: DocumentKind, company: Any) -> QuerySet[Any]:
     """
     model = load_model(kind)
     queryset = model.objects.filter(company=company)
-    select = [part for part in (kind.owner_field, kind.file_field) if part]
+    # ``project_field`` низ ба ``select_related`` меафтад: бе он ҳар сатри
+    # reindex барои ҳар ҳалқаи роҳ як ``SELECT``-и иловагӣ мекард ва
+    # ``reindex_kind``-и ширкати калон ба N+1-и чандқабата табдил меёфт.
+    select = [part for part in (kind.owner_field, kind.file_field, kind.project_field) if part]
     if select:
         queryset = queryset.select_related(*[path.replace(".", "__") for path in select])
     return queryset
@@ -258,6 +299,61 @@ def reindex_kind(company: Any, kind_code: str, *, batch_size: int = 500) -> int:
     return len(seen)
 
 
+def backfill_project_ids(*, batch_size: int = 500) -> int:
+    """Сутуни ``project_id``-и сатрҳои МАВҶУДАи индексро пур мекунад.
+
+    *** ЧАРО ИН ФУНКСИЯ ҶУДО АЗ ``reindex_kind`` АСТ ***
+
+    ``reindex_kind`` сатрро ПУРРА аз нав менависад (ном, рақам, ҳолат, сана,
+    вектори ҷустуҷӯ) ва барои мигратсияи деплой хеле вазнин аст: он ҳар
+    сатрро як ``UPDATE``-и алоҳида ва як ҳисоби ``tsvector`` медиҳад. Ин ҷо
+    ТАНҲО як сутуни нав лозим аст, бинобар ин сатрҳо бо ``bulk_update``-и
+    баста навсозӣ мешаванд ва ``search_vector`` умуман даст намехӯрад.
+
+    Функсия ИДЕМПОТЕНТ аст: иҷрои такрорӣ ҳамон қиматҳоро мегузорад.
+    Сатре, ки объекти манбаи он дигар нест (ятим), ``project_id=None``
+    мегирад ва ҳамон тавре коркард мешавад, ки реестр мегӯяд — тозакунии
+    ятимҳо кори ``reindex_kind`` мемонад, на кори ин ҷо.
+
+    Бармегардонад: шумораи сатрҳои ТАҒЙИРЁФТА.
+    """
+    updated = 0
+    for code, kind in DOCUMENT_KINDS.items():
+        if not kind.project_field:
+            # Навъи ба лоиҳа набаста — ``project_id`` ҳамеша ``NULL`` мемонад.
+            continue
+        entries = list(
+            DocumentIndexEntry.all_objects.filter(kind=code).only("pk", "object_id", "project_id")
+        )
+        if not entries:
+            continue
+        model = load_model(kind)
+        # objects (на all_objects) — ҳамон қарори source_queryset:
+        # сатре, ки ба ҳуҷҷати soft-delete-шуда ишора мекунад, ятим аст ва
+        # project_id=None мегирад; тозакунии он кори reindex_kind аст.
+        by_pk = {
+            obj.pk: obj
+            for obj in model.objects.filter(
+                pk__in=[entry.object_id for entry in entries]
+            ).select_related(kind.project_field.replace(".", "__"))
+        }
+        dirty = []
+        for entry in entries:
+            project = resolve_path(by_pk.get(entry.object_id), kind.project_field)
+            value = getattr(project, "pk", None)
+            if entry.project_id != value:
+                entry.project_id = value
+                dirty.append(entry)
+        for start in range(0, len(dirty), batch_size):
+            DocumentIndexEntry.all_objects.bulk_update(
+                dirty[start : start + batch_size], ["project_id"]
+            )
+        updated += len(dirty)
+    if updated:
+        log.info("documents_index_project_backfilled", extra={"rows": updated})
+    return updated
+
+
 def reindex_company(company: Any) -> dict[str, int]:
     """Ҳамаи навъҳоро барои як ширкат аз нав месозад: ``код -> шумора``."""
     return {code: reindex_kind(company, code) for code in DOCUMENT_KINDS}
@@ -266,7 +362,36 @@ def reindex_company(company: Any) -> dict[str, int]:
 # =============================================================================
 # Пурсиш
 # =============================================================================
-def index_queryset(company: Any, allowed_kinds: dict[str, bool]) -> QuerySet[DocumentIndexEntry]:
+def _project_scope_condition(code: str, project_scope: tuple[Any, ...] | None) -> Q:
+    """Шарти доираи лоиҳа барои ЯК навъ — ЯГОНА ҷои ин қарор дар модул.
+
+    ``project_scope``:
+    ``None`` = бе маҳдудият; ``tuple`` = маҳз ҳамин лоиҳаҳо; ``()`` = ҲЕҶ
+    лоиҳа (ҳамон қарордоди ``authz.project_scope_ids`` — ``None`` ва ``()``
+    ҲЕҶ ГОҲ якхела коркард намешаванд).
+
+    Се роҳ, ки аз реестр меоянд (сабаби ҳар яке дар ``registry``):
+
+    * навъи бе ``project_field`` → ``Q()``: доира ба он умуман зада намешавад;
+    * ``project_nullable=True`` → ``IN (…) OR IS NULL``;
+    * вагарна → ``IN (…)`` ва бас, яъне сатри бе лоиҳа ПИНҲОН мемонад.
+    """
+    if project_scope is None:
+        return Q()
+    kind = DOCUMENT_KINDS[code]
+    if not kind.project_field:
+        return Q()
+    condition = Q(project_id__in=list(project_scope))
+    if kind.project_nullable:
+        condition |= Q(project_id__isnull=True)
+    return condition
+
+
+def index_queryset(
+    company: Any,
+    allowed_kinds: dict[str, bool],
+    project_scope: tuple[Any, ...] | None = None,
+) -> QuerySet[DocumentIndexEntry]:
     """Сатрҳои РАВОи як корбар — ҳастаи амниятии тамоми модул.
 
     ``allowed_kinds`` аз ``registry.kinds_for_permissions`` меояд:
@@ -277,6 +402,17 @@ def index_queryset(company: Any, allowed_kinds: dict[str, bool]) -> QuerySet[Doc
     404 медиҳад, на 403).
 
     Луғати ХОЛӢ ``none()`` медиҳад — на «ҳама», ки хатои классикии филтр аст.
+
+    *** ДОИРАИ ЛОИҲА — ҚАБАТИ СЕЮМ ***
+
+    Се филтр дар ЯК шарт ҷамъ мешаванд ва ҳар се ҲАТМианд: ширкат → навъ +
+    махфият → лоиҳа. Доира ба ҳар навъ ҶУДО зада мешавад, зеро роҳи лоиҳа ва
+    маънои ``NULL`` дар ҳар навъ дигар аст (ниг. ``_project_scope_condition``).
+
+    Ин ЯГОНА ҷоест, ки ҳар се сарҳади маркази ҳуҷҷат аз он мегузаранд —
+    феҳрист (``GET /documents/``), ҷустуҷӯ (``/documents/search/``) ва
+    СОДИРОТ (``/documents/export/``). Бинобар ин содирот наметавонад доираи
+    аз экран ФАРҚКУНАНДА дошта бошад: ҳарду як функсияро даъват мекунанд.
     """
     queryset = DocumentIndexEntry.objects.filter(company=company)
     if not allowed_kinds:
@@ -286,6 +422,7 @@ def index_queryset(company: Any, allowed_kinds: dict[str, bool]) -> QuerySet[Doc
         kind_filter = Q(kind=code)
         if not with_confidential:
             kind_filter &= Q(is_confidential=False)
+        kind_filter &= _project_scope_condition(code, project_scope)
         condition |= kind_filter
     return queryset.filter(condition)
 
@@ -307,7 +444,38 @@ def search_index(
     if supports_full_text_search():
         from django.contrib.postgres.search import SearchQuery, SearchRank
 
+        # *** ЧАРО ПАҲЛӮИ `websearch` ПУРСИШИ ПЕШВАНДӢ ҲАСТ ***
+        #
+        # `SEARCH_CONFIG` = `"simple"` — ҳеҷ стемминг. Дар тоҷикӣ пасванд
+        # ҳатмист (`-и`, `-ро`, `-ҳо`), бинобар ин корбар қариб ҳеҷ гоҳ ба
+        # лексемаи дақиқ намезанад. Дар стеки зинда чунин чен шуд:
+        #
+        #     ?q=Шартномаи  -> count 2
+        #     ?q=шартнома   -> count 0     ← ҳамон ҳуҷҷатҳо
+        #     ?q=Семент     -> count 1
+        #     ?q=семен      -> count 0
+        #
+        # Яъне ҷустуҷӯ танҳо ҳангоми АЙНАН навиштани шакли пурра кор мекард.
+        #
+        # `to_tsquery('simple', 'шартнома:*')` пешвандро мегирад. Он бо
+        # `websearch` ИВАЗ намешавад, балки бо `|` ҳамроҳ мешавад: `websearch`
+        # ибораи дар нохунак ва оператори `or`-и корбарро мефаҳмад, ва он
+        # рафтор набояд гум шавад.
+        #
+        # *** ЧАРО ИН SQL-ИНЪЕКСИЯ НЕСТ ***
+        #
+        # `search_type="raw"` матнро ҳамчун синтаксиси `tsquery` мегирад, пас
+        # `&`, `|`, `!`, `(` -и корбар маъно пайдо мекунанд. Барои ҳамин
+        # токенҳо ТОЗА карда мешаванд: ҳар чизе, ки ҳарф ё рақам нест,
+        # партофта мешавад. Пас аз он дар сатр ҷуз `:*` ва `&` ҳеҷ оператор
+        # намемонад.
+        tokens = [t for t in _SEARCH_TOKEN_RE.findall(term) if t]
         search_query = SearchQuery(term, config=SEARCH_CONFIG, search_type="websearch")
+        if tokens:
+            prefix = " & ".join(f"{token}:*" for token in tokens)
+            search_query = search_query | SearchQuery(
+                prefix, config=SEARCH_CONFIG, search_type="raw"
+            )
         return (
             queryset.filter(search_vector=search_query)
             .annotate(rank=SearchRank("search_vector", search_query))

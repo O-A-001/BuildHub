@@ -175,20 +175,56 @@ test.describe("crm ui acceptance: viewports", () => {
 // --- 2. Забонҳо ---------------------------------------------------------------
 
 test.describe("crm ui acceptance: locales", () => {
-  // Механизми воқеӣ (ниг. `app/locale.tsx`): интихоб дар `localStorage["bh.locale"]`
-  // нигоҳ дошта мешавад ва `LocaleProvider` онро баъди hydration мехонад.
-  // Барои ru/en калид ПЕШ аз боркунии саҳифа гузошта мешавад; tg пешфарз аст
-  // ва ҳеҷ калид намехоҳад — ҳамин тавр худи роҳи пешфарз низ санҷида мешавад.
+  /*
+    *** ЧАРО ИН БОЗГАРДОНӢ ҲАТМӢ АСТ ***
+
+    Интихоби забон на танҳо дар `localStorage` мемонад: `LocaleProfileSync`
+    онро ба ПРОФИЛИ корбар менависад. Ин рафтори дурусти маҳсул аст, вале
+    ҳамаи спекҳо ЯК ҳисоби demo-ро мубодила мекунанд — пас ин блок ҳолати
+    СЕРВЕРиро тағйир медиҳад ва он ба ҳар спеки минбаъда мегузарад.
+
+    Дар иҷрои пурраи маҷмӯа (339 тест) ин чунин ба назар мерасид: то ин ҷо
+    ҳама сабз, пас аз ин ҷо 44 нокомӣ дар 20 файл — «element(s) not found»,
+    `Received string: "Procurement"` — яъне ҳар selector-и матни тоҷикӣ.
+    Ҳар кадоми он спекҳо ТАНҲО иҷро шуда сабз мешавад, бинобар ин сабаб
+    ҳеҷ гоҳ ба худи спеки афтода нишон намедод.
+
+    `afterEach`, на `afterAll`: тести «иваз аз UI»-и ҳамин блок бо сарлавҳаи
+    ТОҶИКӢ оғоз мешавад, пас он аз тести «en»-и пеш аз худ низ бояд ҳимоя
+    шавад — на танҳо спекҳои файлҳои дигар.
+  */
+  test.afterEach(async ({ backend }) => {
+    await backend.restoreLocale();
+  });
+
+  /*
+    *** ЧАРО ЗАБОН АЗ ПРОФИЛ ГУЗОШТА МЕШАВАД, НА АЗ `localStorage` ***
+
+    Ин ҷо `addInitScript` буд, ки `localStorage["bh.locale"]`-ро пеш аз
+    боркунӣ мегузошт, ва эзоҳ мегуфт «механизми воқеӣ ҳамин аст». Он ҳақиқат
+    буд — то commit-и `577e89d feat(auth): let a user change their own
+    language`. Аз он ҷо `LocaleProfileSync.applyFromProfile` дар аввалин
+    боркунии ҳар корбар забони ПРОФИЛРО татбиқ мекунад ва ҳар чизи дар
+    `localStorage` бударо мепӯшонад — интихоб бояд корбарро байни дастгоҳҳо
+    таъқиб кунад.
+
+    Яъне ин ду тест аз ҳамон рӯз ҳолати ҒАЙРИИМКОНРО месанҷиданд: саҳифа
+    ҳамеша ба тоҷикӣ меомад ва assertion-и «Рабочий стол» ҳеҷ гоҳ иҷро шуда
+    наметавонист. Далели ин дар худи снапшоти нокомӣ буд — навигация пурра
+    тоҷикӣ.
+
+    Ҳоло профил гузошта мешавад: маҳз ҳамон роҳе, ки корбари русзабон бо он
+    меояд. `tg` бошад ҳеҷ тағйир намехоҳад — он пешфарзи ҳисоби demo аст ва
+    ҳамин тавр роҳи пешфарз низ санҷида мешавад.
+  */
   for (const locale of ["tg", "ru", "en"] as const) {
-    test(`renders the pages in "${locale}" without raw i18n keys`, async ({ authedPage }) => {
+    test(`renders the pages in "${locale}" without raw i18n keys`, async ({
+      authedPage,
+      backend,
+    }) => {
       test.setTimeout(180_000);
       if (locale !== "tg") {
-        await authedPage
-          .context()
-          .addInitScript(
-            ([key, value]: [string, string]) => window.localStorage.setItem(key, value),
-            ["bh.locale", locale] as [string, string]
-          );
+        await backend.patch("/auth/me/preferences/", { preferred_language: locale });
       }
 
       for (const pageDef of [PAGES[0], PAGES[1], PAGES[5]]) {

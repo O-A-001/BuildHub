@@ -52,7 +52,10 @@ afterEach(() => {
 interface SetupOptions {
   permissions?: readonly string[];
   plan?: () => Promise<ReturnType<typeof makeBulkPlan>>;
-  execute?: (planId: string, key: string) => Promise<ReturnType<typeof makeBulkResult>>;
+  execute?: (
+    planId: string,
+    key: string,
+  ) => Promise<ReturnType<typeof makeBulkResult>>;
   discoverChoices?: () => Promise<{ roles: string[]; link_statuses: string[] }>;
 }
 
@@ -82,7 +85,9 @@ function setup(options: SetupOptions = {}) {
 /** Лоиҳаро интихоб мекунад — ҳамон коре, ки корбар дар қадами 1 мекунад. */
 async function chooseProject(): Promise<void> {
   const select = await screen.findByTestId("bulk-scope-project");
-  await waitFor(() => expect(select.querySelectorAll("option")).toHaveLength(2));
+  await waitFor(() =>
+    expect(select.querySelectorAll("option")).toHaveLength(2),
+  );
   fireEvent.change(select, { target: { value: "prj-1" } });
 }
 
@@ -98,33 +103,44 @@ describe("эълони оммавӣ · мантиқи соф", () => {
     const base = { hasScope: true, hasPlan: true, hasResult: false };
     expect(announcementStep({ ...base, planIsCurrent: true })).toBe("confirm");
     expect(announcementStep({ ...base, planIsCurrent: false })).toBe("preview");
-    expect(announcementStep({ ...base, hasScope: false, planIsCurrent: true })).toBe("scope");
-    expect(announcementStep({ ...base, planIsCurrent: true, hasResult: true })).toBe("result");
+    expect(
+      announcementStep({ ...base, hasScope: false, planIsCurrent: true }),
+    ).toBe("scope");
+    expect(
+      announcementStep({ ...base, planIsCurrent: true, hasResult: true }),
+    ).toBe("result");
   });
 
   it("имзо ба ТАРТИБИ интихоб вобаста нест, вале ба ҲАР майдон вобаста аст", () => {
     const scope = { project: "p1" };
     expect(announcementSignature(scope, ["b", "a"], undefined)).toBe(
-      announcementSignature(scope, ["a", "b"], undefined)
+      announcementSignature(scope, ["a", "b"], undefined),
     );
     // `undefined` («пешфарзи сервер») ва рӯйхати ошкор ду ҳолати ГУНОГУНанд.
     expect(announcementSignature(scope, undefined, undefined)).not.toBe(
-      announcementSignature(scope, ["a"], undefined)
+      announcementSignature(scope, ["a"], undefined),
     );
     expect(announcementSignature(scope, undefined, undefined)).not.toBe(
-      announcementSignature({ project: "p2" }, undefined, undefined)
+      announcementSignature({ project: "p2" }, undefined, undefined),
     );
   });
 
   it("ҳар шохаи «не»-и тугмаи фиристодан САБАБИ ҶУДО дорад", () => {
     // §28: тугмаи хокистарии бесабаб ба корбар ҳеҷ чиз намегӯяд.
-    const base = { canSend: true, willSend: 5, confirmed: true, busy: false } as const;
+    const base = {
+      canSend: true,
+      willSend: 5,
+      confirmed: true,
+      busy: false,
+    } as const;
     const reasons = [
-      announcementSendGate({ ...base, canSend: false, step: "confirm" }).reasonKey,
+      announcementSendGate({ ...base, canSend: false, step: "confirm" })
+        .reasonKey,
       announcementSendGate({ ...base, step: "scope" }).reasonKey,
       announcementSendGate({ ...base, step: "preview" }).reasonKey,
       announcementSendGate({ ...base, step: "confirm", willSend: 0 }).reasonKey,
-      announcementSendGate({ ...base, step: "confirm", confirmed: false }).reasonKey,
+      announcementSendGate({ ...base, step: "confirm", confirmed: false })
+        .reasonKey,
       announcementSendGate({ ...base, step: "confirm", busy: true }).reasonKey,
     ];
     expect(new Set(reasons).size).toBe(reasons.length);
@@ -136,8 +152,12 @@ describe("эълони оммавӣ · мантиқи соф", () => {
   });
 
   it("коди натиҷаи НОШИНОС ба «номаълум» меафтад, на ба сатри хом", () => {
-    expect(bulkOutcomeLabelKey("allowed")).toBe("notifications.bulk.outcome.allowed");
-    expect(bulkOutcomeLabelKey("blocked_by_new_rule")).toBe("notifications.bulk.outcome.unknown");
+    expect(bulkOutcomeLabelKey("allowed")).toBe(
+      "notifications.bulk.outcome.allowed",
+    );
+    expect(bulkOutcomeLabelKey("blocked_by_new_rule")).toBe(
+      "notifications.bulk.outcome.unknown",
+    );
   });
 });
 
@@ -152,9 +172,12 @@ describe("эълони оммавӣ · гейт", () => {
     // бор ҳамчун сабаби бастагии тугма. Корбар набояд поён равад, то бифаҳмад,
     // чаро тугма кор намекунад.
     expect(
-      (await screen.findAllByText(t("notifications.bulk.permissionRequired"))).length
+      (await screen.findAllByText(t("notifications.bulk.permissionRequired")))
+        .length,
     ).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(NOTIFICATION_PERMISSIONS.sendBulk).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(NOTIFICATION_PERMISSIONS.sendBulk).length,
+    ).toBeGreaterThan(0);
     // Тугма кушода намемонад — вагарна корбар танҳо ба 403 мерасид.
     expect(screen.getByTestId("bulk-send")).toBeDisabled();
   });
@@ -170,7 +193,9 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     await screen.findByTestId("bulk-scope-project");
     expect(screen.getByTestId("bulk-preview")).toBeDisabled();
     // Ҳамон қоида: сабаб ҳам дар бахши доира ва ҳам дар назди тугма.
-    expect(screen.getAllByText(t("notifications.bulk.scope.required")).length).toBe(2);
+    expect(
+      screen.getAllByText(t("notifications.bulk.scope.required")).length,
+    ).toBe(2);
   });
 
   it("пешнамоиш рақамҳои СЕРВЕРро нишон медиҳад ва ҳеҷ «фиристода шуд» намегӯяд", async () => {
@@ -182,12 +207,14 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
     // `will_send` = `allowed + deferred` ва он аз ҶАВОБ меояд, на аз ҷамъи
     // маҳаллӣ: сатри ба таъхир афтода РАД нашудааст.
-    expect((await screen.findByTestId("bulk-will-send")).textContent).toContain("10");
+    expect((await screen.findByTestId("bulk-will-send")).textContent).toContain(
+      "10",
+    );
     expect(screen.getByTestId("bulk-plan-id").textContent).toBe("plan-1");
     // Ҷумлаи ҳақиқат дар ҳарду ҷо: сатр ≠ мактуби расида.
-    expect(screen.getAllByText(t("notifications.bulk.delivery.noGuarantee")).length).toBeGreaterThan(
-      0
-    );
+    expect(
+      screen.getAllByText(t("notifications.bulk.delivery.noGuarantee")).length,
+    ).toBeGreaterThan(0);
   });
 
   it("тағйири доира пас аз пешнамоиш тугмаро МЕБАНДАД ва ошкоро огоҳ мекунад", async () => {
@@ -197,15 +224,19 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     await screen.findByTestId("bulk-plan-id");
 
     fireEvent.click(screen.getByTestId("bulk-confirm"));
-    await waitFor(() => expect(screen.getByTestId("bulk-send")).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByTestId("bulk-send")).not.toBeDisabled(),
+    );
 
     // Доира иваз шуд — план кӯҳна аст.
-    fireEvent.change(screen.getByTestId("bulk-scope-building"), { target: { value: "bld-1" } });
+    fireEvent.change(screen.getByTestId("bulk-scope-building"), {
+      target: { value: "bld-1" },
+    });
     expect(await screen.findByTestId("bulk-plan-stale")).toBeTruthy();
     expect(screen.getByTestId("bulk-send")).toBeDisabled();
     expect(screen.getByTestId("bulk-send-reason")).toHaveAttribute(
       "data-reason",
-      "notifications.bulk.confirm.needPlan"
+      "notifications.bulk.confirm.needPlan",
     );
   });
 
@@ -221,14 +252,18 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     fireEvent.click(screen.getByTestId("bulk-preview"));
     await screen.findByTestId("bulk-plan-id");
     fireEvent.click(screen.getByTestId("bulk-confirm"));
-    await waitFor(() => expect(screen.getByTestId("bulk-send")).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByTestId("bulk-send")).not.toBeDisabled(),
+    );
 
     fireEvent.click(screen.getByTestId("bulk-send"));
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
 
     expect(execute.mock.calls[0]?.[0]).toBe("plan-1");
     expect(keys[0]).toBeTruthy();
-    expect((await screen.findByTestId("bulk-result-created")).textContent).toContain("10");
+    expect(
+      (await screen.findByTestId("bulk-result-created")).textContent,
+    ).toContain("10");
   });
 
   it("клики дукарата партияро такрор НАМЕКУНАД", async () => {
@@ -250,7 +285,9 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     fireEvent.click(screen.getByTestId("bulk-preview"));
     await screen.findByTestId("bulk-plan-id");
     fireEvent.click(screen.getByTestId("bulk-confirm"));
-    await waitFor(() => expect(screen.getByTestId("bulk-send")).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByTestId("bulk-send")).not.toBeDisabled(),
+    );
 
     const button = screen.getByTestId("bulk-send");
     fireEvent.click(button);
@@ -266,20 +303,27 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     fireEvent.click(screen.getByTestId("bulk-preview"));
     await screen.findByTestId("bulk-plan-id");
     fireEvent.click(screen.getByTestId("bulk-confirm"));
-    await waitFor(() => expect(screen.getByTestId("bulk-send")).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByTestId("bulk-send")).not.toBeDisabled(),
+    );
     fireEvent.click(screen.getByTestId("bulk-send"));
     expect(await screen.findByTestId("bulk-already-executed")).toBeTruthy();
   });
 
   it("плани бе гиранда тугмаро мебандад — «фиристодам ва ҳеҷ чиз нашуд» манъ аст", async () => {
-    setup({ plan: async () => makeBulkPlan({ total: 0, allowed: 0, deferred: 0, sample: [] }) });
+    setup({
+      plan: async () =>
+        makeBulkPlan({ total: 0, allowed: 0, deferred: 0, sample: [] }),
+    });
     await chooseProject();
     fireEvent.click(screen.getByTestId("bulk-preview"));
     await screen.findByTestId("bulk-plan-id");
-    expect(screen.getByText(t("notifications.bulk.preview.empty"))).toBeTruthy();
+    expect(
+      screen.getByText(t("notifications.bulk.preview.empty")),
+    ).toBeTruthy();
     expect(screen.getByTestId("bulk-send-reason")).toHaveAttribute(
       "data-reason",
-      "notifications.bulk.confirm.nothingToSend"
+      "notifications.bulk.confirm.nothingToSend",
     );
   });
 
@@ -295,7 +339,9 @@ describe("эълони оммавӣ · роҳи пурра", () => {
     await chooseProject();
     fireEvent.click(screen.getByTestId("bulk-preview"));
     expect(
-      await screen.findByText(t("notifications.errors.message_bulk_limit_exceeded"))
+      await screen.findByText(
+        t("notifications.errors.message_bulk_limit_exceeded"),
+      ),
     ).toBeTruthy();
     expect(screen.getByText(/req-bulk-1/)).toBeTruthy();
   });
@@ -310,7 +356,9 @@ describe("эълони оммавӣ · филтрҳо", () => {
     setup();
     await chooseProject();
     expect(screen.queryByTestId("bulk-choices-roles")).toBeNull();
-    expect(screen.getByText(t("notifications.bulk.filters.serverDefault"))).toBeTruthy();
+    expect(
+      screen.getByText(t("notifications.bulk.filters.serverDefault")),
+    ).toBeTruthy();
   });
 
   it("рӯйхат маҳз аз ҷавоби сервер сохта мешавад ва қиматҳо АЙНАН нишон дода мешаванд", async () => {
@@ -326,14 +374,18 @@ describe("эълони оммавӣ · филтрҳо", () => {
     const box = await screen.findByTestId("bulk-choices-roles");
     // Қимат ҳамон сатри СЕРВЕР аст: тарҷумаи дастӣ манбаи дуюми ҳақиқат месохт.
     expect(box.textContent).toContain("co_buyer");
-    expect(screen.getByTestId("bulk-choices-link_statuses").textContent).toContain("active");
+    expect(
+      screen.getByTestId("bulk-choices-link_statuses").textContent,
+    ).toContain("active");
   });
 
   it("агар сервер рӯйхатро надиҳад, саҳифа инро ОШКОРО менависад", async () => {
     setup({ discoverChoices: async () => ({ roles: [], link_statuses: [] }) });
     await chooseProject();
     fireEvent.click(screen.getByTestId("bulk-discover"));
-    expect(await screen.findByText(t("notifications.bulk.filters.unknown"))).toBeTruthy();
+    expect(
+      await screen.findByText(t("notifications.bulk.filters.unknown")),
+    ).toBeTruthy();
     expect(screen.queryByTestId("bulk-choices-roles")).toBeNull();
   });
 });
@@ -371,7 +423,7 @@ describe("эълони оммавӣ · каналҳо", () => {
     renderWithLocale(<AnnouncementView />);
     expect(await screen.findByTestId("bulk-registry-unknown")).toBeTruthy();
     expect(screen.getByTestId("bulk-channel-reason-email").textContent).toBe(
-      t("notifications.bulk.delivery.unknown")
+      t("notifications.bulk.delivery.unknown"),
     );
   });
 });

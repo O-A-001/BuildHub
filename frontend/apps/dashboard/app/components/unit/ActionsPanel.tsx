@@ -194,7 +194,7 @@ export function StatusChangeDialog({
   return (
     <Modal title={t("dialog.changeStatusTitle")} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        {error && <div className="error">{error}</div>}
+        {error && <div role="alert" className="error">{error}</div>}
         <LabeledField label={t("dialog.newStatusLabel")} htmlFor="bh-status-target">
           <select
             id="bh-status-target"
@@ -280,7 +280,7 @@ export function ReverseSaleDialog({ unit, onClose, onDone, onConflict }: DialogB
   return (
     <Modal title={t("dialog.reverseSaleTitle")} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        {error && <div className="error">{error}</div>}
+        {error && <div role="alert" className="error">{error}</div>}
         <LabeledField label={`${t("dialog.reasonLabel")} *`} htmlFor="bh-reverse-reason">
           <input
             id="bh-reverse-reason"
@@ -365,7 +365,7 @@ export function ArchiveRestoreDialog({
       onClose={onClose}
     >
       <form className="stack" onSubmit={submit}>
-        {error && <div className="error">{error}</div>}
+        {error && <div role="alert" className="error">{error}</div>}
         <p className="muted" style={{ margin: 0 }}>
           {mode === "archive" ? t("dialog.confirmArchive") : t("dialog.confirmRestore")}
         </p>

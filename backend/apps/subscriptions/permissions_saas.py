@@ -80,6 +80,7 @@ from rest_framework.permissions import BasePermission
 from apps.common import exceptions as err
 
 from . import services_entitlements as entitlements
+from .feature_registry import Feature
 
 __all__ = ["RequiresFeature", "require_feature_gate"]
 
@@ -122,6 +123,51 @@ class RequiresFeature(BasePermission):
         # (ниг. ``services_entitlements.gate_feature``). Ҳамон ҷо ҳам қарори
         # fail-open-и «план муайян нашудааст» ҷойгир аст.
         entitlements.gate_feature(company, feature)
+        return True
+
+
+class RequiresAdvancedAnalytics(BasePermission):
+    """Илова бар дарвозаи МОДУЛ, имконияти ``advanced_analytics``-ро талаб мекунад.
+
+    *** ЧАРО СИНФИ ҶУДО, НА ``required_feature`` ***
+
+    ``RequiresFeature`` ЯК код мегирад, ва ҳар endpoint-и analytics аллакай
+    коди МОДУЛИ худро дорад (``crm``, ``construction``, ``finance``…). Ин ҷо
+    ДУ дарвоза лозим аст: модул ВА таҳлили амиқ.
+
+    *** ЧАРО СИНФ, НА ДЕКОРАТОР ***
+
+    Барои содирот декоратори ``require_feature_gate`` кофӣ буд — он ҷо як
+    метод буд. Ин ҷо дарвоза ба синфи АСОСИИ ҳар модул гузошта мешавад ва
+    даҳҳо зерсинф онро мерос мегиранд. Зерсинфе, ки рӯзе ``get``-ро аз нав
+    менависад, декораторро хомӯшона гум мекард; синфи иҷозат дар қабати DRF
+    кор мекунад ва аз бекоркунии метод вобаста нест.
+
+    *** МАРЗИ МАҲСУЛОТ ***
+
+    Нархнома ду планро маҳз бо ҳамин ҷудо мекунад::
+
+        starter       490  — «Барои дастаи хурд: фурӯш, сохтмон ва анбор.»
+        professional 1490  — «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ.»
+
+    Яъне ``starter`` модулҳои худро пурра мегирад — рӯйхат, сохтан, ҳолат,
+    ҳисобот — вале қабати ``*/analytics/*`` имконияти ҷудогонаи фурӯхташаванда
+    аст. То ин ҷо ``Feature.ADVANCED_ANALYTICS`` дар тамоми ``apps/`` СИФР
+    истифода дошт: он фурӯхта мешуд ва ҳеҷ ҷо талаб намешуд.
+
+    ``executive`` ба ин дарвоза дохил НАМЕШАВАД: он модули ҶУДОГОНА аст ва
+    коди ``Feature.EXECUTIVE``-и худро дорад.
+    """
+
+    message = "Имконият дар плани ҷорӣ нест."
+
+    def has_permission(self, request, view) -> bool:
+        company = getattr(request, "company", None)
+        if company is None:
+            # Ҳамон қоидаи ``RequiresFeature``: tenant ҳанӯз ҳал нашудааст,
+            # коди дурустро ``HasActiveCompany`` медиҳад — ин ҷо fail-closed.
+            return False
+        entitlements.gate_feature(company, Feature.ADVANCED_ANALYTICS)
         return True
 
 

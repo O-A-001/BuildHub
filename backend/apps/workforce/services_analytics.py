@@ -39,6 +39,7 @@ from django.core.cache import cache
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.permissions.services import authz
 from apps.projects.models import Project
 
 from .models_assignment import AssignmentStatus, WorkerAssignment
@@ -107,6 +108,12 @@ class AnalyticsQuery:
     date_from: dt.date | None = None
     date_to: dt.date | None = None
     project_id: Any | None = None
+    #: *** ``project_id`` ВА ``project_scope`` ДУ ЧИЗИ ГУНОГУНАНД ***
+    #: ``project_id`` — ФИЛТРи ихтиёрии корбар (``?project=``).
+    #: ``project_scope`` — ДОИРАи авторизатсия аз ``authz.project_scope_ids``:
+    #: ``None`` = тамоми ширкат, ``tuple`` = маҳз ҳамин лоиҳаҳо, ``()`` = ҲЕҶ
+    #: лоиҳа (ҷамъбандии СИФР, на «филтр нест»).
+    project_scope: tuple[Any, ...] | None = None
 
 
 def build_query(
@@ -116,6 +123,7 @@ def build_query(
     date_from: dt.date | None = None,
     date_to: dt.date | None = None,
     project: Any = None,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     moment = now or timezone.now()
     return AnalyticsQuery(
@@ -125,6 +133,7 @@ def build_query(
         date_from=date_from,
         date_to=date_to,
         project_id=getattr(project, "pk", project),
+        project_scope=project_scope,
     )
 
 
@@ -138,7 +147,22 @@ def _envelope(query: AnalyticsQuery) -> dict[str, Any]:
 
 
 def _project_q(query: AnalyticsQuery, field: str = "project_id") -> Q:
-    return Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    """Филтри ``?project=`` ВА доираи авторизатсия дар ЯК шарт.
+
+    Ҳар субъекти дорои ``project`` маҳз аз ин ҷо мегузарад — то даме ки ҳамин
+    тавр аст, «FILTER FIRST → THEN AGGREGATE» хосияти сохторист, на қоидаи
+    иродавӣ.
+    """
+    condition = Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    return condition & authz.project_scope_q(query.project_scope, field)
+
+
+#: *** КАДОМ ҶАМЪҲО ДОИРА НАМЕГИРАНД ВА ЧАРО ***
+#: ``workers_by_status``, ``by_trade``, ``compliance`` ва ``leave`` аз болои
+#: ПАРВАНДАИ КАДРӢ ҳисоб мешаванд (``WorkerProfile``, сертификат, ҳуҷҷат,
+#: рухсатӣ) — ин ҷадвалҳо ``project`` надоранд ва феҳристи умумиширкатианд
+#: (сабаби пурра дар ``views_worker.py``). Ҳама чизи дигар — ҳозирӣ, баст,
+#: табел, таъинот, маҳсулнокӣ — аз ``_project_q`` мегузарад ва доира дорад.
 
 
 def _hours_window(query: AnalyticsQuery) -> tuple[dt.date, dt.date]:
@@ -173,12 +197,20 @@ def _project_names(query: AnalyticsQuery, project_ids: list[Any]) -> dict[Any, d
 # Кэш (танҳо summary — ҳамон қарори Phase 5/6/7)
 # =============================================================================
 def summary_cache_key(query: AnalyticsQuery) -> str:
+    # *** ДОИРА ҲАТМАН ДАР КАЛИД АСТ ***
+    # Бе он кэши СОҲИБ (тамоми ширкат) ба мудири як лоиҳа дода мешуд: ҳарду
+    # ҳамон ``company_id`` ва ҳамон ``project_id``-и холӣ доранд ва фарқашон
+    # ТАНҲО доира аст.
+    scope = (
+        "all" if query.project_scope is None else ",".join(sorted(map(str, query.project_scope)))
+    )
     raw = "|".join(
         (
             "workforce-summary",
             str(CACHE_VERSION),
             str(query.company_id),
             str(query.project_id),
+            scope,
         )
     )
     return f"workforce:analytics:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -212,11 +244,25 @@ def summary(query: AnalyticsQuery, *, use_cache: bool = False) -> dict[str, Any]
         row["status"]: row["count"]
         for row in workers.values("status").annotate(count=Count("pk")).order_by()
     }
-    teams = (  # №3
-        WorkTeam.objects.for_company_id(query.company_id)
-        .filter(status=WorkTeam.Status.ACTIVE)
-        .count()
+    # ``WorkTeam.project`` ихтиёрист: дастаи бе лоиҳа резерви умумиширкатист
+    # ва аз доира берун намемонад (ҳамон қоидаи ``WorkTeamViewSet``).
+    #
+    # *** ДОМИ ``Q()`` ДАР `OR` ***
+    # Барои соҳиб ``project_scope_q`` ``Q()``-и ХОЛӢ медиҳад. Дар `AND` он
+    # безарар аст («бе филтр»), вале дар `OR` НЕ: Django-и `Q() | Q(x)`-ро
+    # ба ``Q(x)`` соддагӣ мекунад. Яъне сатри ЯГОНАи
+    # ``project_scope_q(...) | Q(project__isnull=True)`` барои соҳиб ба
+    # «танҳо дастаҳои БЕ лоиҳа» табдил меёфт — рӯйхат 3 даста нишон медод ва
+    # ҳамон лаҳза summary 1. Бинобар ин филтр танҳо ҳангоми ВОҚЕАН будани
+    # маҳдудият зада мешавад.
+    teams_queryset = WorkTeam.objects.for_company_id(query.company_id).filter(
+        status=WorkTeam.Status.ACTIVE
     )
+    if query.project_scope is not None:
+        teams_queryset = teams_queryset.filter(
+            authz.project_scope_q(query.project_scope, "project_id") | Q(project__isnull=True)
+        )
+    teams = teams_queryset.count()  # №3
     contractors = (  # №4
         WorkforceContractor.objects.for_company_id(query.company_id)
         .filter(status__in=ACTIVE_CONTRACTOR_STATUSES)

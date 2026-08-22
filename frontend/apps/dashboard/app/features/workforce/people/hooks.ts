@@ -11,7 +11,7 @@
 
 import { useCallback } from "react";
 import { useAuth } from "@buildhub/auth";
-import type { Paginated } from "@buildhub/types";
+import type { Paginated, Project } from "@buildhub/types";
 import type {
   AttendanceRecord,
   CertificationType,
@@ -349,6 +349,21 @@ export function useAllCertificationTypes(
   const { client } = useAuth();
   return useWorkforceQuery<Paginated<CertificationType>>(
     () => client.workforce.certificationTypes.list({ page_size: NESTED_PAGE_SIZE }),
+    { deps: [], enabled }
+  );
+}
+
+/**
+ * Лоиҳаҳо барои интихобкунандаи диалог.
+ *
+ * Ин луғати Phase 1 аст, на домени workforce — бинобар ин методи РЕШАГИИ
+ * `client.projects()` даъват мешавад. Дархост танҳо ҳангоми кушода будани
+ * диалог меравад (`enabled`), то реестрҳо онро бесабаб накашанд.
+ */
+export function useProjectOptions(enabled: boolean): WorkforceQueryState<Paginated<Project>> {
+  const { client } = useAuth();
+  return useWorkforceQuery<Paginated<Project>>(
+    () => client.projects({ page_size: NESTED_PAGE_SIZE, ordering: "name" }),
     { deps: [], enabled }
   );
 }

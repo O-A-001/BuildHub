@@ -300,6 +300,7 @@ def notification_ledger(
     такрорро бандад — «нест кардам» маънои «дубора фирист»-ро надорад.
     """
     from apps.notifications.models import Notification
+    from apps.notifications.services import dedupe_value
 
     ids: set[str] = set()
     keys: set[str] = set()
@@ -311,22 +312,36 @@ def notification_ledger(
         object_id = payload.get("object_id")
         if object_id:
             ids.add(str(object_id))
-        key = payload.get("dedup_key")
+        # 【ЧАРО ``dedupe_value``, НА ``payload.get("dedup_key")``】
+        # Дафтар ду имлои калидро мебинад. Сатрҳои ин вазифаҳо ``dedup_key``
+        # менависанд, вале ҳамон рӯйдод метавонад аз ``*/notifications.py``-и
+        # домен ояд ва он ҳамеша имлои КАНОНИИ ``dedupe_key``-ро менависад
+        # (ниг. ``apps/notifications/services.py``). Хониши танҳо-як-имло
+        # маънои онро дошт, ки дафтар сатри аллакай фиристодаро НАМЕДИД ва
+        # огоҳинома ҳар иҷро аз нав мерафт — маҳз он такроре, ки калид бояд
+        # пешгирӣ кунад.
+        key = dedupe_value(payload)
         if key:
-            keys.add(str(key))
+            keys.add(key)
     return ids, keys
 
 
 def notification_key_exists(*, company_id: Any, event: str, since: dt.datetime, key: str) -> bool:
     """Санҷиши такрории огоҳинома дар дохили қулф — ниг. ``audit_key_exists``."""
     from apps.notifications.models import Notification
+    from apps.notifications.services import dedupe_lookup
 
-    return Notification.all_objects.filter(
-        company_id=company_id,
-        type=event,
-        created_at__gte=since,
-        data__dedup_key=key,
-    ).exists()
+    # ``dedupe_lookup`` ҳарду имлоро дар як ``Q`` мегирад — ниг. эзоҳи
+    # ``notification_ledger``.
+    return (
+        Notification.all_objects.filter(
+            company_id=company_id,
+            type=event,
+            created_at__gte=since,
+        )
+        .filter(dedupe_lookup(key))
+        .exists()
+    )
 
 
 # --- Гирандагон --------------------------------------------------------------

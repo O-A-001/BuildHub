@@ -82,7 +82,36 @@ export function useFieldServiceWorker(): FieldServiceWorkerState {
     // ҷо як бор аз нав бор мешавад. Парчам такрори ҳалқаро мебандад.
     let reloading = false;
 
+    /**
+     * *** ЧАРО «САҲИФА АЛЛАКАЙ ИДОРА МЕШУД» САНҶИДА МЕШАВАД — ИН ҶО ҲАР
+     * АВВАЛИН КУШОДАНИ БАРНОМА ЯК БОР АЗ НАВ БОР МЕШУД ***
+     *
+     * `controllerchange` на танҳо ҳангоми НАВСОЗӢ меояд. Дар `activate`-и
+     * `public/sw.js` `clients.claim()` даъват мешавад — маҳз он ҳамин ҳодисаро
+     * дар АВВАЛИН насб низ медиҳад, вақте саҳифа кушода аст ва ҳанӯз ҳеҷ
+     * контроллер надошт. Бе ин посбон `window.location.reload()` дар ҳамон
+     * лаҳза кор мекард ва тамоми боркунӣ ДУ БОР рух медод.
+     *
+     * ЧЕНИ ЗИНДА (Chromium, стеки корӣ, профили тоза, як `goto`):
+     *     /field/today  -> POST /auth/refresh/, GET /auth/me/,
+     *                      POST /auth/refresh/, GET /auth/me/   (ду мавҷ)
+     *     /projects     -> POST /auth/refresh/, GET /auth/me/    (як мавҷ)
+     * ва `GET /api/v1/field/today/` низ ду бор мерафт.
+     *
+     * Зарари он на танҳо трафики дучанд дар шабакаи майдон аст: ҲАР боркунӣ
+     * токени `refresh`-ро ГАРДИШ медиҳад, ва ду гардиши паиҳам маҳз ҳамон
+     * ҳолати `token_refresh_reuse`-ро наздик мекунад, ки суити E2E-и майдонӣ
+     * барои он `retries: 1` гузоштааст (`e2e/manual/field/photo-upload.spec.ts`).
+     *
+     * `hadController` дар лаҳзаи обуна гирифта мешавад: агар саҳифа аллакай
+     * идора мешуд, ҳар `controllerchange`-и минбаъда маънои ЯК чизро дорад —
+     * воркери НАВ ҷои кӯҳнаро гирифт, яъне маҳз ҳамон навсозие, ки барои он
+     * боркунии дубора лозим аст. Ҷараёни «Нав кардан» бетағйир мемонад.
+     */
+    const hadController = navigator.serviceWorker.controller !== null;
+
     const onControllerChange = (): void => {
+      if (!hadController) return;
       if (reloading) return;
       reloading = true;
       window.location.reload();

@@ -30,6 +30,9 @@ from .views_staff_customer import CustomerPropertyViewSet, CustomerViewSet
 from .views_staff_handover import (
     CustomerHandoverViewSet,
     CustomerWarrantyRequestViewSet,
+    HandoverChecklistTemplateItemViewSet,
+    HandoverChecklistTemplateViewSet,
+    PortalHandoverPolicyViewSet,
     WarrantyPeriodViewSet,
 )
 from .views_staff_progress import CustomerProgressPublicationViewSet
@@ -56,6 +59,33 @@ router.register(
 router.register("requests", CustomerRequestViewSet, basename="customer-requests")
 
 # --- 9.8: супоридан ва кафолат (боз ҳам префикси СОБИТ) ----------------------
+# ``handover-policy`` ПЕШ аз ``handovers`` намеистад ва набояд истад: ҳарду
+# префикси СОБИТанд ва бо ҳам бархӯрд намекунанд (``handover-policy/`` ба
+# ``handovers/`` мувофиқ намешавад). Муҳим танҳо он аст, ки ҳарду ПЕШ аз
+# сабти ХОЛИИ ``CustomerViewSet`` бошанд — ниг. сарлавҳаи файл.
+router.register(
+    "handover-policy",
+    PortalHandoverPolicyViewSet,
+    basename="customer-handover-policy",
+)
+
+# Шаблони рӯйхати санҷиш — ДУ префикси СОБИТ.
+#
+# 【ЧАРО ПЕШ АЗ ``handovers``】Бархӯрд нест (``handover-templates/`` ба
+# ``handovers/`` мувофиқ намешавад), вале тартиби мантиқӣ хонандаро ба хатои
+# «шояд ин зерроҳи ``handovers/`` бошад» намебарад. Муҳим ҳамон як қоида
+# мемонад: ҳарду ПЕШ аз сабти ХОЛИИ ``CustomerViewSet``.
+router.register(
+    "handover-templates",
+    HandoverChecklistTemplateViewSet,
+    basename="customer-handover-templates",
+)
+router.register(
+    "handover-template-items",
+    HandoverChecklistTemplateItemViewSet,
+    basename="customer-handover-template-items",
+)
+
 router.register("handovers", CustomerHandoverViewSet, basename="customer-handovers")
 router.register("warranty-periods", WarrantyPeriodViewSet, basename="customer-warranty-periods")
 router.register(

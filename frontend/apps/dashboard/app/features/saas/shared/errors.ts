@@ -102,6 +102,21 @@ export function isSaasErrorCode(code: string): code is SaasKnownErrorCode {
   return ERROR_CODE_SET.has(code);
 }
 
+/**
+ * `422 billing_profile_required` — ҲОЛАТИ МУНТАЗИРА, на хато.
+ *
+ * *** ЧАРО ИН ПРЕДИКАТИ ҶУДО ЛОЗИМ АСТ ***
+ * `GET /billing/profile/` барои ширкате, ки ҳанӯз реквизит надорад, маҳз ин
+ * кодро мебарорад ва backend онро ошкоро ҳамчун «UI бояд ФОРМА кушояд»
+ * тавсиф мекунад (`views_billing.BillingProfileView.get`) — на ҳамчун «ёфт
+ * нашуд». Бе ин ҷудокунӣ саҳифа ба ҳолати умумии хато меафтод ва корбари
+ * ширкати НАВ ба ҷои холӣ мерасид, дар ҳоле ки гардиши ҳисобнома маҳз аз
+ * ҳамин форма вобаста аст (`services_billing.require_profile`).
+ */
+export function isBillingProfileMissingError(error: unknown): error is ApiClientError {
+  return error instanceof ApiClientError && error.code === "billing_profile_required";
+}
+
 // --- ҳудуди план -------------------------------------------------------------
 
 /**

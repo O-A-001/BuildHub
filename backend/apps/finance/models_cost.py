@@ -73,6 +73,7 @@ from apps.common.domain import InventoryModel
 from .models_foundation import CostCategory, CostCode
 
 __all__ = [
+    "ALLOCATABLE_BASES",
     "LEDGER_STATUSES",
     "CostAllocation",
     "CostTransfer",
@@ -246,6 +247,19 @@ class ProjectCostTransaction(InventoryModel):
 LEDGER_STATUSES: tuple[str, ...] = (
     ProjectCostTransaction.Status.POSTED,
     ProjectCostTransaction.Status.REVERSED,
+)
+
+#: Ченакҳое, ки ба кодҳои хароҷот ТАҚСИМ мешаванд (``CostAllocation``).
+#:
+#: 【ЧАРО ``cash`` ДАРУН НЕСТ】 ``cash`` ҳаракати ПУЛ аст, на хароҷот: ҳамон
+#: ҳисобномаи 10 000 як бор ҳамчун ``actual`` меояд ва боз як бор ҳамчун
+#: ``cash`` вақте пулаш рафт. Агар «тақсимнашуда» ҳарду (ва ба болои он
+#: ``accrual``-ро) ҷамъ мекард, як хариди воқеӣ СЕ баробар ҳисоб мешуд ва
+#: корти огоҳии «пули бесоҳиб» се баробар варам мекард. Тақсим танҳо ба
+#: ченакҳои ХАРОҶОТ маъно дорад.
+ALLOCATABLE_BASES: tuple[str, ...] = (
+    ProjectCostTransaction.Basis.ACCRUAL,
+    ProjectCostTransaction.Basis.ACTUAL,
 )
 
 

@@ -78,7 +78,20 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: test
-    image: buildhub-backend:test
+    # *** ЧАРО TAG ПАРАМЕТР АСТ ***
+    #
+    # Ду иҷрои ҲАМЗАМОНи гейт (масалан ду нафар ё ду агент, ки ду доменро
+    # мустақил кор мекунанд) ҳарду `--build` мекунанд ва ҳарду ҲАМОН
+    # `buildhub-backend:test`-ро аз нав менависанд. Дуюмаш аввалиро дар мобайни
+    # иҷро иваз мекунад ва натиҷа коди ОМЕХТА месанҷад — «сабз»-и бемаънӣ.
+    #
+    # Бо `-p` лоиҳаи ҷудо ва `BUILDHUB_TEST_TAG` иҷрои дуюм тамоман ҷудо
+    # мешавад:
+    #
+    #   BUILDHUB_TEST_TAG=warehouse docker compose -p bh-test-warehouse     #     -f docker-compose.test.yml run --rm --build backend-test pytest …
+    #
+    # Пешфарз ҳамон `test` мемонад — ягон фармони мавҷуда тағйир намеёбад.
+    image: buildhub-backend:${BUILDHUB_TEST_TAG:-test}
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.test
       DATABASE_URL: postgres://buildhub:buildhub@postgres-test:5432/buildhub_test
@@ -116,6 +129,11 @@ services:
       # он худро skip мекард — яъне маҳз ҳамон хатои «муҳофиз дар CI ҳеҷ гоҳ кор
       # намекунад», ки боло тавсиф шудааст. Танҳо барои хондан.
       - ./frontend/apps/dashboard/app:/frontend/apps/dashboard/app:ro
+      # `tests/test_audit_actions.py` реестри амалҳои аудитро бо луғати i18n
+      # муқоиса мекунад (объект/феъл/модул дар ҳар СЕ забон). Файлҳои TS ҳамчун
+      # МАТН хонда мешаванд — бе Node ва бе транспилятор. Бе ин васл гейт дар
+      # CI хомӯшона мемурд ва луғати нопурра мегузашт. Танҳо барои хондан.
+      - ./frontend/packages/i18n/src/audit:/frontend/packages/i18n/src/audit:ro
     depends_on:
       postgres-test: {condition: service_healthy}
       redis-test: {condition: service_healthy}

@@ -297,7 +297,15 @@ def test_opportunity_list_returns_names_not_uuids(make_company, auth_client, mak
     assert row["id"] == str(opportunity.id)
     assert row["contact_name"] == "Карим Раҳимов"
     assert row["lead_title"] == "Дархости хонаи 3-хона"
-    assert row["stage_name"] == stage.name
+    # `stage.name`-и ХОМ ҚАСДАН холист: номи марҳилаи СИСТЕМАВӢ дар пойгоҳ
+    # нигоҳ дошта намешавад, вагарна матни англисӣ дар сатр яхбаста мемонд ва
+    # ширкати тоҷикӣ «New» медид. Матн ҳангоми намоиш аз ҷадвали `crm.meta`
+    # ҳал мешавад.
+    #
+    # Муқоиса бо `stage.name` ин ҷо тестро СУСТ мекард: сатри холӣ ба сатри
+    # холӣ баробар аст, яъне маҳз ҳамон камбудие, ки ин файл бояд бигирад,
+    # хомӯшона мегузашт.
+    assert row["stage_name"] == "Нав"
     assert row["stage_code"] == stage.code
     assert row["assigned_to_name"] == "Нодира Раҳимова"
     assert row["sales_team_name"] == "Дастаи марказӣ"

@@ -25,7 +25,11 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -65,6 +69,7 @@ _MUTATE_SCOPE = "construction_daily_report_mutate"
 
 class DailySiteReportViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -72,6 +77,8 @@ class DailySiteReportViewSet(
 ):
     """Ҳисоботи рӯзона: сохтан, таҳрир, супоридан, тасдиқ, рад, кушодан, нусха."""
 
+    #: Ҳисоботи рӯзона ҳамеша ба ЯК объект (лоиҳа) тааллуқ дорад.
+    project_scope_field = "project_id"
     queryset = DailySiteReport.objects.select_related("project", "author", "supervisor").all()
     serializer_class = DailySiteReportSerializer
     permission_classes = [HasPermission, RequiresFeature]

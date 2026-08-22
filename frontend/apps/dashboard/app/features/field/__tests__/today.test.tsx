@@ -1,8 +1,11 @@
 // Тестҳои экрани «ИМРӮЗ».
 //
-// Даъвои марказӣ: бахше, ки корбар иҷозати он надорад, на танҳо ПИНҲОН
-// намешавад — вай умуман кашида НАМЕШАВАД. Дархости бахши мамнӯъ 403 мегирифт
-// ва экран ба корбари муқаррарӣ хатои сурх нишон медод, гӯё чизе шикастааст.
+// Ду даъвои марказӣ:
+//   1. Экран ЯК дархост мефиристад (`GET /field/today/`), на чанд дархост ба
+//      API-и домен. Дар шабакаи сайт фарқи он воқеист.
+//   2. Манбаи ҳақиқат рӯйхати `sections`-и ҶАВОБ аст. Иҷозати маҳаллӣ плани
+//      обунаи ширкатро НАМЕДОНАД, бинобар ин бахши нахаридашуда ҳатто ба
+//      соҳиби иҷозат нишон дода намешавад — ва ин қарори СЕРВЕР аст.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
@@ -12,10 +15,12 @@ import type { AuthState } from "@buildhub/auth";
 import { renderWithLocale } from "../../../components/__tests__/_harness/render";
 import { makeAuthState, type ClientStub } from "../../../components/__tests__/_harness/stubs";
 import { resetNavigation } from "../../../components/__tests__/_harness/nextNavigation";
-import { FIELD_PERMISSIONS } from "../shared/constants";
 import {
+  FIELD_TODAY_PERMISSION,
+  FIELD_TODAY_SECTIONS,
   FIELD_TODAY_SECTION_DEFS,
   FieldTodayView,
+  presentTodaySections,
   visibleTodaySections,
 } from "../views/today-view";
 
@@ -30,27 +35,54 @@ vi.mock("@buildhub/auth", () => ({
 
 const t = (key: string): string => translate("tg", key);
 
-/** Ҳамон ду мокест, ки тест месанҷад — на тамоми `ApiClient`. */
-interface TodayStub {
-  tasksList: ReturnType<typeof vi.fn>;
-  unreadCount: ReturnType<typeof vi.fn>;
+/** Ҳамаи ҳашт коди иҷозат, ки реестр номбар мекунад. */
+const ALL_PERMISSIONS = FIELD_TODAY_SECTION_DEFS.map((section) => section.permission);
+
+/**
+ * Ҷавоби ПУРРАи `today/` — ҳамон шакли `FieldTodaySerializer`.
+ *
+ * Ҳар бахш рақами ХУДРО дорад, то тест «11»-и вазифаро аз «11»-и нуқс фарқ
+ * кунад: рақами такрорӣ хатои харитаро пинҳон мекард.
+ */
+function makeToday(overrides: Record<string, unknown> = {}) {
+  return {
+    date: "2026-08-19",
+    generated_at: "2026-08-19T06:00:00Z",
+    timezone: "Asia/Dushanbe",
+    sections: [...FIELD_TODAY_SECTIONS],
+    shift: {
+      worker_id: "w-1",
+      checked_in: true,
+      shift: {
+        id: "sh-1",
+        status: "planned",
+        planned_start: "2026-08-19T02:00:00Z",
+        planned_end: "2026-08-19T12:00:00Z",
+        template_name: "Рӯзона",
+        project_id: "p-1",
+        project_code: "TWR",
+        project_name: "Tower A",
+      },
+      attendance: null,
+    },
+    tasks: { total: 11, overdue: 2, items: [] },
+    inspections: { total: 4, items: [] },
+    defects: { total: 6, overdue: 1, items: [] },
+    deliveries: { total: 3, items: [] },
+    equipment: { total: 5, overdue: 0, items: [] },
+    notifications: { unread: 7 },
+    approvals: { total: 8, overdue: 2, items: [] },
+    ...overrides,
+  };
 }
 
-function mount(options: { permissions?: readonly string[]; unread?: number | null } = {}) {
-  const { permissions = Object.values(FIELD_PERMISSIONS), unread = 3 } = options;
+function mount(
+  options: { permissions?: readonly string[]; payload?: Record<string, unknown> } = {}
+) {
+  const { permissions = ALL_PERMISSIONS, payload = makeToday() } = options;
 
-  const tasksList = vi.fn(async (params: { overdue?: boolean }) => ({
-    count: params.overdue === true ? 2 : 11,
-    next: null,
-    previous: null,
-    results: [],
-  }));
-  const unreadCount = vi.fn(async () => unread);
-
-  const client = {
-    construction: { tasks: { list: tasksList } },
-    notifications: { unreadCount },
-  };
+  const today = vi.fn(async () => payload);
+  const client = { field: { today } };
 
   // `ApiClient` майдонҳои private дорад — объекти оддӣ ба он мувофиқ шуда
   // наметавонад. Cast маҳз дар ЯК ҷо ҷамъ шудааст (ҳамон қоидаи `stubs.ts`).
@@ -59,7 +91,7 @@ function mount(options: { permissions?: readonly string[]; unread?: number | nul
     permissions: [...permissions],
   });
   const view = renderWithLocale(<FieldTodayView />);
-  return { ...view, stub: { tasksList, unreadCount } satisfies TodayStub };
+  return { ...view, today };
 }
 
 beforeEach(() => {
@@ -68,78 +100,143 @@ beforeEach(() => {
 });
 
 // =============================================================================
-// 1. Реестр (функсияи СОФ)
+// 1. Реестр (функсияҳои СОФ)
 // =============================================================================
 
 describe("имрӯз · реестри бахшҳо", () => {
-  it("бахши бе иҷозат дар рӯйхат нест", () => {
-    const only = visibleTodaySections((code) => code === FIELD_PERMISSIONS.tasks);
-    expect(only.map((section) => section.code)).toEqual(["tasks"]);
+  it("ҳар ҳашт бахши `services_today.SECTION_CODES` дар реестр ҳаст", () => {
+    // Рӯйхат ДАСТӢ навишта шудааст: агар он аз худи реестр сохта мешуд, тест
+    // ҳамеша сабз мешуд ва бахши фаромӯшшударо ҳеҷ гоҳ ошкор намекард.
+    expect(FIELD_TODAY_SECTION_DEFS.map((section) => section.code)).toEqual([
+      "shift",
+      "tasks",
+      "inspections",
+      "defects",
+      "deliveries",
+      "equipment",
+      "notifications",
+      "approvals",
+    ]);
   });
 
-  it("бахши бе манбаи дастрас ҳатто ба соҳиби иҷозат нишон дода намешавад", () => {
-    // «Смена» ҳозир аз телефон гирифта намешавад (сабаб дар сарлавҳаи
-    // `today-view.tsx`). Ба ҷои рақами тахминӣ — набудани бахш.
-    const shift = FIELD_TODAY_SECTION_DEFS.find((section) => section.code === "shift");
-    expect(shift?.reachable).toBe(false);
-    expect(visibleTodaySections(() => true).map((section) => section.code)).toEqual([
-      "tasks",
-      "notifications",
-    ]);
+  it("бахши бе иҷозат дар рӯйхати тахминӣ нест", () => {
+    const only = visibleTodaySections((code) => code === "notification.view");
+    expect(only.map((section) => section.code)).toEqual(["notifications"]);
+  });
+
+  it("ҳақиқат рӯйхати `sections`-и ҷавоб аст, на иҷозати маҳаллӣ", () => {
+    // Плани обунаи ширкат аз мизоҷ маълум нест: корбар метавонад
+    // `warehouse.view` дошта бошад, вале ширкат модули анборро НАХАРИДА
+    // бошад. Он гоҳ сервер бахшро УМУМАН намедиҳад.
+    const present = presentTodaySections({ sections: ["tasks", "notifications"] });
+    expect(present.map((section) => section.code)).toEqual(["tasks", "notifications"]);
+  });
+
+  it("бахши барои PWA экран надошта пайванд НАМЕГИРАД", () => {
+    // `item.url`-и сабади тасдиқ ба саҳифаи МИЗИ КОРӢ ишора мекунад ва дар
+    // режими `standalone` барномаро тарк мекард.
+    const approvals = FIELD_TODAY_SECTION_DEFS.find((section) => section.code === "approvals");
+    expect(approvals?.route).toBeNull();
   });
 });
 
 // =============================================================================
-// 2. Экран
+// 2. ЯК дархост
 // =============================================================================
 
-describe("имрӯз · экран", () => {
-  it("рақамҳо аз `count`-и СЕРВЕР меоянд, на аз шумориши маҳаллӣ", async () => {
-    const { stub } = mount();
-
-    expect(await screen.findByTestId("field-today-section-tasks")).toBeInTheDocument();
-    expect(screen.getByTestId("field-today-tasks-total")).toHaveTextContent("11");
-    expect(screen.getByTestId("field-today-tasks-overdue")).toHaveTextContent("2");
-    expect(screen.getByTestId("field-today-notifications-unread")).toHaveTextContent("3");
-
-    // «Аз они ман» филтри СЕРВЕРӢ аст: бе он телефон тамоми лоиҳаро мекашид.
-    expect(stub.tasksList).toHaveBeenCalledTimes(2);
-    const [mine] = stub.tasksList.mock.calls[0] as unknown as [{ assigned_to_me?: boolean }];
-    expect(mine.assigned_to_me).toBe(true);
-    const [late] = stub.tasksList.mock.calls[1] as unknown as [{ overdue?: boolean }];
-    expect(late.overdue).toBe(true);
-  });
-
-  it("бе иҷозати сохтмон бахши вазифаҳо УМУМАН кашида намешавад", async () => {
-    const { stub } = mount({ permissions: [FIELD_PERMISSIONS.notifications] });
-
-    await screen.findByTestId("field-today-section-notifications");
-    expect(screen.queryByTestId("field-today-section-tasks")).toBeNull();
-    // Ва — муҳимтараш — ҳеҷ дархост нарафт. Бе ин санҷиш «пинҳон кардан» танҳо
-    // зоҳирӣ мешуд ва сервер ҳамоно 403 медод.
-    expect(stub.tasksList).not.toHaveBeenCalled();
-  });
-
-  it("бе иҷозати огоҳинома бахши он нест", async () => {
-    const { stub } = mount({ permissions: [FIELD_PERMISSIONS.tasks] });
+describe("имрӯз · як дархост", () => {
+  it("ҳамаи ҳашт бахш аз ЯК даъвати `field.today()` меоянд", async () => {
+    const { today } = mount();
 
     await screen.findByTestId("field-today-section-tasks");
-    expect(screen.queryByTestId("field-today-section-notifications")).toBeNull();
-    expect(stub.unreadCount).not.toHaveBeenCalled();
+    for (const code of FIELD_TODAY_SECTIONS) {
+      expect(screen.getByTestId(`field-today-section-${code}`)).toBeInTheDocument();
+    }
+    // Маҳз ЯК дархост — на се ва на ҳашт.
+    expect(today).toHaveBeenCalledTimes(1);
+    expect(today).toHaveBeenCalledWith();
   });
 
-  it("бе ягон иҷозат матни ҳолати холӣ меояд, на хато", async () => {
-    mount({ permissions: [] });
+  it("рақами ҳар бахш ба ҷои ХУДАШ мерасад", async () => {
+    mount();
+
+    expect(await screen.findByTestId("field-today-tasks-total")).toHaveTextContent("11");
+    expect(screen.getByTestId("field-today-tasks-overdue")).toHaveTextContent("2");
+    expect(screen.getByTestId("field-today-inspections-total")).toHaveTextContent("4");
+    expect(screen.getByTestId("field-today-defects-total")).toHaveTextContent("6");
+    expect(screen.getByTestId("field-today-defects-overdue")).toHaveTextContent("1");
+    expect(screen.getByTestId("field-today-deliveries-total")).toHaveTextContent("3");
+    expect(screen.getByTestId("field-today-equipment-total")).toHaveTextContent("5");
+    expect(screen.getByTestId("field-today-notifications-unread")).toHaveTextContent("7");
+    expect(screen.getByTestId("field-today-approvals-total")).toHaveTextContent("8");
+  });
+
+  it("бахши СМЕНА воқеан меояд ва лоиҳаро номбар мекунад", async () => {
+    // Ин бахш то ин мавҷ УМУМАН имконнопазир буд: «кадом сатр аз они ман» аз
+    // мизоҷ ҳисоб намешуд (`WorkerViewSet` филтри `user` надорад). Ҳоло онро
+    // сервер мебандад.
+    mount();
+    expect(await screen.findByTestId("field-today-shift-project")).toHaveTextContent("Tower A");
+    expect(screen.getByText(t("field.today.shift.checkedIn"))).toBeInTheDocument();
+  });
+});
+
+// =============================================================================
+// 3. Дарвозаҳо
+// =============================================================================
+
+describe("имрӯз · дарвозаҳо", () => {
+  it("бахши дар `sections` набуда УМУМАН render намешавад", async () => {
+    mount({
+      payload: makeToday({
+        sections: ["tasks", "notifications"],
+        // Бахшҳои дигар дар ҷавоб нестанд — маҳз ҳамон тавре, ки сервер
+        // барои корбари бе иҷозат ё ширкати бе план медиҳад.
+        shift: undefined,
+        inspections: undefined,
+        defects: undefined,
+        deliveries: undefined,
+        equipment: undefined,
+        approvals: undefined,
+      }),
+    });
+
+    await screen.findByTestId("field-today-section-tasks");
+    expect(screen.getByTestId("field-today-section-notifications")).toBeInTheDocument();
+    expect(screen.queryByTestId("field-today-section-shift")).toBeNull();
+    expect(screen.queryByTestId("field-today-section-defects")).toBeNull();
+  });
+
+  it("бе иҷозати дарвозаи endpoint дархост УМУМАН намеравад", async () => {
+    // `FieldTodayView.VIEW_PERMISSION` дар backend `construction.view` аст.
+    // Бе он ҷавоб кафолатан 403 буд — ва экран ба корбари муқаррарӣ хатои
+    // сурхи бемаъно нишон медод.
+    const { today } = mount({ permissions: ["notification.view"] });
+
+    expect(await screen.findByText(t("field.today.noAccess"))).toBeInTheDocument();
+    expect(today).not.toHaveBeenCalled();
+  });
+
+  it("коди дарвоза ҳамон `construction.view`-и backend аст", () => {
+    expect(FIELD_TODAY_PERMISSION).toBe("construction.view");
+  });
+
+  it("рӯйхати холии `sections` матни ҳолати холӣ медиҳад, на хато", async () => {
+    mount({ payload: makeToday({ sections: [] }) });
     expect(await screen.findByText(t("field.today.empty"))).toBeInTheDocument();
   });
 
-  it("рақами номаълум СИФР намешавад", async () => {
-    // `unreadCount` барои «сервер шуморида наметавонад» `null` медиҳад. Сифри
-    // дурӯғ бадтар аз набудани рақам аст (§42).
-    mount({ unread: null });
-    await waitFor(() =>
-      expect(screen.queryByTestId("field-today-notifications-unread")).toBeNull()
-    );
-    expect(screen.getAllByText(t("field.today.sectionError")).length).toBeGreaterThan(0);
+  it("афтидани дархост хатои фаҳмо медиҳад ва рақами сохта намесозад", async () => {
+    const today = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    auth.state = makeAuthState({
+      client: { field: { today } } as unknown as ClientStub,
+      permissions: [...ALL_PERMISSIONS],
+    });
+    renderWithLocale(<FieldTodayView />);
+
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.queryByTestId("field-today-tasks-total")).toBeNull();
   });
 });

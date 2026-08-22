@@ -15,6 +15,7 @@ import datetime as dt
 
 import pytest
 
+from apps.construction.models import ConstructionRoleAssignment
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
 from apps.projects.models import Project
@@ -75,8 +76,26 @@ def _worker(company, *, status="active", **extra) -> WorkerProfile:
 
 
 def _project(company, **extra) -> Project:
+    """Лоиҳа + таъиноти ҳамаи узвҳои МАВҶУДА.
+
+    *** ЧАРО ***
+    ``TimesheetViewSet`` доираи лоиҳаро аз САТРҲОи табел мегирад
+    (``entries__project_id``). Табели БЕ сатр умумиширкатӣ мемонад
+    (``project_scope_nullable``), вале ҳамин ки сатри лоиҳавӣ пайдо шуд,
+    корбари бе ``project.view_all`` ва бе ``ConstructionRoleAssignment``
+    404 мегирад. Тестҳои ин файл гузаришҳои ҲОЛАТи табелро месанҷанд, на
+    доираро — бинобар ин ҳар узв ба лоиҳаи нав таъин мешавад.
+    """
     tag = _tag("P")
-    return Project.objects.create(company=company, name=tag, code=tag, **extra)
+    project = Project.objects.create(company=company, name=tag, code=tag, **extra)
+    for membership in Membership.objects.filter(company=company):
+        ConstructionRoleAssignment.objects.get_or_create(
+            company=company,
+            project=project,
+            user=membership.user,
+            role=ConstructionRoleAssignment.Role.ENGINEER,
+        )
+    return project
 
 
 def _timesheet(company, membership, worker, **extra) -> Timesheet:
@@ -632,3 +651,35 @@ def test_foreign_worker_in_payload_400(make_company, auth_client):
         TIMESHEETS_URL, _payload(foreign_worker), format="json"
     )
     assert resp.status_code == 400, resp.json()
+
+
+# =============================================================================
+# Майдонҳои НОМ дар реестри сатрҳо (P1-1)
+# =============================================================================
+# Ҷадвали сатрҳои varaqa сутуни «лоиҳа» дорад — бе `project_name` он UUID-и
+# хом мемонад. 3 сатр лозим аст: бо 1 сатр N+1 пинҳон мемонад.
+def test_timesheet_entry_list_carries_project_name(make_company, auth_client):
+    company, owner, membership = make_company()
+    project = _project(company)
+    timesheet = _timesheet(company, membership, _worker(company))
+    _entry(company, timesheet, project)
+
+    row = auth_client(owner, company).get(ENTRIES_URL).json()["results"][0]
+
+    assert row["project_name"] == project.name
+
+
+def test_timesheet_entry_project_name_does_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_time import TimesheetEntrySerializer
+    from apps.workforce.views_time import TimesheetEntryViewSet
+
+    company, _owner, membership = make_company()
+    timesheet = _timesheet(company, membership, _worker(company))
+    for index in range(3):
+        _entry(company, timesheet, _project(company), date=DAY + dt.timedelta(days=index))
+
+    queryset = TimesheetEntryViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = TimesheetEntrySerializer(queryset, many=True).data
+    assert len(rows) == 3
+    assert all(row["project_name"] for row in rows)

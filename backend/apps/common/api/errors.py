@@ -50,6 +50,10 @@ class ErrorCode:
     # invitations
     INVITATION_INVALID = "invitation_invalid"
     INVITATION_EXPIRED = "invitation_expired"
+    # Даъватнома дуруст аст, вале ба email-и он аллакай ҳисоб мувофиқат мекунад
+    # ва даъватшаванда парол фиристод. Он парол на гузошта мешавад (ин
+    # рабудани ҳисоб мебуд) ва на хомӯшона партофта мешавад.
+    INVITATION_ACCOUNT_EXISTS = "invitation_account_exists"
 
     # idempotency
     IDEMPOTENCY_KEY_MISSING = "idempotency_key_missing"
@@ -874,6 +878,22 @@ class ErrorCode:
     #: ..., "supported": [...]}``.
     BILLING_CURRENCY_MISMATCH = "billing_currency_mismatch"
 
+    # --- W2-E: ҳимояи сирр дар сабти идемпотентӣ ---
+    # 【ЧАРО БЛОКИ НАВ БО АНКЕРИ ХУД】Ҳамон қоидаи ҳамаи блокҳои болоӣ: анкер
+    # айнан ҳам дар ``ErrorCode``, ҳам дар ``DEFAULT_HTTP_STATUS`` такрор
+    # мешавад ва блоки нав ҳамеша ба ПОЁН илова мешавад.
+    #
+    # 【ЧАРО КОДИ ҶУДО, НА `idempotency_in_progress`】Ин ҳолат КОМИЛАН дигар
+    # аст: амал МУВАФФАҚ шудааст ва такрор кардани он лозим НЕСТ. Танҳо ҷавоб
+    # такрор дода намешавад, зеро он сирри ЯКДАФЪАИНА дошт (калиди API, сирри
+    # webhook, токени дастрасӣ). `idempotency_in_progress` ба мизоҷ мегӯяд
+    # «интизор шав ва такрор фирист» — маҳз рафтори нодуруст: такрор ҳеҷ гоҳ
+    # сирри аз даст рафтаро барнамегардонад ва мизоҷ дар ҳалқа мемонад.
+    #: Дархост қаблан бо ҳамин ``Idempotency-Key`` муваффақ иҷро шудааст, вале
+    #: ҷавоби он сирри якдафъаина дошт ва барои ҳамин нигоҳ дошта нашуд.
+    #: ``details``: ``{"fields": [...]}`` — номи майдонҳои сиррӣ.
+    IDEMPOTENCY_SECRET_NOT_REPLAYABLE = "idempotency_secret_not_replayable"
+
 
 # Default HTTP status per code (used by AppError subclasses / handler fallback).
 DEFAULT_HTTP_STATUS = {
@@ -1031,6 +1051,7 @@ DEFAULT_HTTP_STATUS = {
     ErrorCode.TOKEN_REFRESH_REUSE: 401,
     ErrorCode.INVITATION_INVALID: 400,
     ErrorCode.INVITATION_EXPIRED: 409,
+    ErrorCode.INVITATION_ACCOUNT_EXISTS: 409,
     ErrorCode.IDEMPOTENCY_KEY_MISSING: 400,
     ErrorCode.IDEMPOTENCY_KEY_CONFLICT: 409,
     ErrorCode.IDEMPOTENCY_IN_PROGRESS: 409,
@@ -1441,4 +1462,10 @@ DEFAULT_HTTP_STATUS = {
     # чизро иваз намекунад — МАЗМУНи дархост (асъор) ба ҳуҷҷат нафорад. Ҳамон
     # мантиқи `billing_provider_currency_unsupported`.
     ErrorCode.BILLING_CURRENCY_MISMATCH: 422,
+    # --- W2-E: ҳимояи сирр дар сабти идемпотентӣ ---
+    # 【МАНТИҚИ СТАТУС】409, на 200 бо бадани холӣ: 200 ба мизоҷ мегуфт «ин
+    # ҷавоби ту», дар ҳоле ки майдони сирр гум аст — ва мизоҷ бо сатри холӣ
+    # кор мекард, гӯё калид воқеан холӣ бошад. 409 ошкоро мегӯяд, ки амал
+    # иҷро шуд, вале ҷавоб такрорнашаванда аст.
+    ErrorCode.IDEMPOTENCY_SECRET_NOT_REPLAYABLE: 409,
 }

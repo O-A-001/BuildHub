@@ -46,13 +46,24 @@ const ERROR_CODES = [
   "import_invalid_headers",
   "import_not_ready",
   "import_already_confirmed",
-  "rate_limit_exceeded",
+  // *** ЧАРО `rate_limit_exceeded` ИН ҶО НЕСТ ***
+  // Backend чунин кодро НАМЕФИРИСТАД: реестри `ErrorCode` танҳо `rate_limited`
+  // (429-и умумӣ) ва `api_rate_limit_exceeded` (ҳадди моҳонаи план) дорад.
+  // Калиди решагии `error.rate_limit_exceeded` ҳеҷ гоҳ хонда намешуд ва
+  // гейтро васеътар аз воқеият нишон медод. Вариантҳои ДОМЕНИИ
+  // `<домен>.errors.rate_limit_exceeded` бошад ЗИНДАанд — онҳоро худи
+  // resolver-и dashboard барои 429-и бе код МЕСОЗАД (`shared/errors.ts`),
+  // бинобар ин онҳо ҷои худро нигоҳ медоранд.
   "rate_limited",
   "permission_denied",
   "not_found",
   "validation_error",
   "conflict",
   "internal_error",
+  // 406 — қабати транспорт; `errorMessage` бе он ба «Хатои дохилӣ» мегузашт.
+  "not_acceptable",
+  // 409 аз `DELETE /files/{id}/` — ҳолати муқаррарии барқароршаванда.
+  "file_in_use",
 ];
 
 describe("domain dictionary registry", () => {

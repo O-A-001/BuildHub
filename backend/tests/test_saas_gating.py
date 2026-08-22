@@ -397,7 +397,11 @@ def test_bulk_create_consumes_the_whole_batch_at_once(seeded_plans, make_company
 
     from types import SimpleNamespace
 
-    context = {"request": SimpleNamespace(company=company)}
+    # ``membership`` ҲАМ лозим аст: ``UnitWriteSerializer.building/project``
+    # ҳоло ба доираи ЛОИҲА маҳдуданд ва онро аз ``request.membership``
+    # мегиранд. Узвияти СОҲИБ доираи ``None`` (тамоми ширкат) медиҳад —
+    # ҳамон чизе, ки ин тест лозим дорад, зеро мавзӯаш ҲАДДИ ПЛАН аст.
+    context = {"request": SimpleNamespace(company=company, membership=_m)}
     with pytest.raises(err.PlanLimitReached) as excinfo:
         bulk.bulk_create_units(
             company,
@@ -407,6 +411,8 @@ def test_bulk_create_consumes_the_whole_batch_at_once(seeded_plans, make_company
             context=context,
             actor=owner,
             commit=True,
+            # Соҳиб — доираи лоиҳа надорад (``None`` = тамоми ширкат).
+            project_scope=None,
         )
     assert excinfo.value.details["resource"] == "units"
     # Ҳеҷ сатр навишта нашуд — транзаксия бекор шуд.

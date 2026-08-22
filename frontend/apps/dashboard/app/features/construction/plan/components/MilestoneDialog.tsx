@@ -255,7 +255,7 @@ export function MilestoneDialog({
               checked={values.is_critical}
               disabled={pending}
               onChange={(event) => set("is_critical", event.target.checked)}
-              style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+              style={{ padding: 0, margin: 0 }}
             />
             <span>{t("construction.schedule.milestone.field.isCritical")}</span>
           </label>

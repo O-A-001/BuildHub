@@ -98,6 +98,25 @@ export function useUrlFilters(basePath: string): UrlFilterState {
 }
 
 /**
+ * Оё ақаллан ЯК филтр фаъол аст.
+ *
+ * *** ЧАРО `page` ҲИСОБ НАМЕШАВАД ***
+ * Саҳифабандӣ филтр НЕСТ: он рӯйхатро танг намекунад, балки танҳо тирезаро
+ * мекӯчонад. Агар `page` ҳисоб мешуд, рӯйхати ХОЛӢ дар саҳифаи 3 паёми
+ * «филтрҳоро сабуктар кунед»-ро мегирифт — маслиҳате, ки ба ҳеҷ амали
+ * фоиданок намебарад.
+ *
+ * Ин ҷудокунӣ ба ду матни ҶУДО хизмат мекунад: «ҳанӯз ягон сабт нест» ва
+ * «филтр ҳамаро бурид» (`PlatformEmptyView`).
+ */
+export function hasActiveFilters(params: URLSearchParams): boolean {
+  for (const key of params.keys()) {
+    if (key !== "page") return true;
+  }
+  return false;
+}
+
+/**
  * `?flag=true` -> `true`, вагарна `undefined`.
  *
  * *** ЧАРО `false` БАРНАМЕГАРДАД ***

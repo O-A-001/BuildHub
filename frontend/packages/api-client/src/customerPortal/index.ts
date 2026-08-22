@@ -184,7 +184,14 @@ export {
   type PortalBrandingApi,
   type PortalChannelsApi,
 } from "./branding";
-export { createStaffHandoversApi, type StaffHandoversApi } from "./staffHandover";
+export {
+  createStaffHandoverPolicyApi,
+  createStaffHandoverTemplatesApi,
+  createStaffHandoversApi,
+  type StaffHandoverPolicyApi,
+  type StaffHandoverTemplatesApi,
+  type StaffHandoversApi,
+} from "./staffHandover";
 export {
   createStaffWarrantyPeriodsApi,
   createStaffWarrantyRequestsApi,

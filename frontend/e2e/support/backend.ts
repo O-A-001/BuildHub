@@ -214,6 +214,43 @@ export class Backend {
     return (await response.json()) as T;
   }
 
+  async patch<T>(path: string, data: Record<string, unknown>): Promise<T> {
+    const response = await this.fetch((headers) =>
+      this.request.patch(`${API}${path}`, { headers, data })
+    );
+    if (!response.ok()) {
+      throw new Error(`PATCH ${path} -> ${response.status()} ${await response.text()}`);
+    }
+    return (await response.json()) as T;
+  }
+
+  /**
+   * Забони НИГОҲДОШТАИ корбарро ба тоҷикӣ бармегардонад.
+   *
+   * *** ЧАРО ИН ЛОЗИМ АСТ — ИН ҶО ЯК СПЕК ТАМОМИ МАҶМӮАРО МЕКУШТ ***
+   *
+   * Интихоби забон на танҳо дар `localStorage` мемонад: `LocaleProfileSync`
+   * онро ба ПРОФИЛИ корбар менависад (`PATCH /auth/me/preferences/`). Ин
+   * рафтори ДУРУСТИ маҳсул аст — корбар забонро дар як дастгоҳ интихоб карда,
+   * дар дастгоҳи дигар ҳамонро мебинад.
+   *
+   * Вале ҳамаи спекҳо ЯК ҳисоби demo-ро мубодила мекунанд, ва контексти нави
+   * браузер ин ҳолати СЕРВЕРиро мерос мегирад. Спеки локализатсияи CRM забонро
+   * ба `ru`, баъд ба `en` мегузошт ва ҳеҷ гоҳ барнамегардонд. Дар иҷрои пурраи
+   * маҷмӯа (339 тест) натиҷа ин буд:
+   *
+   *     то спеки забон   ҳама сабз
+   *     пас аз он        44 нокомӣ дар 20 файл — «element(s) not found»,
+   *                      «Received string: \"Procurement\"» ва ғайра
+   *
+   * яъне ҳар selector-и матни тоҷикӣ дар ҳамаи спекҳои минбаъда меафтод.
+   * Аломати гумроҳкунандааш он аст, ки ҳар як аз он спекҳо ТАНҲО иҷро шуда
+   * сабз мешавад — доми классикии тартиби иҷро.
+   */
+  async restoreLocale(): Promise<void> {
+    await this.patch("/auth/me/preferences/", { preferred_language: "tg" });
+  }
+
   // --- воҳидҳо --------------------------------------------------------------
 
   units(params?: Record<string, QueryValue | undefined>): Promise<Paginated<UnitRow>> {

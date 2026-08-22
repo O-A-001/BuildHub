@@ -105,6 +105,7 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 from decimal import Decimal
 from typing import Any
@@ -229,6 +230,81 @@ PLAN_SPECS: tuple[tuple[str, str, int, int], ...] = (
 )
 
 _ZERO = Decimal("0.00")
+
+
+# --- Мазмуни ВОҚЕИИ файлҳои намоишӣ ------------------------------------------
+#: JPEG-и эътибордори 1×1 (630 байт) — base64, то сатрҳо хонда шаванд.
+_DEMO_JPEG: bytes = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9V"
+    "XVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSk"
+    "pKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAABAAEDASIA"
+    "AhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQA"
+    "AAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3"
+    "ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWm"
+    "p6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEA"
+    "AwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSEx"
+    "BhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElK"
+    "U1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3"
+    "uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDVoooo"
+    "A//Z"
+)
+
+
+def _build_demo_pdf() -> bytes:
+    """PDF-и як саҳифаи холии ПУРРА эътибордор (бо ҷадвали ``xref``).
+
+    Offset-ҳо ҲИСОБ мешаванд, на дастӣ навишта: ҷадвали ``xref``-и нодуруст
+    файлро дар аксари хонандаҳо мешиканад ва рақами дастӣ ҳангоми ҳар тағйири
+    сатр хомӯшона кӯҳна мешавад.
+    """
+    header = b"%PDF-1.4\n"
+    objects = [
+        b"1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n",
+        b"2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n",
+        b"3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<<>>>>\nendobj\n",
+    ]
+    body = header
+    offsets: list[int] = []
+    for obj in objects:
+        offsets.append(len(body))
+        body += obj
+    xref_at = len(body)
+    xref = b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        xref += b"%010d 00000 n \n" % offset
+    trailer = b"trailer\n<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref_at,
+    )
+    return body + xref + trailer
+
+
+#: PDF-и намоишӣ — як саҳифаи холии A4.
+_DEMO_PDF: bytes = _build_demo_pdf()
+
+
+def _demo_bytes(content_type: str) -> bytes:
+    """Мазмуни ВОҚЕИИ файли намоишӣ барои навиштан ба анбор.
+
+    *** ЧАРО SEED БОЯД БАЙТИ ҲАҚИҚӢ НАВИСАД ***
+
+    Пештар ҳар се ёридиҳандаи файл ``initiate_upload`` → фавран
+    ``complete_upload`` мекарданд ва ба URL-и presigned ҲЕҶ ГОҲ PUT
+    намефиристоданд. То Phase 18.7 ин мегузашт, вале акнун ``complete_upload``
+    объектро бо ``head_object`` месанҷад ва барои файли нанавишташуда
+    ``file_object_missing`` (409) мебарорад. Азбаски ``handle()``
+    ``@transaction.atomic`` аст, ТАМОМИ seed бозмегашт — яъне дар ҳар муҳити
+    ВОҚЕИИ S3 намоиш умуман сохта намешуд. Дар CI ин пинҳон буд:
+    ``config/settings/test.py`` ``FILE_STORAGE_BACKEND="local"`` мегузорад ва
+    ``LocalFileStorage.verifies_uploads`` ``False`` аст.
+
+    Мазмун ҚАСДАН хурд ва ВОҚЕӢ аст, на «чанд байти тасодуфӣ»: файлҳои
+    намоишӣ ба браузери демонстратсия мераванд ва JPEG-и вайрон дар
+    ``ProgressUpdateCard`` ҳамон расми шикастаро медод, ки мо аз он мегурезем.
+    """
+    if content_type.startswith("image/"):
+        return _DEMO_JPEG
+    return _DEMO_PDF
 
 
 class Command(BaseCommand):
@@ -520,21 +596,25 @@ class Command(BaseCommand):
 
         ``complete=False`` файли ҳанӯз БОРНАШУДА (``pending``) мемонад — маҳз
         ҳамин ҳолатро ``evaluate_handover_readiness`` ҳамчун
-        ``documents_missing`` мешуморад (ниг. сенарияи муштарии дуюм).
+        ``documents_missing`` мешуморад (ниг. сенарияи муштарии дуюм). Барои
+        ҳамин ҳолат байт ҚАСДАН навишта НАМЕШАВАД: «бор нашуд» бояд дар анбор
+        ҳам рост бошад, на танҳо дар сатри база.
         """
         from apps.files import services as file_services
 
+        content = _demo_bytes(content_type)
         file_object, _presign = file_services.initiate_upload(
             company=self.company,
             uploaded_by=self.actor,
             filename=filename,
             content_type=content_type,
-            size=64 * 1024,
+            size=len(content),
             category=category,
             is_private=True,
         )
         self._bump("files")
         if complete:
+            file_services.write_bytes(file_object.object_key, content, content_type)
             file_services.complete_upload(file_object)
         return file_object
 
@@ -544,22 +624,21 @@ class Command(BaseCommand):
         ``services_progress.add_media`` файли хусусиро ошкоро рад мекунад
         (``PROGRESS_MEDIA_NOT_PUBLIC``) ва «кушодани» файли аллакай хусусӣ
         мамнӯъ аст — бинобар ин акси нашр аз ҳамон оғоз оммавӣ сохта мешавад.
-        Мазмуни воқеии акс ба хотира бор НАМЕШАВАД: дар seed ``FileObject``-и
-        ``ready`` бо калиди объектӣ кофист (қубури S3 дар dev fake аст), ва
-        худи нашр танҳо ба метамаълумот нигоҳ мекунад.
         """
         from apps.files import services as file_services
 
+        content = _demo_bytes("image/jpeg")
         file_object, _presign = file_services.initiate_upload(
             company=self.company,
             uploaded_by=self.actor,
             filename=filename,
             content_type="image/jpeg",
-            size=512 * 1024,
+            size=len(content),
             category=category,
             is_private=False,
         )
         self._bump("files")
+        file_services.write_bytes(file_object.object_key, content, "image/jpeg")
         return file_services.complete_upload(file_object)
 
     def _customer_file(self, customer: CustomerProfile, *, filename: str, category: str):
@@ -569,15 +648,19 @@ class Command(BaseCommand):
         ``ensure_customer_file`` баъдтар ``uploaded_by``-ро месанҷад ва файли
         аз номи корманд боршуда он санҷишро намегузашт.
         """
+        from apps.files import services as file_services
+
+        content = _demo_bytes("image/jpeg")
         file_object, _presign = services_upload.presign(
             company=self.company,
             user=customer.user,
             filename=filename,
             content_type="image/jpeg",
-            size=256 * 1024,
+            size=len(content),
             category=category,
         )
         self._bump("files")
+        file_services.write_bytes(file_object.object_key, content, "image/jpeg")
         return services_upload.complete(file_object=file_object)
 
     # --- муштариён -----------------------------------------------------------
@@ -1355,18 +1438,42 @@ class Command(BaseCommand):
 
     # --- кафолат -------------------------------------------------------------
     def _seed_warranty(self) -> None:
-        """Давраи кафолати ФАЪОЛ + як даъвои ``under_review`` (муштарии 3)."""
+        """Давраи кафолати ФАЪОЛ + як даъвои ``under_review`` (муштарии 3).
+
+        *** ЧАРО ДАВРА ИН ҶО ДИГАР СОХТА НАМЕШАВАД ***
+
+        То ``03e1fee`` ``WarrantyPeriod`` ду роҳи сохтан дошт: endpoint-и
+        кормандӣ ва маҳз ҳамин сид. Он commit роҳи СЕЮМ ва ҲОЗИР асосиро
+        илова кард — ``services_warranty.start_period_for_handover``, ки аз
+        ``transition_handover(... COMPLETED)`` даъват мешавад ва бо сиёсати
+        ``auto_start_warranty`` (пешфарз ``True``) кор мекунад. ``_seed_handovers``
+        супоридани ҳамин алоқаро (``index = 2``) ба ``completed`` мебарад, яъне
+        давра АЛЛАКАЙ сохта шудааст. Даъвати кӯҳнаи ``create_period`` сатри
+        ДУЮМро болои он мегузошт.
+
+        Ду давраи фаъол барои ЯК объект қасдан НОДУРУСТ аст ва инро худи
+        ``start_period_for_handover`` эълон мекунад: ``active_period`` сатри
+        бо ``ends_at``-и ДАРОЗТАРИНро мегирад, бинобар ин муштарӣ ду мӯҳлати
+        гуногунро мебинад ва кадомаш «ваъда» будани он ба тасодуф вобаста
+        мемонад. Худи он функсия ҳам маҳз бо ҳамин сабаб идемпотентӣ аст.
+
+        Аз ин рӯ сид акнун давраи ВОҚЕИИ супориданро мегирад. Даъват танҳо
+        ҳамчун ЗАХИРА мемонад — агар насбе ``auto_start_warranty``-ро хомӯш
+        карда бошад, намоиш бе кафолат намемонад.
+        """
         index = 2
         link = self.links[index]
-        services_warranty.create_period(
-            company=self.company,
-            starts_at=self.today,
-            ends_at=self.today + dt.timedelta(days=730),
-            warranty_type=WarrantyType.ENGINEERING,
-            property=link,
-            terms="Кафолати системаҳои муҳандисӣ — 24 моҳ аз рӯзи супоридан.",
-            actor=self.actor,
-        )
+        period = services_warranty.active_period(link, on=self.today)
+        if period is None:
+            services_warranty.create_period(
+                company=self.company,
+                starts_at=self.today,
+                ends_at=self.today + dt.timedelta(days=730),
+                warranty_type=WarrantyType.ENGINEERING,
+                property=link,
+                terms="Кафолати системаҳои муҳандисӣ — 24 моҳ аз рӯзи супоридан.",
+                actor=self.actor,
+            )
         self._bump("warranty_periods")
         row = services_warranty.create_request(
             company=self.company,

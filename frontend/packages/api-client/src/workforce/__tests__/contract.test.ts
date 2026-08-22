@@ -99,18 +99,18 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   // --- 8.4 таъинот ---
   ["serializers_assignment.py", "WorkerAssignmentSerializer", "WorkerAssignment", ["id","worker","worker_display","worker_number","project","project_name","building","wbs_node","task","location","trade","trade_code","start_date","end_date","supervisor","status","allocation_percent","created_by","updated_by",...AUDIT]],
   ["serializers_assignment.py", "WorkerAssignmentWriteSerializer", "WorkerAssignmentWriteBody", ["worker","project","building","wbs_node","task","location","trade","start_date","end_date","supervisor","allocation_percent"]],
-  ["serializers_assignment.py", "TeamAssignmentSerializer", "TeamAssignment", ["id","team","team_code","team_name","project","building","wbs_node","task","start_date","end_date","status","members_snapshot","created_by","updated_by",...AUDIT]],
+  ["serializers_assignment.py", "TeamAssignmentSerializer", "TeamAssignment", ["id","team","team_code","team_name","project","project_name","building","wbs_node","task","start_date","end_date","status","members_snapshot","created_by","updated_by",...AUDIT]],
   ["serializers_assignment.py", "TeamAssignmentWriteSerializer", "TeamAssignmentWriteBody", ["team","project","building","wbs_node","task","start_date","end_date"]],
   // --- 8.5 бастҳо ва ҳозирӣ ---
   ["serializers_attendance.py", "ShiftTemplateSerializer", "ShiftTemplate", ["id","name","start_time","end_time","break_minutes","crosses_midnight","grace_minutes","created_by","updated_by",...AUDIT]],
-  ["serializers_attendance.py", "WorkShiftSerializer", "WorkShift", ["id","worker","worker_number","team","project","template","template_name","date","planned_start","planned_end","status","created_by","updated_by",...AUDIT]],
+  ["serializers_attendance.py", "WorkShiftSerializer", "WorkShift", ["id","worker","worker_number","worker_display","team","team_code","team_name","project","template","template_name","date","planned_start","planned_end","status","created_by","updated_by",...AUDIT]],
   ["serializers_attendance.py", "WorkShiftWriteSerializer", "WorkShiftWriteBody", ["worker","team","project","template","date"]],
-  ["serializers_attendance.py", "AttendanceRecordSerializer", "AttendanceRecord", ["id","worker","worker_number","worker_display","project","shift","date","check_in","check_out","worked_minutes","break_minutes","late_minutes","early_leave_minutes","overtime_minutes","status","source","created_by","updated_by",...AUDIT]],
+  ["serializers_attendance.py", "AttendanceRecordSerializer", "AttendanceRecord", ["id","worker","worker_number","worker_display","project","shift","shift_name","date","check_in","check_out","worked_minutes","break_minutes","late_minutes","early_leave_minutes","overtime_minutes","status","source","created_by","updated_by",...AUDIT]],
   ["serializers_attendance.py", "AttendanceCorrectionSerializer", "AttendanceCorrection", ["id","record","field","old_value","new_value","reason","corrected_by","created_at"]],
   // --- 8.6–8.7 корвақт ва рухсатӣ ---
   ["serializers_time.py", "TimesheetSerializer", "Timesheet", ["id","worker","worker_display","worker_number","period_start","period_end","status","regular_minutes","overtime_minutes","approved_by","created_by","updated_by",...AUDIT]],
   ["serializers_time.py", "TimesheetWriteSerializer", "TimesheetWriteBody", ["worker","period_start","period_end"]],
-  ["serializers_time.py", "TimesheetEntrySerializer", "TimesheetEntry", ["id","timesheet","date","project","task","regular_minutes","overtime_minutes","notes","source","created_by","updated_by",...AUDIT]],
+  ["serializers_time.py", "TimesheetEntrySerializer", "TimesheetEntry", ["id","timesheet","date","project","project_name","task","regular_minutes","overtime_minutes","notes","source","created_by","updated_by",...AUDIT]],
   ["serializers_time.py", "TimesheetEntryWriteSerializer", "TimesheetEntryWriteBody", ["timesheet","date","project","task","regular_minutes","overtime_minutes","notes","source"]],
   ["serializers_time.py", "OvertimeRequestSerializer", "OvertimeRequest", ["id","worker","worker_display","worker_number","date","minutes","reason","status","approver","created_by","updated_by",...AUDIT]],
   ["serializers_time.py", "OvertimeRequestWriteSerializer", "OvertimeRequestWriteBody", ["worker","date","minutes","reason"]],
@@ -119,11 +119,11 @@ const MODEL_SERIALIZERS: readonly FieldCase[] = [
   ["serializers_time.py", "LeaveRequestWriteSerializer", "LeaveRequestWriteBody", ["worker","leave_type","start_date","end_date","partial_day","reason"]],
   // --- 8.8 бехатарӣ ---
   ["serializers_safety.py", "WorkerDocumentTypeSerializer", "WorkerDocumentType", ["id","code","name","requires_expiry","required_for_site_access",...AUDIT]],
-  ["serializers_safety.py", "WorkerDocumentSerializer", "WorkerDocument", ["id","worker","worker_display","document_type","document_number","issued_date","expiry_date","file","status","derived_status","status_reason","verified_by","verified_at","created_by","updated_by",...AUDIT]],
+  ["serializers_safety.py", "WorkerDocumentSerializer", "WorkerDocument", ["id","worker","worker_display","document_type","document_type_name","document_number","issued_date","expiry_date","file","status","derived_status","status_reason","verified_by","verified_at","created_by","updated_by",...AUDIT]],
   ["serializers_safety.py", "WorkerDocumentWriteSerializer", "WorkerDocumentWriteBody", ["worker","document_type","document_number","issued_date","expiry_date","file"]],
-  ["serializers_safety.py", "SafetyInductionSerializer", "SafetyInduction", ["id","worker","project","induction_type","completed_at","expires_at","trainer","evidence","status",...AUDIT]],
-  ["serializers_safety.py", "PPERequirementSerializer", "PPERequirement", ["id","project","item","is_mandatory",...AUDIT]],
-  ["serializers_safety.py", "SiteAccessRuleSerializer", "SiteAccessRule", ["id","project","require_active_assignment","require_safety_induction","required_certification_types","required_document_types",...AUDIT]],
+  ["serializers_safety.py", "SafetyInductionSerializer", "SafetyInduction", ["id","worker","worker_display","worker_number","project","project_name","induction_type","completed_at","expires_at","trainer","evidence","status",...AUDIT]],
+  ["serializers_safety.py", "PPERequirementSerializer", "PPERequirement", ["id","project","project_name","item","is_mandatory",...AUDIT]],
+  ["serializers_safety.py", "SiteAccessRuleSerializer", "SiteAccessRule", ["id","project","project_name","require_active_assignment","require_safety_induction","required_certification_types","required_document_types",...AUDIT]],
 ];
 
 /**

@@ -26,11 +26,13 @@ import {
   useWarehouseMutation,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
-import { useReturnList } from "../../../features/warehouse/hooks";
+import { useReturnList, useWarehouseOptions } from "../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -39,6 +41,11 @@ function ReturnsContent() {
   const { client, hasPermission } = useAuth();
   const errors = useWarehouseError();
   const list = useReturnList();
+  const warehouses = useWarehouseOptions();
+
+  // Ном ба ҷои порчаи UUID. `issue` ҳамчун ID мемонад — рӯйхати ҳуҷҷатҳои
+  // додани мавод ҳамчун луғат бор карда намешавад (ниг. ҳисобот).
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   // Backend (`MaterialReturnViewSet`): approve — `warehouse.manage`,
   // receive — `warehouse.receive`; `warehouse.issue` танҳо барои create аст,
@@ -68,7 +75,7 @@ function ReturnsContent() {
       key: "warehouse",
       header: t("warehouse.returns.field.warehouse"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "status",

@@ -53,9 +53,19 @@ test.describe("supplier lifecycle", () => {
     expect(blocked.status).toBe("blocked");
 
     // RFQ бо даъвати таъминкунандаи блокшуда — 422 ва ҲЕҶ сатре сохта намешавад.
+    //
+    // *** ЧАРО САТРҲОИ ВОҚЕӢ, НА `lines: []` ***
+    // Ин ҷо `lines: []` фиристода мешуд ва тест сурх шуд: сарҳад акнун холӣ
+    // будани `lines`-ро дар қабати serializer рад мекунад —
+    //     400 validation_error · lines.non_field_errors · "This list may not be empty"
+    // ва то дарвозаи таъминкунанда умуман намерасад. Ин рафтори ДУРУСТ аст:
+    // RFQ бе сатр маъно надорад. Вале он тестро БЕМАЪНО мекард — 422-и
+    // интизоршуда ҳеҷ гоҳ рух дода наметавонист ва «блокшуда» санҷида
+    // намешуд. Бо сатрҳои дуруст санҷиш маҳз ба он чизе мерасад, ки номаш
+    // мегӯяд.
     const rfqRejected = await p6.raw("POST", `${PROCUREMENT_API}/rfqs/`, {
       currency: "TJS",
-      lines: [],
+      lines: [{ material: material.id, quantity: "5", unit: unit.id }],
       suppliers: [blocked.id],
     });
     expect(rfqRejected.status).toBe(422);

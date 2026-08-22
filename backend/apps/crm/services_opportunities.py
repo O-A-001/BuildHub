@@ -28,6 +28,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
+from apps.crm import meta as crm_meta
 
 from .models import (
     CRMHistorySource,
@@ -93,7 +94,21 @@ def ensure_system_deal_stages(company) -> None:
             company=company,
             code=code,
             defaults={
-                "name": code.replace("_", " ").title(),
+                # *** ЧАРО НОМ ХОЛӢ АСТ ***
+                #
+                # Пештар ин ҷо `code.replace("_", " ").title()` буд, яъне матни
+                # АНГЛИСӢ дар сатри пойгоҳ яхбаста мешуд. Дар стеки зинда чен
+                # шуд: `?locale=tg`, `?locale=ru` ва `?locale=en` ҳар сеяш
+                # ҳамон рӯйхатро медоданд — «New · Contacted · Qualified ·
+                # Needs Analysis …» — ва ширкати тоҷикӣ қубури худро бо забони
+                # бегона мебинад.
+                #
+                # Ном ҳоли дар вақти НАМОИШ аз `crm.meta.LABELS["DealStageCode"]`
+                # ҳал мешавад. Сатри холӣ маънои «ном надодаанд»-ро дорад, ва
+                # маҳз он ба ширкат имкон медиҳад, ки марҳиларо аз НАВ номгузорӣ
+                # кунад: ҳар қимати нохолӣ ҳамеша бартарӣ дорад
+                # (ниг. `DealStageSerializer.get_name`).
+                "name": "",
                 "is_system": True,
                 "is_closed": code
                 in (DealStage.Code.WON, DealStage.Code.LOST, DealStage.Code.CANCELLED),
@@ -976,7 +991,7 @@ def mark_lost(
     return locked, history
 
 
-def allowed_actions(opportunity: Opportunity, *, has_permission) -> dict:
+def allowed_actions(opportunity: Opportunity, *, has_permission, locale: str | None = None) -> dict:
     """Амалҳо ва марҳилаҳои дастрас — ҳамон қарордоди ``properties``.
 
     Ҳар марҳилаи дастрас бо талаботи ИҶРОНАШУДАИ худ бармегардад
@@ -1012,7 +1027,11 @@ def allowed_actions(opportunity: Opportunity, *, has_permission) -> dict:
                 {
                     "stage_id": str(stage.pk),
                     "code": stage.code,
-                    "name": stage.name,
+                    # Номи марҳилаи системавӣ дар пойгоҳ холист — матн аз
+                    # ҷадвали `crm.meta` меояд (ниг. `deal_stage_name`).
+                    "name": crm_meta.deal_stage_name(
+                        stage, locale or crm_meta.LABEL_FALLBACK_LOCALE
+                    ),
                     "requirements": stage_requirement_codes(stage.code),
                     "missing": missing,
                     "available": not missing,

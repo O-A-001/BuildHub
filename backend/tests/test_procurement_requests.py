@@ -898,3 +898,29 @@ def test_rfq_create_forbidden_for_requester_role(make_company, make_user, auth_c
     )
     assert rfq.status_code == 403
     assert rfq.data["error"]["code"] == "permission_denied"
+
+
+def test_rfq_cannot_be_created_empty(make_company, make_user, auth_client):
+    """RFQ-и бе сатр ва бе таъминкунанда сохта НАШАВАД.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    `POST /api/v1/procurement/rfqs/ {}` HTTP 201 медод. Натиҷа объекти МУРДА
+    буд: `RFQViewSet.http_method_names` `patch` надорад ва ҳеҷ сарҳади «сатр
+    илова кун» вуҷуд надорад, пас сохтан ЯГОНА лаҳзаи додани сатр аст. Чунин
+    RFQ ҳеҷ гоҳ issue намешуд (`lines_and_suppliers_required`) ва роҳи пур
+    кардан надошт — танҳо ҳазф ва аз нав сохтан.
+
+    Ҳамон намунаи «объекти сохташаванда, вале истифоданашаванда», ки дар
+    санҷиши сифат низ ёфт шуд.
+    """
+    company, _owner, _ = make_company(name="RFQ холӣ", slug="rfq-empty")
+    manager = make_user()
+    _member(company, manager, role="procurement_manager")
+    client = auth_client(manager, company)
+
+    response = client.post(RFQS_URL, {}, format="json")
+
+    assert response.status_code == 400, response.data
+    fields = {item["field"] for item in response.json()["error"]["details"]}
+    assert {"lines", "suppliers"} <= fields, response.data
+    assert RequestForQuotation.objects.count() == 0

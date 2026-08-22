@@ -71,7 +71,7 @@ import {
   inspectionHistoryRows,
   putPresigned,
   qualityRoutes,
-  readTicket,
+  requireTicket,
   summarizeChecklist,
   uncheckedItems,
   useConstructionLocation,
@@ -293,8 +293,8 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
         },
         version
       );
-      const ticket = readTicket(ticketResponse.upload);
-      if (ticket !== null) await putPresigned(ticket, file);
+      // Ҳамон қоидаи саҳифаи нуқс: бе пайванд `complete/` иҷро намешавад.
+      await putPresigned(requireTicket(ticketResponse.upload), file);
       await client.construction.inspections.completeEvidenceUpload(
         inspectionId,
         ticketResponse.evidence.id,

@@ -16,10 +16,34 @@
 // `BillingInvoiceDetailSerializer` сатрҳо ва пардохтҳоро дар ҲАМОН як ҷавоб
 // меорад — саҳифаи ҷудо танҳо як гузариши иловагӣ мебуд. Тугмаи «Чоп»
 // ҳамон диалогро ба `window.print()` медиҳад.
+//
+// *** ЧАРО ДИГАР ҲЕҶ ҶО «PDF» НАВИШТА НАМЕШАВАД (P0-3) ***
+// Ҳарду тугмаи ин саҳифа матни `saas.billing.download` = «Боргирии PDF»-ро
+// мегирифтанд: якум диалог мекушод, дуюм `window.print()` медод. Дар ҳамон
+// вақт дар лоиҳа рендери PDF ҚАСДАН вуҷуд надорад — қарори он ҳам дар
+// `views_billing` (`download` HTML медиҳад) ва ҳам дар
+// `executive/services_reports` сабт шудааст. Яъне тугма дар ҳар се забон
+// чизеро ваъда медод, ки система умуман сохта наметавонад. Ҳалли ростқавлона
+// иваз кардани НОМ буд, на сохтани PDF: «Дидан» ва «Чоп» + огоҳии ошкор
+// (ҳамон намунаи `executive.review.print`/`printHint`).
+//
+// *** ЧӢ ИЛОВА ШУД: ТУГМАИ ПАРДОХТ ***
+// То мавҷи пешин ин саҳифа ЯГОНА тугма дошт — ҳамон «Боргирии PDF»-и
+// болоӣ. Дар ҳамон вақт
+// `checkout` ва `declare-payment` — ду ЯГОНА сарҳади пули муштарӣ — дар
+// backend кор мекарданд, вале дар тамоми frontend ҳатто як ишора ба онҳо
+// набуд. Натиҷаи амалӣ: муштарӣ ҳисобномаи SaaS-и худро пардохт карда
+// НАМЕТАВОНИСТ, дар ҳоле ки занҷири dunning ӯро ба
+// `past_due -> grace_period -> suspended` мебурд.
+//
+// *** ЧАРО ДУ ДИАЛОГИ ҶУДО, НА ЯК ***
+// «Дидан» амали ХОНИШ аст ва бе ҳеҷ оқибат баста мешавад; «Пардохт» амали
+// ПУЛ аст, ҳолати форма ва хатои сервер дорад. Дар як диалог ҳолати эъломияи
+// нимкора ҳангоми варақгардонии ҳисобномаҳо боқӣ мемонд.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
-import type { BillingInvoice, BillingInvoiceDetail } from "@buildhub/types";
+import type { BillingCheckout, BillingInvoice, BillingInvoiceDetail } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../../features/saas/navigation";
 import {
@@ -28,6 +52,7 @@ import {
   SAAS_PERMISSIONS,
   SaasDialog,
   SaasErrorState,
+  SaasField,
   SaasGuard,
   SaasLoadingState,
   SaasPageHeader,
@@ -36,8 +61,11 @@ import {
   SaasTable,
   dateText,
   moneyText,
+  newIdempotencyKey,
+  saasControlStyle,
   useSaasError,
   useSaasList,
+  useSaasMutation,
   useSaasQuery,
   type SaasColumn,
 } from "../../../../features/saas/shared";
@@ -64,6 +92,7 @@ function InvoicesBody() {
   });
 
   const [openId, setOpenId] = useState<string | null>(null);
+  const [payTarget, setPayTarget] = useState<BillingInvoice | null>(null);
 
   const detail = useSaasQuery<BillingInvoiceDetail>(
     () => client.saas.billing.invoice(openId as string),
@@ -133,13 +162,31 @@ function InvoicesBody() {
         key: "actions",
         header: t("saas.common.action.manage"),
         render: (row) => (
-          <button
-            type="button"
-            data-testid={`invoice-open-${row.id}`}
-            onClick={() => setOpenId(row.id)}
-          >
-            {t("saas.billing.download")}
-          </button>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              data-testid={`invoice-open-${row.id}`}
+              onClick={() => setOpenId(row.id)}
+            >
+              {t("saas.billing.view")}
+            </button>
+            {/*
+              Тугма танҳо дар ҳуҷҷати воқеан пардохтшаванда пайдо мешавад.
+              Дар ҳуҷҷати баста он фиреб мебуд: backend 422
+              `billing_invoice_not_payable` медиҳад ва корбар сабабро
+              намефаҳмид.
+            */}
+            {isPayable(row) ? (
+              <button
+                type="button"
+                data-testid={`invoice-pay-${row.id}`}
+                onClick={() => setPayTarget(row)}
+                style={{ fontWeight: 600 }}
+              >
+                {t("saas.billing.pay")}
+              </button>
+            ) : null}
+          </div>
         ),
       },
     ],
@@ -189,10 +236,18 @@ function InvoicesBody() {
         open={openId !== null}
         title={detail.data?.number ?? t("saas.billing.invoices")}
         cancelLabel={t("saas.common.action.close")}
-        confirmLabel={t("saas.billing.download")}
+        confirmLabel={t("saas.billing.print")}
         onConfirm={onPrint}
         onCancel={() => setOpenId(null)}
       >
+        {/*
+          Огоҳии ошкор дар паҳлӯи тугма меистад, на дар ҳуҷҷат: маҳз ин ҷумла
+          интизории «файли PDF ҳозир меафтад»-ро пеш аз клик мебандад.
+        */}
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          {t("saas.billing.printHint")}
+        </p>
+
         {detail.loading && detail.data === null ? (
           <SaasLoadingState variant="inline" rows={4} />
         ) : detail.error !== null ? (
@@ -206,7 +261,220 @@ function InvoicesBody() {
           <InvoiceDetail invoice={detail.data} />
         )}
       </SaasDialog>
+
+      {payTarget === null ? null : (
+        <PayDialog
+          invoice={payTarget}
+          onClose={() => setPayTarget(null)}
+          onDeclared={list.reload}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * Оё ҳуҷҷат воқеан пардохт мехоҳад?
+ *
+ * *** ЧАРО МАБЛАҒ БО REGEX САНҶИДА МЕШАВАД, НА БО `parseFloat` ***
+ * `amount_due` `Decimal(16, 2)`-и DRF аст ва САТР мемонад (ниг. сарлавҳаи
+ * файл). `parseFloat("0.00") === 0` дуруст кор мекард, вале он дари
+ * `parseFloat`-ро дар ҳуҷҷати молиявӣ мекушод — маҳз ҳамон дар, ки ин файл
+ * қасдан баста нигоҳ медорад. Саволи мо танҳо «оё ягон рақами ғайрисифр
+ * ҳаст?» аст ва он бе ҳеҷ табдили адад ҷавоб дорад.
+ */
+function isPayable(invoice: BillingInvoice): boolean {
+  const payableStatus = invoice.status === "open" || invoice.status === "past_due";
+  return payableStatus && /[1-9]/.test(invoice.amount_due);
+}
+
+interface PayDialogProps {
+  invoice: BillingInvoice;
+  onClose: () => void;
+  onDeclared: () => void;
+}
+
+/**
+ * Диалоги пардохт — ду сарҳади ВОҚЕИИ backend дар як экран.
+ *
+ * 1. `checkout` — provider-и ҷорӣ, дастури ӯ ва (агар бошад) саҳифаи пардохт;
+ * 2. `declare-payment` — эъломияи боҷи бонкӣ.
+ *
+ * *** ЧАРО НОКОМИИ `checkout` ДИАЛОГРО НАМЕБАНДАД ***
+ * Provider метавонад хомӯш ё бе калид бошад (422
+ * `billing_payment_provider_unknown`), вале роҳи ДАСТӢ ҳамоно кор мекунад.
+ * Бастани форма дар он ҳолат муштариро маҳз ба ҳамон вазъият бармегардонд,
+ * ки ин мавҷ мебандад: пул ҳаст, роҳи гуфтани он нест.
+ *
+ * *** ЧАРО КАЛИДИ ИДЕМПОТЕНТӢ БА МАЗМУНИ ФОРМА БАСТА МЕШАВАД ***
+ * View `@idempotent(scope="billing_declare_payment")` дорад. Калиди НАВ дар
+ * ҳар кӯшиш ҳимояро бемаъно мекард — такрори шабакавӣ ду эъломияи ҳамон боҷ
+ * месохт. Калиди ЯГОНАИ доимӣ бошад баръакс: корбар рақами боҷро ислоҳ
+ * мекард ва сервер 409 `idempotency_key_conflict` медод, зеро бадан фарқ
+ * мекунад. Аз ин рӯ калид ба ҷуфти «маблағ + рақами боҷ» баста мешавад.
+ */
+function PayDialog({ invoice, onClose, onDeclared }: PayDialogProps) {
+  const { client } = useAuth();
+  const { t, locale } = useLocale();
+  const errors = useSaasError();
+
+  const [checkout, setCheckout] = useState<BillingCheckout | null>(null);
+  const [amount, setAmount] = useState(invoice.amount_due);
+  const [reference, setReference] = useState("");
+  const [declared, setDeclared] = useState(false);
+  const [keys] = useState(() => new Map<string, string>());
+
+  // Дастури provider ҲАМЕША аз СЕРВЕР меояд: реквизити бонк дар мизоҷ такрор
+  // мешуд ва рӯзи иваз шудани ҳисоб хомӯшона кӯҳна мемонд.
+  useEffect(() => {
+    let cancelled = false;
+    client.saas.billing
+      .checkout(invoice.id)
+      .then((result) => {
+        if (!cancelled) setCheckout(result);
+      })
+      .catch(() => {
+        // Қасдан фурӯ бурда мешавад — ниг. docstring. Роҳи дастии поён
+        // ҳамоно дастрас аст ва хатои provider ба он дахл надорад.
+        if (!cancelled) setCheckout(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, invoice.id]);
+
+  const declare = useSaasMutation(
+    (body: { amount: string; reference: string }) => {
+      const signature = `${body.amount}|${body.reference}`;
+      let key = keys.get(signature);
+      if (key === undefined) {
+        key = newIdempotencyKey();
+        keys.set(signature, key);
+      }
+      return client.saas.billing.declarePayment(invoice.id, body, key);
+    },
+    {
+      onSuccess: () => {
+        setDeclared(true);
+        // Ҳисобнома КУШОДА мемонад, вале ҷузъиёти он акнун эъломияи нави
+        // `pending`-ро нишон медиҳад.
+        onDeclared();
+      },
+    }
+  );
+
+  const trimmedReference = reference.trim();
+  const canSubmit = trimmedReference.length > 0 && !declare.loading && !declared;
+
+  const onSubmit = useCallback(() => {
+    if (!canSubmit) return;
+    void declare.mutate({ amount, reference: trimmedReference });
+  }, [amount, canSubmit, declare, trimmedReference]);
+
+  return (
+    <SaasDialog
+      open
+      title={t("saas.billing.payTitle")}
+      message={`${invoice.number} · ${moneyText(locale, invoice.amount_due, invoice.currency)}`}
+      cancelLabel={t("saas.common.action.close")}
+      pending={declare.loading}
+      onCancel={onClose}
+    >
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        {t("saas.billing.payHint")}
+      </p>
+
+      {checkout?.is_demo ? (
+        <p role="status" style={{ margin: 0, fontWeight: 600 }}>
+          {t("saas.billing.demoProvider")}
+        </p>
+      ) : null}
+
+      {checkout !== null && checkout.instructions !== "" ? (
+        <section className="stack" style={{ gap: 4 }}>
+          <strong style={{ fontSize: 13 }}>{t("saas.billing.paymentInstructions")}</strong>
+          <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{checkout.instructions}</p>
+        </section>
+      ) : null}
+
+      {/*
+        Provider-и дастӣ саҳифаи пардохт НАДОРАД ва `checkout_url` он ҷо
+        `null` мемонад (§11.9). Тугмае, ки ба `null` мебарад, аз набудани
+        тугма бадтар аст.
+      */}
+      {checkout?.checkout_url ? (
+        <a
+          data-testid="checkout-link"
+          href={checkout.checkout_url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t("saas.billing.checkoutOpen")}
+        </a>
+      ) : null}
+
+      <section className="stack" style={{ gap: 8 }}>
+        <strong style={{ fontSize: 13 }}>{t("saas.billing.declareTitle")}</strong>
+
+        <SaasField label={t("saas.billing.declareAmount")} htmlFor="declare-amount" required>
+          {({ describedBy, invalid }) => (
+            <input
+              id="declare-amount"
+              data-testid="declare-amount"
+              type="text"
+              inputMode="decimal"
+              value={amount}
+              aria-describedby={describedBy}
+              disabled={declared}
+              onChange={(event) => setAmount(event.target.value)}
+              style={saasControlStyle(invalid)}
+            />
+          )}
+        </SaasField>
+
+        <SaasField
+          label={t("saas.billing.declareReference")}
+          htmlFor="declare-reference"
+          hint={t("saas.billing.declareReferenceHint")}
+          required
+        >
+          {({ describedBy, invalid }) => (
+            <input
+              id="declare-reference"
+              data-testid="declare-reference"
+              type="text"
+              value={reference}
+              aria-describedby={describedBy}
+              disabled={declared}
+              onChange={(event) => setReference(event.target.value)}
+              style={saasControlStyle(invalid)}
+            />
+          )}
+        </SaasField>
+
+        {declared ? (
+          <p role="status" style={{ margin: 0, fontWeight: 600 }}>
+            {t("saas.billing.declarePending")}
+          </p>
+        ) : (
+          <button
+            type="button"
+            data-testid="declare-submit"
+            onClick={onSubmit}
+            disabled={!canSubmit}
+            style={{ fontWeight: 600 }}
+          >
+            {t("saas.billing.declareSubmit")}
+          </button>
+        )}
+
+        {declare.error === null ? null : (
+          <p data-testid="declare-error" role="alert" className="error" style={{ margin: 0 }}>
+            {errors.message(declare.error)}
+          </p>
+        )}
+      </section>
+    </SaasDialog>
   );
 }
 

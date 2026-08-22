@@ -8,12 +8,16 @@
 2. **Идемпотентӣ (§32).** Ду дархост бо ҳамон ``Idempotency-Key`` як tenant
    месозанд. То Phase 11 маҳдудияти ягонагӣ барои сатрҳои БЕ ширкат умуман
    кор намекард (``NULL != NULL``) — ниг. ``uq_idempotency_global_scope_key``.
+   Аз Phase 19 такрор баданро НАМЕГИРАД, балки 409
+   ``idempotency_secret_not_replayable``: ҷавоби signup JWT-и зинда дорад ва
+   он дигар дар ҷадвали идемпотентӣ нигоҳ дошта намешавад.
 3. **Дарвозаи мулоими тасдиқи email.** То тасдиқ ТАНҲО даъвати одамони нав
    баста мемонад; ҳамаи ҳалқаҳои дигар кушоданд.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 
 import pytest
@@ -243,12 +247,38 @@ def test_signup_weak_password_rejected(api, plans):
 # 4. Идемпотентӣ (§32)
 # =============================================================================
 def test_signup_same_idempotency_key_creates_one_company(api, plans):
+    """Такрори ҳамон калид АМАЛРО такрор намекунад — ва баданро НАМЕДИҲАД.
+
+    *** ЧАРО ТАКРОР 409 АСТ, НА 201 ***
+
+    Ҷавоби `POST /signup/` ду сирри ЯКДАФЪАИНА дорад: `access` (JWT-и зинда)
+    ва `csrf_token`. Декоратори `@idempotent` баданро ба
+    `IdempotencyRecord.response_body` (JSONField, БЕ рамз) менависад ва 24
+    соат нигоҳ медорад — яъне ҳар dump/replica/backup эътимодномаи зиндаро
+    мебурд. Дар пойгоҳи корӣ сатри `saas_signup` бо JWT-и воқеии 484-аломата
+    ёфт шуд. `apps/common/idempotency.py` (коммити `cef2e2c`) акнун чунин
+    майдонҳоро ҲАНГОМИ САБТ ниқоб мекунад ва такрорро бо
+    `idempotency_secret_not_replayable` рад мекунад.
+
+    Ҷавоби «нимкора» (сирр = сатри холӣ) бадтар мебуд: мизоҷ онро ҳамчун
+    токени воқеӣ қабул мекард ва бо 401-и номафҳум меафтод.
+
+    ИНВАРИАНТИ номи тест — «ЯК ширкат» — бетағйир аст ва маҳз ҳамин ҷо
+    санҷида мешавад; иваз шудани он рамзи ҳолат аст, на рафтор.
+    """
     first = do_signup(api, key="same-key")
     second = do_signup(api, key="same-key")
 
     assert first.status_code == 201
-    assert second.status_code == 201
-    assert first.data["company"]["id"] == second.data["company"]["id"]
+    assert second.status_code == 409
+    assert second.data["error"]["code"] == "idempotency_secret_not_replayable"
+    # Сирри зинда набояд дар ҷадвали идемпотентӣ бошад — ҳамон ваъдаи `cef2e2c`.
+    from apps.common.models import IdempotencyRecord
+
+    record = IdempotencyRecord.objects.get(scope="saas_signup", key="same-key")
+    assert record.response_body["access"] == "__redacted_secret__"
+    assert first.data["access"] not in json.dumps(record.response_body, ensure_ascii=False)
+    # Ва такрор НАБОЯД ширкати дуюм созад — ҳамон ваъдаи аслии ин тест.
     assert Company.objects.filter(slug="alfa-sohtmon").count() == 1
     assert User.objects.filter(email="ahmad@example.com").count() == 1
 

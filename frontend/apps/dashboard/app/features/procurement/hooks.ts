@@ -9,7 +9,7 @@
 
 import { useCallback } from "react";
 import { useAuth } from "@buildhub/auth";
-import type { Paginated } from "@buildhub/types";
+import type { Material, Paginated, UnitOfMeasure, Warehouse } from "@buildhub/types";
 import type {
   ProcurementOrderAnalytics,
   ProcurementSummary,
@@ -156,7 +156,87 @@ export function useSupplierBankDetails(
 export function useSupplierOptions(): ProcurementQueryState<Paginated<Supplier>> {
   const { client } = useAuth();
   return useProcurementQuery<Paginated<Supplier>>(
-    () => client.procurement.suppliers.list({ status: "approved", page_size: 200 }),
+    () =>
+      fetchAllPages((page) =>
+        client.procurement.suppliers.list({
+          status: "approved",
+          page,
+          page_size: CATALOG_PAGE_SIZE,
+        })
+      ),
+    { deps: [] }
+  );
+}
+
+// =============================================================================
+// 1bis. Интихобкунандаҳои каталог (мавод / воҳид / анбор)
+// =============================================================================
+//
+// *** ЧАРО ИН ҶО, НА АЗ `features/warehouse` ВОРИД МЕШАВАД ***
+// Формаҳои таъминот (дархост, RFQ, фармоиш) ба ID-и объектҳои каталоги анбор
+// ниёз доранд, вале модули таъминот аз модули анбор ВОБАСТА НЕСТ — ҳамон
+// сарҳади тозаи Phase 5/6. Барои ҳамин ин ҷо худи `client.warehouse.*`-и
+// муштарак бастабандӣ мешавад, на barrel-и домени бегона.
+//
+// Феҳрист ПУРРА бор мешавад (ниг. `fetchAllPages` поён) — ҳалли дуруст
+// майдонҳои номи serializer аст, вале он дар backend ҳанӯз нест.
+
+// *** ЧАРО ҲАЛҚАИ САҲИФАҲО ***
+// `DefaultPageNumberPagination.max_page_size = 200` (backend) — ҳар қимати
+// калонтар ХОМӮШОНА бурида мешавад. Каталоги воқеӣ аз 200 зиёд аст (мавод 313,
+// анбор 305, воҳид 327), бинобар ин як дархост тақрибан сеяки рӯйхатро гум
+// мекард ва picker вариантро намедод.
+//
+// `MAX_PAGES` муҳофизат аз ҳалқаи беохир: 10 × 200 = 2000 сабт.
+const CATALOG_PAGE_SIZE = 200;
+const MAX_PAGES = 10;
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<Paginated<T>>
+): Promise<Paginated<T>> {
+  const first = await fetchPage(1);
+  const results = [...first.results];
+  let next = first.next;
+  for (let page = 2; next !== null && page <= MAX_PAGES; page += 1) {
+    const chunk = await fetchPage(page);
+    results.push(...chunk.results);
+    next = chunk.next;
+  }
+  return { count: first.count, next: null, previous: null, results };
+}
+
+/** Мавод барои picker-и сатрҳо — бо `sku` тартиб дода мешавад. */
+export function useProcurementMaterialOptions(): ProcurementQueryState<Paginated<Material>> {
+  const { client } = useAuth();
+  return useProcurementQuery<Paginated<Material>>(
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.materials.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "sku" })
+      ),
+    { deps: [] }
+  );
+}
+
+/** Воҳидҳои ченак барои picker-и сатрҳо. */
+export function useProcurementUnitOptions(): ProcurementQueryState<Paginated<UnitOfMeasure>> {
+  const { client } = useAuth();
+  return useProcurementQuery<Paginated<UnitOfMeasure>>(
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.units.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "code" })
+      ),
+    { deps: [] }
+  );
+}
+
+/** Анборҳо барои picker-и фармоиш/award. */
+export function useProcurementWarehouseOptions(): ProcurementQueryState<Paginated<Warehouse>> {
+  const { client } = useAuth();
+  return useProcurementQuery<Paginated<Warehouse>>(
+    () =>
+      fetchAllPages((page) =>
+        client.warehouse.warehouses.list({ page, page_size: CATALOG_PAGE_SIZE, ordering: "code" })
+      ),
     { deps: [] }
   );
 }

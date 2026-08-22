@@ -29,31 +29,33 @@ export default function BranchesPage() {
   }, [client, locale]);
 
   if (loading) return <div>{t("common.loading")}</div>;
-  if (error) return <div className="error">{error}</div>;
+  if (error) return <div role="alert" className="error">{error}</div>;
 
   return (
     <div className="stack">
       <h1>{t("nav.branches")}</h1>
-      <table>
-        <thead>
-          <tr>
-            <th>{t("field.name")}</th>
-            <th>{t("field.code")}</th>
-            <th>{t("field.status")}</th>
-            <th>{t("field.headOffice")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((b) => (
-            <tr key={b.id}>
-              <td>{b.name}</td>
-              <td>{b.code}</td>
-              <td>{enumLabel(locale, "branchStatus", b.status)}</td>
-              <td>{b.is_head_office ? t("common.yes") : t("common.no")}</td>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.name")}</th>
+              <th>{t("field.code")}</th>
+              <th>{t("field.status")}</th>
+              <th>{t("field.headOffice")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((b) => (
+              <tr key={b.id}>
+                <td>{b.name}</td>
+                <td>{b.code}</td>
+                <td>{enumLabel(locale, "branchStatus", b.status)}</td>
+                <td>{b.is_head_office ? t("common.yes") : t("common.no")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

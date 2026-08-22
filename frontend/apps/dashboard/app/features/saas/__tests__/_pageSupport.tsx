@@ -10,6 +10,13 @@ import type { AuthState } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import type {
   ApiError,
+  BillingCheckout,
+  BillingCheckoutBody,
+  BillingInvoice,
+  BillingInvoiceDetail,
+  BillingPayment,
+  BillingPaymentDeclareBody,
+  BillingProfile,
   CompanyProfile,
   EntitlementSnapshot,
   Membership,
@@ -18,8 +25,6 @@ import type {
   Paginated,
   Plan,
   PlanFeatureCatalog,
-  BillingInvoice,
-  BillingInvoiceDetail,
   RoleSummary,
   SaasPlanChangePreview,
   SaasUsage,
@@ -168,6 +173,105 @@ export function makeUsageOverview(overrides: Partial<SaasUsage> = {}): SaasUsage
   };
 }
 
+/**
+ * Ҳисобномаи КУШОДА бо қарзи боқимонда — ҳолати марказии саҳифаи пардохт.
+ *
+ * Садяки ғайрисифр ҚАСДАН аст, ҳамон сабаби `makePlan`: агар ягон ҷои роҳи
+ * пардохт `parseFloat` кунад, `1490.10` онро гум мекунад ва маблағи эъломия
+ * аз ҳисобнома фарқ мебарояд.
+ */
+export function makeInvoice(overrides: Partial<BillingInvoice> = {}): BillingInvoice {
+  return {
+    id: "inv-1",
+    number: "INV-2026-0001",
+    plan_code: "professional",
+    period_start: "2026-08-01",
+    period_end: "2026-09-01",
+    subtotal: "1490.10",
+    discount: "0.00",
+    tax: "0.00",
+    total: "1490.10",
+    amount_paid: "0.00",
+    amount_due: "1490.10",
+    currency: "TJS",
+    status: "open",
+    issued_at: "2026-08-01T00:00:00Z",
+    due_date: "2026-08-15",
+    paid_at: null,
+    void_reason: "",
+    created_at: "2026-08-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+/**
+ * Ҷавоби `checkout` барои provider-и ДАСТӢ.
+ *
+ * `checkout_url: null` ҳолати ПЕШФАРЗ аст, на истисно: боҷи бонкӣ саҳифаи
+ * пардохт надорад ва UI бояд маҳз ҳамин ҳолатро дуруст нишон диҳад.
+ */
+export function makeCheckout(overrides: Partial<BillingCheckout> = {}): BillingCheckout {
+  return {
+    provider: "manual",
+    is_demo: false,
+    checkout_url: null,
+    instructions: "Боҷро ба ҳисоби 20402972... гузаронед.",
+    reference: "INV-2026-0001",
+    amount: "1490.10",
+    currency: "TJS",
+    return_url: null,
+    ...overrides,
+  };
+}
+
+/** Эъломияи пардохт — ҳамеша `pending` (ниг. `services_billing.declare_payment`). */
+export function makeDeclaredPayment(overrides: Partial<BillingPayment> = {}): BillingPayment {
+  return {
+    id: "pay-1",
+    invoice: "inv-1",
+    invoice_number: "INV-2026-0001",
+    provider: "manual",
+    external_id: "claim:INV-2026-0001:БП-77",
+    amount: "1490.10",
+    currency: "TJS",
+    status: "pending",
+    received_at: null,
+    reference: "БП-77",
+    failure_reason: "",
+    refunded_at: null,
+    refund_reason: "",
+    created_at: "2026-08-10T00:00:00Z",
+    ...overrides,
+  };
+}
+
+/**
+ * Реквизитҳои ҳисоббаробаркунӣ — `BillingProfileSerializer`.
+ *
+ * ЯК сатр ба ҳар ширкат ва он аз `Company` ҚАСДАН ҷудост: суроғаи ҳисобнома
+ * метавонад аз суроғаи офис фарқ кунад ва ҳуҷҷат метавонад ба почтаи муҳосиб
+ * равад, на ба почтаи соҳиб (ниг. `models_billing.BillingProfile`).
+ */
+export function makeBillingProfile(overrides: Partial<BillingProfile> = {}): BillingProfile {
+  return {
+    id: "bprof-1",
+    legal_name: "ҶДММ BuildHub QA",
+    billing_email: "billing@qa.buildhub.local",
+    address: "х. Рӯдакӣ 12",
+    city: "Душанбе",
+    country: "TJ",
+    // Реквизити ҳисобнома ҳуҷҷати молиявист ва `PUT` `expected_version`-ро
+    // ҲАТМӢ талаб мекунад (§32) — пас нусхаи санҷишӣ низ версия дорад.
+    row_version: 1,
+    tax_id: "010012345",
+    currency: "TJS",
+    notes: "",
+    created_at: "2026-08-01T00:00:00Z",
+    updated_at: "2026-08-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
 export function makeOnboardingStep(overrides: Partial<OnboardingStep> = {}): OnboardingStep {
   const code = overrides.code ?? "company_profile";
   return {
@@ -289,6 +393,13 @@ export interface SaasClientStub {
     invoice?: (id: string) => Promise<BillingInvoiceDetail>;
     payments?: (params?: unknown) => Promise<Paginated<unknown>>;
     providers?: () => Promise<unknown[]>;
+    /** Ду ЯГОНА сарҳади пули муштарӣ — ниг. `api-client/src/saas/billing.ts`. */
+    checkout?: (id: string, body?: BillingCheckoutBody) => Promise<BillingCheckout>;
+    declarePayment?: (
+      id: string,
+      body: BillingPaymentDeclareBody,
+      idempotencyKey: string
+    ) => Promise<BillingPayment>;
   };
   usage?: { overview?: () => Promise<SaasUsage> };
   company?: {

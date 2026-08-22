@@ -52,10 +52,13 @@ interface OpenDialog {
 export function SubscriptionsView(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
-  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/subscriptions");
+  const { query, params, page, setParam, reset, goToPage } =
+    useUrlFilters("/subscriptions");
 
   const [rows, setRows] = useState<PlatformSubscriptionRow[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
 
@@ -68,7 +71,8 @@ export function SubscriptionsView(): React.ReactElement {
 
   const filters = useMemo<PlatformSubscriptionFilters>(
     () => ({
-      status: (params.get("status") ?? "") as PlatformSubscriptionFilters["status"],
+      status: (params.get("status") ??
+        "") as PlatformSubscriptionFilters["status"],
       plan_code: params.get("plan_code") ?? "",
       trial: optionalFlag(params, "trial"),
       past_due: optionalFlag(params, "past_due"),
@@ -76,7 +80,7 @@ export function SubscriptionsView(): React.ReactElement {
       page,
       page_size: PLATFORM_PAGE_SIZE,
     }),
-    [page, params]
+    [page, params],
   );
 
   const load = useCallback(async () => {
@@ -88,7 +92,7 @@ export function SubscriptionsView(): React.ReactElement {
       setCount(data.count);
     } catch (caught) {
       setRows([]);
-      setCount(0);
+      setCount(null);
       setError(describePlatformError(locale, caught, "platform.common.error"));
     } finally {
       setLoading(false);
@@ -110,7 +114,7 @@ export function SubscriptionsView(): React.ReactElement {
       setAtPeriodEnd(true);
       setDialog({ kind, row });
     },
-    [mutation]
+    [mutation],
   );
 
   const submit = useCallback(async () => {
@@ -134,7 +138,9 @@ export function SubscriptionsView(): React.ReactElement {
           reason: reason.trim(),
         });
       }
-      return client.platform.billing.reactivateSubscription(row.id, { reason: reason.trim() });
+      return client.platform.billing.reactivateSubscription(row.id, {
+        reason: reason.trim(),
+      });
     }, "platform.subscriptions.done");
 
     if (ok) {
@@ -152,7 +158,9 @@ export function SubscriptionsView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="subs-search">{t("platform.subscriptions.searchLabel")}</label>
+          <label htmlFor="subs-search">
+            {t("platform.subscriptions.searchLabel")}
+          </label>
           <input
             id="subs-search"
             type="search"
@@ -170,7 +178,9 @@ export function SubscriptionsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="subs-status">{t("platform.subscriptions.filter.status")}</label>
+          <label htmlFor="subs-status">
+            {t("platform.subscriptions.filter.status")}
+          </label>
           <select
             id="subs-status"
             value={params.get("status") ?? ""}
@@ -186,7 +196,9 @@ export function SubscriptionsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="subs-plan">{t("platform.subscriptions.filter.planCode")}</label>
+          <label htmlFor="subs-plan">
+            {t("platform.subscriptions.filter.planCode")}
+          </label>
           <input
             id="subs-plan"
             type="text"
@@ -197,24 +209,34 @@ export function SubscriptionsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="subs-trial">{t("platform.subscriptions.filter.trial")}</label>
+          <label htmlFor="subs-trial">
+            {t("platform.subscriptions.filter.trial")}
+          </label>
           <input
             id="subs-trial"
             type="checkbox"
             checked={params.get("trial") === "true"}
-            onChange={(event) => setParam("trial", event.target.checked ? "true" : "")}
+            onChange={(event) =>
+              setParam("trial", event.target.checked ? "true" : "")
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="subs-past-due">{t("platform.subscriptions.filter.pastDue")}</label>
+          <label htmlFor="subs-past-due">
+            {t("platform.subscriptions.filter.pastDue")}
+          </label>
           <input
             id="subs-past-due"
             type="checkbox"
             checked={params.get("past_due") === "true"}
-            onChange={(event) => setParam("past_due", event.target.checked ? "true" : "")}
+            onChange={(event) =>
+              setParam("past_due", event.target.checked ? "true" : "")
+            }
           />
-          <span className="muted">{t("platform.subscriptions.filter.pastDueHint")}</span>
+          <span className="muted">
+            {t("platform.subscriptions.filter.pastDueHint")}
+          </span>
         </div>
 
         <button type="button" onClick={reset}>
@@ -228,12 +250,20 @@ export function SubscriptionsView(): React.ReactElement {
           title={t(`platform.subscriptions.dialog.${dialog.kind}`)}
           footer={
             <>
-              <button type="button" onClick={() => void submit()} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => void submit()}
+                disabled={mutation.busy}
+              >
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
               </button>
-              <button type="button" onClick={() => setDialog(null)} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                disabled={mutation.busy}
+              >
                 {t("platform.billing.action.close")}
               </button>
             </>
@@ -253,14 +283,17 @@ export function SubscriptionsView(): React.ReactElement {
                   value={planCode}
                   onChange={(event) => setPlanCode(event.target.value)}
                 />
-                <span className="muted">{t("platform.subscriptions.field.planCodeHint")}</span>
+                <span className="muted">
+                  {t("platform.subscriptions.field.planCodeHint")}
+                </span>
               </div>
               {/*
                 Версия НАМОЁН аст: ҳангоми 409 оператор мебинад, ки кадом
                 рақамро дар даст дошт ва чаро сервер онро рад кард.
               */}
               <p className="muted">
-                {t("platform.subscriptions.column.rowVersion")}: {dialog.row.row_version}
+                {t("platform.subscriptions.column.rowVersion")}:{" "}
+                {dialog.row.row_version}
               </p>
               {/*
                 `force` ТАНҲО пас аз ҷавоби сервер маъно дорад. То он даме, ки
@@ -270,14 +303,18 @@ export function SubscriptionsView(): React.ReactElement {
               */}
               {mutation.forceAllowed ? (
                 <div className="field">
-                  <label htmlFor="subs-force">{t("platform.subscriptions.field.force")}</label>
+                  <label htmlFor="subs-force">
+                    {t("platform.subscriptions.field.force")}
+                  </label>
                   <input
                     id="subs-force"
                     type="checkbox"
                     checked={force}
                     onChange={(event) => setForce(event.target.checked)}
                   />
-                  <span className="muted">{t("platform.subscriptions.field.forceHint")}</span>
+                  <span className="muted">
+                    {t("platform.subscriptions.field.forceHint")}
+                  </span>
                 </div>
               ) : null}
             </>
@@ -299,7 +336,9 @@ export function SubscriptionsView(): React.ReactElement {
                 `.error`: ин носозӣ нест, балки маълумоти қарорсоз.
               */}
               {!atPeriodEnd ? (
-                <p className="warning">{t("platform.subscriptions.field.atPeriodEndHint")}</p>
+                <p className="warning">
+                  {t("platform.subscriptions.field.atPeriodEndHint")}
+                </p>
               ) : (
                 <span className="muted">
                   {t("platform.subscriptions.field.atPeriodEndHint")}
@@ -309,7 +348,9 @@ export function SubscriptionsView(): React.ReactElement {
           ) : null}
 
           <div className="field">
-            <label htmlFor="subs-reason">{t("platform.billing.field.reasonOptional")}</label>
+            <label htmlFor="subs-reason">
+              {t("platform.billing.field.reasonOptional")}
+            </label>
             <input
               id="subs-reason"
               type="text"
@@ -318,14 +359,20 @@ export function SubscriptionsView(): React.ReactElement {
             />
           </div>
 
-          {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+          {mutation.error !== null ? (
+            <PlatformErrorView state={mutation.error} t={t} />
+          ) : null}
           {isStaleVersion(mutation.error) ? (
-            <p className="warning">{t("platform.subscriptions.staleVersion")}</p>
+            <p className="warning">
+              {t("platform.subscriptions.staleVersion")}
+            </p>
           ) : null}
 
           {mutation.overLimits.length > 0 ? (
             <div className="table-wrap">
-              <p className="warning">{t("platform.subscriptions.overLimits.title")}</p>
+              <p className="warning">
+                {t("platform.subscriptions.overLimits.title")}
+              </p>
               <table>
                 <thead>
                   <tr>
@@ -337,13 +384,25 @@ export function SubscriptionsView(): React.ReactElement {
                 <tbody>
                   {mutation.overLimits.map((row) => (
                     <tr key={row.resource}>
-                      <td data-label={t("platform.subscriptions.overLimits.resource")}>
+                      <td
+                        data-label={t(
+                          "platform.subscriptions.overLimits.resource",
+                        )}
+                      >
                         {t(`saas.limits.${row.resource}.name`)}
                       </td>
-                      <td data-label={t("platform.subscriptions.overLimits.current")}>
+                      <td
+                        data-label={t(
+                          "platform.subscriptions.overLimits.current",
+                        )}
+                      >
                         {row.current}
                       </td>
-                      <td data-label={t("platform.subscriptions.overLimits.limit")}>
+                      <td
+                        data-label={t(
+                          "platform.subscriptions.overLimits.limit",
+                        )}
+                      >
                         {row.limit}
                       </td>
                     </tr>
@@ -387,31 +446,65 @@ export function SubscriptionsView(): React.ReactElement {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td data-label={t("platform.subscriptions.column.company")}>
-                    <Link href={`/companies/${row.company_id}`}>{row.company_name}</Link>
+                    <Link href={`/companies/${row.company_id}`}>
+                      {row.company_name}
+                    </Link>
                   </td>
                   <td data-label={t("platform.subscriptions.column.plan")}>
                     {row.plan_name === ""
                       ? t("platform.subscriptions.noPlan")
                       : `${row.plan_name} (${row.plan_code})`}
                   </td>
-                  <td data-label={t("platform.subscriptions.column.status")}>{platformStatusLabel(locale, "subscriptionStatus", row.status)}</td>
-                  <td data-label={t("platform.subscriptions.column.billingPeriod")}>
+                  <td data-label={t("platform.subscriptions.column.status")}>
+                    {platformStatusLabel(
+                      locale,
+                      "subscriptionStatus",
+                      row.status,
+                    )}
+                  </td>
+                  <td
+                    data-label={t(
+                      "platform.subscriptions.column.billingPeriod",
+                    )}
+                  >
                     {row.billing_period === ""
                       ? "—"
-                      : platformStatusLabel(locale, "billingPeriod", row.billing_period)}
+                      : platformStatusLabel(
+                          locale,
+                          "billingPeriod",
+                          row.billing_period,
+                        )}
                   </td>
-                  <td data-label={t("platform.subscriptions.column.trialEndsAt")}>{orDash(formatDateTime(locale, row.trial_ends_at))}</td>
-                  <td data-label={t("platform.subscriptions.column.currentPeriodEnd")}>{orDash(formatDateTime(locale, row.current_period_end))}</td>
+                  <td
+                    data-label={t("platform.subscriptions.column.trialEndsAt")}
+                  >
+                    {orDash(formatDateTime(locale, row.trial_ends_at))}
+                  </td>
+                  <td
+                    data-label={t(
+                      "platform.subscriptions.column.currentPeriodEnd",
+                    )}
+                  >
+                    {orDash(formatDateTime(locale, row.current_period_end))}
+                  </td>
                   <td data-label={t("platform.subscriptions.column.renewal")}>
                     {row.cancel_at_period_end
                       ? t("platform.subscriptions.renewal.cancels")
                       : t("platform.subscriptions.renewal.auto")}
                   </td>
-                  <td data-label={t("platform.subscriptions.column.graceUntil")}>{orDash(formatDateTime(locale, row.grace_until))}</td>
+                  <td
+                    data-label={t("platform.subscriptions.column.graceUntil")}
+                  >
+                    {orDash(formatDateTime(locale, row.grace_until))}
+                  </td>
                   {/* Сатри `Decimal` АЙНАН — ҳеҷ табдили ададӣ. */}
-                  <td data-label={t("platform.subscriptions.column.mrr")}>{row.mrr}</td>
+                  <td data-label={t("platform.subscriptions.column.mrr")}>
+                    {row.mrr}
+                  </td>
                   {/* Версия сутуни намоён аст: маҳз он ба `change-plan/` меравад. */}
-                  <td data-label={t("platform.subscriptions.column.rowVersion")}>
+                  <td
+                    data-label={t("platform.subscriptions.column.rowVersion")}
+                  >
                     {row.row_version}
                   </td>
                   <td data-label={t("platform.common.actions")}>

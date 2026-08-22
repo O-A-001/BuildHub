@@ -240,17 +240,30 @@ describe("saas · бақайдгирӣ: хатоҳо ба қадами дуру�
   }, SLOW);
 });
 
-describe("saas · бақайдгирӣ: муваффақият", () => {
-  it("ширкатро интихоб мекунад ва ба `/onboarding` мебарад", async () => {
+describe("saas · бақайдгирӣ: муваффақият ва тасдиқи почта", () => {
+  // *** ЧАРО ИН ТЕСТ ИВАЗ ШУД (Phase 19) ***
+  //
+  // Нусхаи пешин `/onboarding`-ро талаб мекунад ва маҳз ҳамин рафтор камбудии
+  // P0 буд: `InvitationCreateView` бо `require_verified_email` оғоз мешавад,
+  // яъне то тасдиқи почта ширкати НАВ ҳеҷ касро даъват карда наметавонад — ва
+  // роҳбали бақайдгирӣ рамзи фиристодашударо ҲЕҶ ГОҲ намепурсид. Ҳоло пас аз
+  // сохтани ширкат қадами ШАШУМ кушода мешавад, ва `/onboarding` як клик
+  // дуртар — вале ихтиёрӣ — мемонад (дарвоза МУЛОИМ аст).
+  it("пас аз сохтани ширкат қадами тасдиқи почтаро мекушояд", async () => {
     const selectCompany = vi.fn(async () => undefined);
     const signup = vi.fn(async () => ({
       access: "a",
       csrf_token: "c",
       company: { id: "company-9", name: "Сохтмон", slug: "sokhtmon" },
     }));
+    const verifyEmail = vi.fn(async () => ({ detail: "ok" }));
+    const resendVerification = vi.fn(async () => ({ detail: "ok" }));
 
     auth.state = makeSaasAuth({
-      saas: { plans: { list: async () => PLANS }, signup: { signup } },
+      saas: {
+        plans: { list: async () => PLANS },
+        signup: { signup, verifyEmail, resendVerification },
+      },
       selectCompany,
     });
     const user = userEvent.setup();
@@ -263,6 +276,139 @@ describe("saas · бақайдгирӣ: муваффақият", () => {
     });
 
     await waitFor(() => expect(selectCompany).toHaveBeenCalledWith("company-9"));
+    // Қадам дар URL мемонад — навсозии саҳифа корбарро ба формаи пуркардашуда
+    // барнамегардонад (он ҷо ӯ `signup_email_taken` мегирифт).
+    await waitFor(() => expect(currentUrl()).toBe("/signup?step=verify"));
+
+    // Почтаи ҳисоб дар экран аст ва ТАҲРИРШАВАНДА нест: ҳисоб маҳз бо ҳамин
+    // суроға сохта шуд.
+    expect(await screen.findByTestId("verify-email-target")).toHaveTextContent(
+      "owner@example.com"
+    );
+    expect(screen.queryByLabelText(/Почтаи электронӣ/)).toBeNull();
+  }, SLOW);
+
+  it("рамзро ба `verifyEmail` мефиристад ва натиҷаро эълон мекунад", async () => {
+    const verifyEmail = vi.fn(async () => ({ detail: "ok" }));
+    auth.state = makeSaasAuth({
+      saas: {
+        plans: { list: async () => PLANS },
+        signup: {
+          signup: async () => ({
+            access: "a",
+            csrf_token: "c",
+            company: { id: "company-9", name: "Сохтмон", slug: "sokhtmon" },
+          }),
+          verifyEmail,
+          resendVerification: async () => ({ detail: "ok" }),
+        },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderWithLocale(<SignupPage />);
+    await fillToPlan(user);
+    await user.click(await screen.findByRole("button", { name: t("saas.signup.action.next") }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: t("saas.signup.action.submit") }));
+    });
+    await screen.findByTestId("verify-panel");
+
+    await user.type(screen.getByLabelText(/Рамзи тасдиқ/), "123456");
+    await act(async () => {
+      await user.click(screen.getByTestId("verify-submit"));
+    });
+
+    // `code`, на `token`: backend ҳарду номро бо ҳамон `code_hash` муқоиса
+    // мекунад ва ду роҳи ҷудо дар мизоҷ ду ҷои хатои эҳтимолӣ месохт.
+    await waitFor(() =>
+      expect(verifyEmail).toHaveBeenCalledWith({ email: "owner@example.com", code: "123456" })
+    );
+    expect(await screen.findByTestId("verify-done")).toHaveTextContent(
+      t("saas.signup.verify.success")
+    );
+  }, SLOW);
+
+  it("хатои сервер матни ҚАДАМИ навбатиро медиҳад, на коди хом", async () => {
+    const verifyEmail = vi.fn(async () => {
+      throw apiError(410, "email_verification_expired");
+    });
+    const resendVerification = vi.fn(async () => ({ detail: "ok" }));
+    auth.state = makeSaasAuth({
+      saas: {
+        plans: { list: async () => PLANS },
+        signup: {
+          signup: async () => ({
+            access: "a",
+            csrf_token: "c",
+            company: { id: "company-9", name: "Сохтмон", slug: "sokhtmon" },
+          }),
+          verifyEmail,
+          resendVerification,
+        },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderWithLocale(<SignupPage />);
+    await fillToPlan(user);
+    await user.click(await screen.findByRole("button", { name: t("saas.signup.action.next") }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: t("saas.signup.action.submit") }));
+    });
+    await screen.findByTestId("verify-panel");
+
+    await user.type(screen.getByLabelText(/Рамзи тасдиқ/), "000000");
+    await act(async () => {
+      await user.click(screen.getByTestId("verify-submit"));
+    });
+
+    expect(await screen.findByTestId("verify-error")).toHaveTextContent(
+      t("saas.signup.verify.error.email_verification_expired")
+    );
+    expect(screen.queryByText("email_verification_expired")).toBeNull();
+
+    // Роҳи баромад ҲАМОН ҷост, ки хато: тугмаи «аз нав фиристед».
+    await act(async () => {
+      await user.click(screen.getByTestId("verify-resend"));
+    });
+    await waitFor(() =>
+      expect(resendVerification).toHaveBeenCalledWith({ email: "owner@example.com" })
+    );
+    // Матн набояд мавҷудияти ҳисобро тасдиқ кунад — ҳамон қоидаи backend.
+    expect(await screen.findByTestId("verify-resent")).toHaveTextContent(
+      t("saas.signup.verify.resent")
+    );
+  }, SLOW);
+
+  it("«баъдтар» ҳамоно ба `/onboarding` мебарад — дарвоза МУЛОИМ аст", async () => {
+    auth.state = makeSaasAuth({
+      saas: {
+        plans: { list: async () => PLANS },
+        signup: {
+          signup: async () => ({
+            access: "a",
+            csrf_token: "c",
+            company: { id: "company-9", name: "Сохтмон", slug: "sokhtmon" },
+          }),
+          verifyEmail: async () => ({ detail: "ok" }),
+          resendVerification: async () => ({ detail: "ok" }),
+        },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderWithLocale(<SignupPage />);
+    await fillToPlan(user);
+    await user.click(await screen.findByRole("button", { name: t("saas.signup.action.next") }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: t("saas.signup.action.submit") }));
+    });
+    await screen.findByTestId("verify-panel");
+
+    await act(async () => {
+      await user.click(screen.getByTestId("verify-later"));
+    });
     await waitFor(() => expect(currentUrl()).toBe("/onboarding"));
   }, SLOW);
 });

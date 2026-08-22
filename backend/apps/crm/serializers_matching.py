@@ -19,7 +19,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.common.pagination import DefaultPageNumberPagination
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 from apps.projects.models import Project
 from apps.properties.models import Building, Unit
 from apps.properties.serializers import UnitListSerializer
@@ -37,8 +37,12 @@ class MatchUnitsRequestSerializer(serializers.Serializer):
     ``matching.FORBIDDEN_STATUSES``).
     """
 
-    project = TenantPrimaryKeyRelatedField(model=Project, required=False, allow_null=True)
-    building = TenantPrimaryKeyRelatedField(model=Building, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        model=Project, project_field="id", required=False, allow_null=True
+    )
+    building = ProjectScopedPrimaryKeyRelatedField(
+        model=Building, project_field="project_id", required=False, allow_null=True
+    )
     statuses = serializers.ListField(
         child=serializers.ChoiceField(choices=Unit.Status.choices),
         required=False,

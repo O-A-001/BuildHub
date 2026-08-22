@@ -43,6 +43,7 @@ from .views_plans import (
     PlatformPlanReorderView,
 )
 from .views_platform import (
+    PlatformAuditActionListView,
     PlatformAuditView,
     PlatformCompanyDetailView,
     PlatformCompanyListView,
@@ -63,7 +64,10 @@ from .views_platform_billing import (
     PlatformInvoiceIssueView,
     PlatformInvoiceListView,
     PlatformInvoiceVoidView,
+    PlatformPaymentConfirmView,
     PlatformPaymentListView,
+    PlatformPaymentRefundView,
+    PlatformPaymentRejectView,
     PlatformSubscriptionCancelView,
     PlatformSubscriptionChangePlanView,
     PlatformSubscriptionListView,
@@ -91,6 +95,11 @@ urlpatterns = [
         "members/<uuid:membership_id>/",
         PlatformMemberDetailView.as_view(),
         name="platform-member-detail",
+    ),
+    path(
+        "audit/actions/",
+        PlatformAuditActionListView.as_view(),
+        name="platform-audit-actions",
     ),
     path("audit/", PlatformAuditView.as_view(), name="platform-audit"),
     path(
@@ -140,6 +149,24 @@ urlpatterns = [
         name="platform-invoice-void",
     ),
     path("payments/", PlatformPaymentListView.as_view(), name="platform-payments"),
+    # Қарори ОПЕРАТОР дар бораи эъломияи пардохти муштарӣ (P0-2). То ин мавҷ
+    # ``services_billing`` ҳар се сервисро дошт, вале ҳеҷ роҳи HTTP надошт —
+    # ``confirm`` 404 медод ва ягона роҳи корӣ ``manage.py billing_payment`` буд.
+    path(
+        "payments/<uuid:payment_id>/confirm/",
+        PlatformPaymentConfirmView.as_view(),
+        name="platform-payment-confirm",
+    ),
+    path(
+        "payments/<uuid:payment_id>/reject/",
+        PlatformPaymentRejectView.as_view(),
+        name="platform-payment-reject",
+    ),
+    path(
+        "payments/<uuid:payment_id>/refund/",
+        PlatformPaymentRefundView.as_view(),
+        name="platform-payment-refund",
+    ),
     # --- амалиёти платформа (17.6) ---
     # ``operations/`` бе параметр меистад ва ҳамаи зерроҳҳо префикси ошкор
     # доранд — бархӯрд бо ``operations/<id>/``-и эҳтимолии оянда нест.

@@ -9,6 +9,7 @@
 // компонент онро ду маротиба ба bundle меовард.
 
 export * from "./rollup";
+export * from "./transitions";
 export * from "./hooks";
 export {
   ProjectProgressView,

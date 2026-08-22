@@ -3,8 +3,10 @@
 Ҳамаи қоидаҳои шабака дар ЯК функсия ҷамъ шудаанд, то ҳеҷ роҳи дуюми
 фиристодан вуҷуд надошта бошад:
 
-* ``validate_webhook_url`` ФАВРАН пеш аз дархост — тирезаи DNS rebinding то
-  ҳадди имкон кӯтоҳ мешавад (ниг. ``ssrf`` docstring, бахши TOCTOU);
+* ``validate_webhook_url`` ФАВРАН пеш аз дархост, ва баъд ``pin_target`` —
+  дархост ба худи СУРОҒАИ тасдиқшуда меравад, на ба ном. Тирезаи DNS
+  rebinding ба СИФР мерасад, зеро ҳалли дуюми DNS умуман намешавад (ниг.
+  ``ssrf`` docstring, бахши TOCTOU);
 * ``follow_redirects=False`` — redirect роҳи классикии гузаштан аз дарвоза
   аст; ``3xx`` ҳамчун НОКОМИИ ҷудо бо сабаби ``redirect`` баргардонида
   мешавад;
@@ -29,7 +31,7 @@ from typing import Any, Final
 
 from django.conf import settings
 
-from .ssrf import ForbidReason, validate_webhook_url
+from .ssrf import ForbidReason, pin_target, validate_webhook_url
 
 __all__ = ["SNIPPET_MAX_BYTES", "WebhookResponse", "post_webhook", "sanitize_snippet"]
 
@@ -102,12 +104,28 @@ def post_webhook(
     import httpx  # import-и танбал: web-и синхронӣ ба httpx эҳтиёҷ надорад
 
     target = validate_webhook_url(url)
+    pinned = pin_target(target)
     timeout = float(getattr(settings, "WEBHOOK_DELIVERY_TIMEOUT", 10))
     started = time.monotonic()
 
+    # *** ЧАРО САРЛАВҲАҲО НУСХА МЕШАВАНД ***
+    # Даъваткунанда ҳамон луғатро барои кӯшишҳои ТАКРОРӢ нигоҳ медорад
+    # (``tasks_webhook``). Илова кардани ``Host`` ба худи он луғати мизоҷро
+    # хомӯшона тағйир медод ва кӯшиши дуюм ба ҳадафи КӮҲНА мерафт.
+    request_headers = dict(headers)
+    request_url = target.url
+    extensions: dict[str, str] = {}
+    if pinned is not None:
+        request_url = pinned.url
+        request_headers["Host"] = pinned.host_header
+        if pinned.sni_hostname:
+            extensions["sni_hostname"] = pinned.sni_hostname
+
     try:
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-            response = client.post(target.url, content=body, headers=headers)
+            response = client.post(
+                request_url, content=body, headers=request_headers, extensions=extensions
+            )
     except Exception as exc:  # ҳар нокомии шабака барои мизоҷ як маъно дорад
         duration = int((time.monotonic() - started) * 1000)
         # Матни истисно метавонад URL-ро дар бар гирад, вале ҳеҷ гоҳ сиррро:

@@ -45,6 +45,28 @@ const OWNER_SECTIONS: readonly { href: string; label: string }[] = [
 ];
 
 test.describe("crm navigation", () => {
+  /*
+    *** ЧАРО БОЗГАРДОНИИ ОШКОР, ГАРЧАНДЕ ТЕСТ ХУДАШ ба «TJ» БАРМЕГАРДАД ***
+
+    Клики «TJ» интерфейсро фавран иваз мекунад, вале нигоҳдорӣ дар ПРОФИЛ
+    ғайрисинхронист (`LocaleProfileSync` -> `PATCH /auth/me/preferences/`).
+    Тест ба матни тоҷикӣ мунтазир мешавад ва тамом мешавад — навишт метавонад
+    ҳанӯз дар роҳ бошад ё умуман нарасад.
+
+    Ҳамаи спекҳо ЯК ҳисоби demo-ро мубодила мекунанд ва профил дар аввалин
+    боркунии ҳар корбар ғолиб меояд, бинобар ин ин пойга ба ҳар спеки минбаъда
+    мегузарад. Дар иҷрои пурраи маҷмӯа маҳз ҳамин 16 нокомии CRM-ро дод:
+    `permissions`, `pipeline`, `showings`, `timeline` — ҳамааш пас аз ин файл,
+    ҳамааш «element(s) not found» дар selector-и матни тоҷикӣ, ва яке бо
+    матни РУСӢ дар паёми интизорнашуда.
+
+    `restoreLocale()` ин пойгаро тамоман нест мекунад: он ҳолати серверро
+    ошкоро ва ДЕТЕРМИНИСТӢ мегузорад.
+  */
+  test.afterEach(async ({ backend }) => {
+    await backend.restoreLocale();
+  });
+
   // @slow-ci: hydration-и shell дар runner-и суст маҳз ҳамин ҷо мешиканад.
   test("logs in through the UI and reaches the CRM shell with every section link @slow-ci", async ({
     page,

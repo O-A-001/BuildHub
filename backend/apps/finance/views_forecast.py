@@ -47,8 +47,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
+from apps.permissions.services import authz
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -87,12 +89,19 @@ class _ProjectScopedView(APIView):
         return type(self).method_permissions.get(request.method or "", _PERMISSION_DENY_ALL)
 
     def get_project(self, request: Request, project_id: Any):
-        """Лоиҳаи ҳамин ширкат; лоиҳаи бегона ё нобуда -> 404.
+        """Лоиҳаи ҳамин ширкат ВА дар доираи даъваткунанда; вагарна -> 404.
 
-        Ҳарду ҳолат ЯК ҷавоб медиҳанд — вагарна ҷавоб мавҷудияти лоиҳаи
-        ширкати дигарро тасдиқ мекард (қарордоди 06-api/errors.md §14).
+        Се ҳолат ЯК ҷавоб медиҳанд — нобуда, ширкати бегона, ва лоиҳаи ҳамин
+        ширкат, вале БЕРУН аз таъиноти корбар. Ҳар ҷавоби дигар (403) худаш
+        мавҷудияти лоиҳаро тасдиқ мекард (қарордоди 06-api/errors.md §14).
+
+        Ин ЯГОНА дарвозаи ҳар се endpoint-и ин файл аст (``forecast``,
+        ``snapshots``, ``cash-flow``), бинобар ин ягон роҳи ҷонибӣ намемонад.
         """
-        return services_forecast.load_project(request.company, project_id)
+        project = services_forecast.load_project(request.company, project_id)
+        if not authz.project_in_scope(getattr(request, "membership", None), project.pk):
+            raise err.NotFound()
+        return project
 
 
 class ProjectForecastView(_ProjectScopedView):
@@ -154,7 +163,7 @@ class ProjectForecastView(_ProjectScopedView):
         payload = ProjectForecastDetailSerializer(
             {"forecast": forecast, "calculation": numbers}
         ).data
-        return safe_json(payload)
+        return json_safe(payload)
 
 
 class ProjectForecastSnapshotView(_ProjectScopedView):
@@ -190,7 +199,7 @@ class ProjectForecastSnapshotView(_ProjectScopedView):
         if period:
             query = query.filter(period=services_forecast.normalize_period(period))
         rows = list(query[: params.validated_data["limit"]])
-        return Response(safe_json(ProjectForecastSnapshotSerializer(rows, many=True).data))
+        return Response(json_safe(ProjectForecastSnapshotSerializer(rows, many=True).data))
 
     @extend_schema(
         tags=[TAG],
@@ -210,7 +219,7 @@ class ProjectForecastSnapshotView(_ProjectScopedView):
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(ProjectForecastSnapshotSerializer(snapshot).data))
+        return Response(json_safe(ProjectForecastSnapshotSerializer(snapshot).data))
 
 
 class ProjectCashFlowView(_ProjectScopedView):
@@ -234,7 +243,7 @@ class ProjectCashFlowView(_ProjectScopedView):
         params.is_valid(raise_exception=True)
         rows = services_forecast.cash_flow(project, params.validated_data["months"])
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "project_id": str(project.pk),
                     "months": params.validated_data["months"],

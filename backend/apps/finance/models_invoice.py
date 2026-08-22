@@ -165,6 +165,21 @@ class VendorInvoice(InventoryModel):
     total_amount = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
     #: Кэши СЕРВЕР — танҳо ``services_payment`` менависад.
     paid_amount = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    #: Чӣ қадари ӯҳдадории манбаъ (PO/шартнома) МАҲЗ ин ҳисобнома озод кард.
+    #:
+    #: 【ЧАРО РАҚАМ САБТ МЕШАВАД, НА АЗ НАВ ҲИСОБ】 озодкунӣ бо ҳадди ӯҳдадории
+    #: КУШОДАИ он лаҳза буриш мешавад (``min(ҷамъи ҳисобнома, current −
+    #: released)``). Яъне «чӣ қадар озод шуд» на ҳамеша ба ҷамъи ҳисобнома
+    #: баробар аст: ҳисобномаи дуюм метавонад аз 500 танҳо 200-и боқимондаро
+    #: озод карда бошад. Бе ин сабт сторнои ҳамон ҳисобнома 500-ро бармегардонд
+    #: ва ӯҳдадорӣ 300 сомонии аз ҳеҷ пайдошуда мегирифт. Ҳамин майдон
+    #: ҳамзамон идемпотентии озодкуниро таъмин мекунад: сатри ғайрисифр
+    #: маънои «ин ҳисобнома аллакай ӯҳдадориро мисраф кардааст».
+    #:
+    #: Танҳо ``services_invoice`` менависад (approve -> сабт, cancel -> сифр).
+    commitment_released_amount = models.DecimalField(
+        max_digits=16, decimal_places=2, default=Decimal("0.00")
+    )
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
     match_status = models.CharField(
         max_length=16, choices=MatchStatus.choices, default=MatchStatus.NOT_REQUIRED

@@ -27,7 +27,11 @@ from typing import Any
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.serializers import TenantPrimaryKeyRelatedField, UserNameField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+    UserNameField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 
@@ -273,9 +277,13 @@ class ConstructionTaskSerializer(serializers.ModelSerializer):
 class ConstructionTaskCreateSerializer(serializers.Serializer):
     """Сохтани вазифа. ``status`` НЕСТ — вазифаи нав ҳамеша ``draft`` аст."""
 
-    project = TenantPrimaryKeyRelatedField(Project)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     title = serializers.CharField(max_length=255)
     description = serializers.CharField(
         max_length=MAX_COMMENT_LENGTH, required=False, allow_blank=True
@@ -299,7 +307,9 @@ class ConstructionTaskCreateSerializer(serializers.Serializer):
     #: Бе ин маҳдудият коди хато фарқ мекард (404 ``construction_wrong_tenant``
     #: дар муқобили 400 ``validation_error``) ва ҳамин фарқ оракули мавҷудият
     #: месохт — «ин ID дар система ҳаст, вале аз они шумо нест».
-    predecessors = TenantPrimaryKeyRelatedField(ConstructionTask, many=True, required=False)
+    predecessors = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", many=True, required=False
+    )
 
 
 class ConstructionTaskUpdateSerializer(serializers.Serializer):
@@ -326,10 +336,16 @@ class ConstructionTaskUpdateSerializer(serializers.Serializer):
     estimated_hours = serializers.DecimalField(
         max_digits=8, decimal_places=2, min_value=ZERO, required=False, allow_null=True
     )
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     #: Ҳамон сабаби ``ConstructionTaskCreateSerializer.predecessors``.
-    predecessors = TenantPrimaryKeyRelatedField(ConstructionTask, many=True, required=False)
+    predecessors = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", many=True, required=False
+    )
 
 
 class TaskTransitionSerializer(serializers.Serializer):

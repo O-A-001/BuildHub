@@ -21,6 +21,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isNoAccess, usePlatformAuth } from "../auth";
 import { platformErrorKey } from "../errors";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 export default function LoginPage() {
@@ -125,6 +126,42 @@ export default function LoginPage() {
         <button type="submit" className="primary" disabled={submitting}>
           {submitting ? t("platform.auth.login.submitting") : t("platform.auth.login.submit")}
         </button>
+
+        {/* *** ЧАРО ДУ ИСТИНОДИ БЕРУНӢ (Phase 19) ***
+            Консол `basePath: "/platform"` дорад ва ҳарду саҳифаи зерин дар
+            барномаи ДИГАР (`apps/dashboard`, `location /`-и nginx) мезиянд, —
+            `next/link` онҳоро ҳамчун роҳи дохилӣ мефаҳмид ва `/platform/…`
+            префикс мекард, яъне 404 медод. Аз ин рӯ `<a href>`-и ошкор.
+
+            Ҳарду ҳалқаи БАСТАРО мекушоянд:
+              * `/reset-password` — то ин ҷо консол ҳеҷ роҳи барқарорсозӣ
+                надошт;
+              * `/security` — `IsPlatformStaff` барои ҲАР
+                дархост TOTP-и тасдиқшударо талаб мекунад, вале ҳеҷ саҳифаи UI
+                сирри TOTP-ро гирифта наметавонист: админи НАВи платформа
+                танҳо аз `manage.py shell` сабт мешуд. */}
+        <p className="muted">
+          <a href="/reset-password" data-testid="platform-login-forgot-password">
+            {t("auth.forgotPassword")}
+          </a>
+        </p>
+        <p className="muted">
+          <a href="/security" data-testid="platform-login-setup-2fa">
+            {t("saas.security.twoFactorSetup")}
+          </a>
+        </p>
+
+        {/*
+          *** ЧАРО ЗАБОН ИН ҶО ***
+          Интихобкунанда танҳо дар `(platform)/layout.tsx` буд — паси вуруд.
+          Вале маҳз ин экран матнҳои нозуктаринро дорад: «рамзи TOTP»,
+          «шумо ҳақ надоред» ва хатоҳои вуруд. Админи нави платформа, ки ҳанӯз
+          профил надорад, онҳоро бо забони пешфарз мехонд ва то ворид шудан
+          роҳи ивазкунӣ надошт.
+        */}
+        <div className="field">
+          <LocaleSwitcher id="platform-login-locale" testId="platform-login-locale-switcher" />
+        </div>
       </form>
     </div>
   );

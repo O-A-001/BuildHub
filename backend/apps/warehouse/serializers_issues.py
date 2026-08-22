@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 from apps.construction.models import WorkBreakdownNode
 from apps.construction.models_task import ConstructionTask
 from apps.projects.models import Project
@@ -177,9 +178,22 @@ class MaterialIssueLineWriteSerializer(serializers.Serializer):
         return attrs
 
 
+# *** ЧАРО FK-ҲОИ ЗЕР ДОИРАИ ЛОИҲА МЕГИРАНД ***
+#
+# Viewset-ҳои волид (`views_issues.py`, `views_receiving.py`) доираи ХОНИШро
+# доранд, вале сериализатори НАВИШТ `PrimaryKeyRelatedField`-и хом истифода
+# мебурд ва танҳо `_check_tenant` мезад. Ҳамон намунаи «хониш баста, навиштан
+# кушода», ки аудити мустақил онро дар анбор ва банд бо далели зинда исбот
+# кард: корбар анбореро, ки НАМЕБИНАД (404), ҳамчун сарчашма нишон медод ва
+# мол воқеан мекӯчид.
+#
+# `nullable=True` барои анбор ҲАТМӢ аст: анбори МАРКАЗӢ лоиҳа надорад ва бояд
+# ба ҳама дастрас монад.
 class MaterialIssueCreateSerializer(serializers.Serializer):
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
-    project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all())
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     task = serializers.PrimaryKeyRelatedField(
         queryset=ConstructionTask.objects.all(), required=False, allow_null=True
     )
@@ -230,8 +244,10 @@ class MaterialReturnLineWriteSerializer(serializers.Serializer):
 
 
 class MaterialReturnCreateSerializer(serializers.Serializer):
-    issue = serializers.PrimaryKeyRelatedField(queryset=MaterialIssue.objects.all())
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    issue = ProjectScopedPrimaryKeyRelatedField(MaterialIssue, project_field="project_id")
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     condition = serializers.ChoiceField(
         choices=MaterialReturn.Condition.choices, default=MaterialReturn.Condition.OK
     )
@@ -244,7 +260,9 @@ class MaterialReturnCreateSerializer(serializers.Serializer):
 
 
 class MaterialWasteCreateSerializer(serializers.Serializer):
-    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     material = serializers.PrimaryKeyRelatedField(queryset=Material.objects.all())
     quantity = serializers.DecimalField(max_digits=16, decimal_places=3, min_value=Decimal("0.001"))
     reason = serializers.CharField()

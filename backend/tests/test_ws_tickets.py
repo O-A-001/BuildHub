@@ -183,13 +183,29 @@ def test_ticket_of_deactivated_membership_is_rejected(make_company, auth_client)
 
 
 @pytest.mark.django_db(transaction=True)
-def test_legacy_token_query_still_connects(make_company):
-    """Fallback-и deprecated token= то муҳоҷирати smoke кор мекунад."""
+def test_valid_jwt_in_token_query_is_rejected(make_company, auth_client):
+    """``?token=<JWT>`` дигар ҚАБУЛ НАМЕШАВАД — роҳ бартараф шудааст.
+
+    Пештар ин ҷо тести баръакс меистод («fallback-и deprecated кор мекунад»).
+    Аудити зинда нишон дод, ки ҳамон роҳ дар стеки бо танзимоти ИСТЕҲСОЛӢ низ
+    фаъол буд ва JWT-и пурраи корӣ ба ``error_log``-и nginx ва ба логи ASGI
+    меафтод; токени аз лог гирифташуда ҳам ``/auth/me/`` ва ҳам гирифтани
+    ticket-и НАВРО мекушод. Ниг. docstring-и ``apps/authentication/channels_auth``.
+
+    Контроли манфӣ дар ҳамин тест аст: ҲАМОН корбар бо ``?ticket=`` мегузарад,
+    яъне рад маҳз аз сабаби роҳи ``token=`` аст, на аз сабаби эътимоднома.
+    """
     from rest_framework_simplejwt.tokens import RefreshToken
 
     company, owner, _ = make_company("Acme", slug="acme")
     token = RefreshToken.for_user(owner).access_token
     token["company_id"] = str(company.id)
 
-    connected, _ = asyncio.run(_try_connect(f"?token={token}"))
-    assert connected is True
+    connected, code = asyncio.run(_try_connect(f"?token={token}"))
+    assert connected is False
+    assert code == 4401
+
+    # Контроли манфӣ: ҳамон корбар бо ticket ВОҚЕАН пайваст мешавад.
+    ticket = auth_client(owner, company).post(TICKET_URL).json()["ticket"]
+    ok, _ = asyncio.run(_try_connect(f"?ticket={ticket}"))
+    assert ok is True

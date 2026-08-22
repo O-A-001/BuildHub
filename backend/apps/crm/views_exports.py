@@ -30,7 +30,7 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresFeature, require_feature_gate
 
 from . import services_exports as services
 from .export_models import CRMExportJob
@@ -103,6 +103,20 @@ class CRMExportJobViewSet(
         request=CRMExportJobCreateSerializer,
         responses=CRMExportJobSerializer,
     )
+    # *** ЧАРО ДАРВОЗАИ ДУЮМ ДАР `create` ***
+    #
+    # `required_feature = Feature.CRM` МОДУЛРО месанҷад. Худи СОДИРОТ имконияти
+    # ҷудогонаи фурӯхташаванда аст: `starter` (490 сомонӣ) онро НАДОРАД, ва
+    # `professional` (1490 сомонӣ) маҳз бо «содирот ва таҳлили амиқ» фурӯхта
+    # мешавад.
+    #
+    # 【ЧЕНИ ВОҚЕӢ】`Feature.EXPORTS` дар тамоми `apps/` ЯК истифода дошт ва он
+    # дар docstring-и намуна буд — яъне ҳеҷ дарвозаи воқеӣ вуҷуд надошт.
+    #
+    # Дарвоза дар `create` аст, на дар `list`/`retrieve`: ширкате, ки планашро
+    # паст кардааст, бояд корҳои АЛЛАКАЙ сохтаи худро бинад ва боргирӣ кунад,
+    # вале кори НАВ созад — не. Ҳамон қоидаи `downgrade`-и обуна.
+    @require_feature_gate(Feature.EXPORTS)
     def create(self, request, *args, **kwargs):
         """Job-и содирот месозад ва онро ба навбати ``files`` мефиристад."""
         payload = CRMExportJobCreateSerializer(data=request.data)

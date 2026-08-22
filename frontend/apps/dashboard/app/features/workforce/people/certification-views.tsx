@@ -6,17 +6,29 @@
 // `status` ва филтрҳои `status`/`expiring_within` дар СЕРВЕР ҳисоб мешаванд —
 // UI ҳеҷ гоҳ аз санаҳо статус намесозад. Намуди «expiring» ҳамон реестр аст
 // бо филтри серверии `expiring_within=30`.
+//
+// *** ДУ ИҶОЗАТИ ҶУДО ***
+// CRUD (`create`/`update`/`remove`) `workforce.manage_skills` мехоҳад, тасдиқ
+// бошад `workforce.verify_certification` — маҳз ҳамон ҷудоии
+// `_CRUD_PERMISSIONS` ва `VERIFY_PERMISSION`-и `views_qualification.py`.
+// Илова/таҳрир то Phase 18 танҳо дар Django admin буд, ҳол он ки ҳамин
+// сертификатҳо дарвозаи объектро мебанданд (`required_certification_types`).
 
+import { useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import {
   CERTIFICATION_STATUSES,
   type WorkerCertification,
+  type WorkerCertificationCreateBody,
+  type WorkerCertificationWriteBody,
 } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import {
   CertificationStatusBadge,
   MaskedField,
+  WorkforceDialog,
   WorkforceEmptyState,
   WorkforceErrorState,
   WorkforceField,
@@ -38,7 +50,50 @@ import {
   WORKFORCE_PERMISSIONS,
   workforcePeopleRoutes,
 } from "./constants";
-import { labelMap, useAllCertificationTypes, useCanViewSensitive, useCertificationList } from "./hooks";
+import {
+  labelMap,
+  useActiveWorkers,
+  useAllCertificationTypes,
+  useCanViewSensitive,
+  useCertificationList,
+} from "./hooks";
+
+/** Диалоги ягона: сохтан/таҳрир/ҳазф — ду диалог ҳамзамон намешавад. */
+type CertificationDialog =
+  | { kind: "create" }
+  | { kind: "edit"; row: WorkerCertification }
+  | { kind: "delete"; row: WorkerCertification };
+
+interface CertificationFormState {
+  worker: string;
+  certification_type: string;
+  certificate_number: string;
+  issued_by: string;
+  issued_date: string;
+  expiry_date: string;
+}
+
+const EMPTY_FORM: CertificationFormState = {
+  worker: "",
+  certification_type: "",
+  certificate_number: "",
+  issued_by: "",
+  issued_date: "",
+  expiry_date: "",
+};
+
+/** `WorkerCertification` -> ҳолати шакли таҳрир. */
+function formOf(row: WorkerCertification): CertificationFormState {
+  return {
+    worker: row.worker,
+    certification_type: row.certification_type,
+    // Рақами МАСКШУДА набояд ба сервер баргардад — он қимати воқеӣ нест.
+    certificate_number: "",
+    issued_by: row.issued_by,
+    issued_date: row.issued_date,
+    expiry_date: row.expiry_date ?? "",
+  };
+}
 
 export function CertificationRegistryView({ expiring = false }: { expiring?: boolean }) {
   const { t } = useLocale();
@@ -46,6 +101,11 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
   const errors = useWorkforceError();
   const canViewSensitive = useCanViewSensitive();
   const canVerify = hasPermission(WORKFORCE_PERMISSIONS.verifyCertification);
+  const canManage = hasPermission(WORKFORCE_PERMISSIONS.manageSkills);
+
+  const [dialog, setDialog] = useState<CertificationDialog | null>(null);
+  const [form, setForm] = useState<CertificationFormState>(EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Намуди «expiring»: филтри серверии expiring_within пешфарз мешавад.
   const list = useCertificationList(
@@ -53,6 +113,55 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
   );
   const types = useAllCertificationTypes();
   const typeNames = labelMap(types.data, (item) => item.name);
+
+  // Кормандон танҳо ҳангоми кушода будани шакли НАВ бор мешаванд.
+  const workers = useActiveWorkers(dialog?.kind === "create");
+
+  const setField = (patch: Partial<CertificationFormState>) =>
+    setForm((previous) => ({ ...previous, ...patch }));
+
+  const closeDialog = () => {
+    setDialog(null);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+  };
+
+  const onMutationError = (raised: unknown) => setFieldErrors(errors.fieldErrors(raised));
+
+  const create = useWorkforceMutation(
+    (body: WorkerCertificationCreateBody) =>
+      client.workforce.workerCertifications.create(body),
+    {
+      onSuccess: () => {
+        closeDialog();
+        list.reload();
+      },
+      onError: onMutationError,
+    }
+  );
+
+  const update = useWorkforceMutation(
+    (row: WorkerCertification, body: WorkerCertificationWriteBody) =>
+      client.workforce.workerCertifications.update(row.id, body, row.row_version),
+    {
+      onSuccess: (updated) => {
+        closeDialog();
+        list.setItems(list.items.map((item) => (item.id === updated.id ? updated : item)));
+      },
+      onError: onMutationError,
+    }
+  );
+
+  const remove = useWorkforceMutation(
+    (row: WorkerCertification) =>
+      client.workforce.workerCertifications.remove(row.id, row.row_version),
+    {
+      onSuccess: () => {
+        closeDialog();
+        list.reload();
+      },
+    }
+  );
 
   const verify = useWorkforceMutation(
     (row: WorkerCertification) =>
@@ -65,6 +174,60 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
       },
     }
   );
+
+  const pending = create.loading || update.loading || remove.loading;
+
+  const mutationError = create.error ?? update.error ?? remove.error ?? verify.error;
+
+  const conflictError =
+    [create.error, update.error, remove.error, verify.error].find((raised) =>
+      errors.isStale(raised)
+    ) ?? null;
+
+  const resetMutations = () => {
+    create.reset();
+    update.reset();
+    remove.reset();
+    verify.reset();
+  };
+
+  const openDialog = (next: CertificationDialog) => {
+    resetMutations();
+    setFieldErrors({});
+    setForm(next.kind === "edit" ? formOf(next.row) : EMPTY_FORM);
+    setDialog(next);
+  };
+
+  /** Танҳо майдонҳои пуркардашуда мераванд — PATCH-и қисман. */
+  const writeBody = (): WorkerCertificationWriteBody => ({
+    certification_type: form.certification_type,
+    issued_by: form.issued_by.trim(),
+    issued_date: form.issued_date,
+    expiry_date: form.expiry_date === "" ? null : form.expiry_date,
+    ...(form.certificate_number.trim() === ""
+      ? {}
+      : { certificate_number: form.certificate_number.trim() }),
+  });
+
+  const submit = () => {
+    if (dialog === null) return;
+    if (dialog.kind === "create") {
+      void create.mutate({
+        worker: form.worker,
+        certification_type: form.certification_type,
+        issued_date: form.issued_date,
+        ...writeBody(),
+      });
+      return;
+    }
+    if (dialog.kind === "edit") {
+      void update.mutate(dialog.row, writeBody());
+      return;
+    }
+    void remove.mutate(dialog.row);
+  };
+
+  const isForm = dialog?.kind === "create" || dialog?.kind === "edit";
 
   const columns: ReadonlyArray<WorkforceColumn<WorkerCertification>> = [
     {
@@ -101,19 +264,51 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
     {
       key: "actions",
       header: t("workforce.common.field.actions"),
-      render: (row) =>
-        canVerify && row.status === "pending_verification" ? (
-          <button
-            type="button"
-            className="bhw-focusable"
-            disabled={verify.loading}
-            onClick={() => void verify.mutate(row)}
-          >
-            {t("workforce.common.action.verify")}
-          </button>
-        ) : (
-          "—"
-        ),
+      render: (row) => {
+        const buttons: ReactNode[] = [];
+        if (canVerify && row.status === "pending_verification") {
+          buttons.push(
+            <button
+              key="verify"
+              type="button"
+              className="bhw-focusable"
+              disabled={verify.loading}
+              onClick={() => void verify.mutate(row)}
+            >
+              {t("workforce.common.action.verify")}
+            </button>
+          );
+        }
+        if (canManage) {
+          buttons.push(
+            <button
+              key="edit"
+              type="button"
+              className="bhw-focusable"
+              disabled={pending}
+              onClick={() => openDialog({ kind: "edit", row })}
+            >
+              {t("workforce.common.action.edit")}
+            </button>,
+            <button
+              key="delete"
+              type="button"
+              className="bhw-focusable"
+              disabled={pending}
+              onClick={() => openDialog({ kind: "delete", row })}
+              style={{ color: "#b91c1c" }}
+            >
+              {t("workforce.common.action.delete")}
+            </button>
+          );
+        }
+        if (buttons.length === 0) return "—";
+        return (
+          <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {buttons}
+          </span>
+        );
+      },
     },
   ];
 
@@ -135,11 +330,22 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
           ...(expiring ? [{ label: t("workforce.certifications.expiringSoon") }] : []),
         ]}
         actions={
-          expiring ? null : (
-            <Link href={workforcePeopleRoutes.certificationsExpiring} className="bhw-focusable">
-              {t("workforce.certifications.expiringSoon")}
-            </Link>
-          )
+          <>
+            {canManage ? (
+              <button
+                type="button"
+                className="bhw-focusable"
+                onClick={() => openDialog({ kind: "create" })}
+              >
+                {t("workforce.certifications.createTitle")}
+              </button>
+            ) : null}
+            {expiring ? null : (
+              <Link href={workforcePeopleRoutes.certificationsExpiring} className="bhw-focusable">
+                {t("workforce.certifications.expiringSoon")}
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -193,12 +399,16 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
         />
       ) : null}
 
-      {verify.error !== null && !errors.isStale(verify.error) ? (
+      {/* Хатои гузариш/CRUD берун аз диалог; 409-ро диалоги ҷудогона мегирад. */}
+      {mutationError !== null &&
+      mutationError !== undefined &&
+      !errors.isStale(mutationError) &&
+      dialog === null ? (
         <WorkforceErrorState
           compact
-          message={errors.message(verify.error)}
-          requestId={errors.requestId(verify.error)}
-          requiredPermission={errors.requiredPermission(verify.error)}
+          message={errors.message(mutationError)}
+          requestId={errors.requestId(mutationError)}
+          requiredPermission={errors.requiredPermission(mutationError)}
         />
       ) : null}
 
@@ -223,13 +433,173 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
         disabled={list.loading}
       />
 
+      <WorkforceDialog
+        open={dialog !== null && conflictError === null}
+        title={
+          dialog?.kind === "create"
+            ? t("workforce.certifications.createTitle")
+            : dialog?.kind === "edit"
+              ? t("workforce.certifications.editTitle")
+              : t("workforce.certifications.deleteTitle")
+        }
+        danger={dialog?.kind === "delete"}
+        pending={pending}
+        confirmLabel={
+          dialog?.kind === "create"
+            ? t("workforce.common.action.create")
+            : dialog?.kind === "edit"
+              ? t("workforce.common.action.save")
+              : t("workforce.common.confirm")
+        }
+        confirmDisabled={
+          isForm &&
+          (form.certification_type === "" ||
+            form.issued_date === "" ||
+            (dialog.kind === "create" && form.worker === ""))
+        }
+        error={
+          mutationError === null || mutationError === undefined || errors.isStale(mutationError)
+            ? null
+            : errors.message(mutationError)
+        }
+        onConfirm={submit}
+        onCancel={closeDialog}
+      >
+        {isForm ? (
+          <>
+            {dialog.kind === "create" ? (
+              <WorkforceField
+                label={t("workforce.common.field.worker")}
+                htmlFor="certification-form-worker"
+                required
+                error={fieldErrors.worker}
+              >
+                {({ describedBy, invalid }) => (
+                  <select
+                    id="certification-form-worker"
+                    style={controlStyle(invalid)}
+                    aria-describedby={describedBy}
+                    value={form.worker}
+                    onChange={(event) => setField({ worker: event.target.value })}
+                  >
+                    <option value="">{t("workforce.common.notSet")}</option>
+                    {(workers.data?.results ?? []).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.display_name === ""
+                          ? `${item.last_name} ${item.first_name}`
+                          : item.display_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </WorkforceField>
+            ) : null}
+
+            <WorkforceField
+              label={t("workforce.common.field.type")}
+              htmlFor="certification-form-type"
+              required
+              error={fieldErrors.certification_type}
+            >
+              {({ describedBy, invalid }) => (
+                <select
+                  id="certification-form-type"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={form.certification_type}
+                  onChange={(event) => setField({ certification_type: event.target.value })}
+                >
+                  <option value="">{t("workforce.common.notSet")}</option>
+                  {(types.data?.results ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </WorkforceField>
+
+            <WorkforceField
+              label={t("workforce.certifications.number")}
+              htmlFor="certification-form-number"
+              hint={t("workforce.common.maskedHint")}
+              error={fieldErrors.certificate_number}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="certification-form-number"
+                  type="text"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={form.certificate_number}
+                  onChange={(event) => setField({ certificate_number: event.target.value })}
+                />
+              )}
+            </WorkforceField>
+
+            <WorkforceField
+              label={t("workforce.certifications.issuedBy")}
+              htmlFor="certification-form-issued-by"
+              error={fieldErrors.issued_by}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="certification-form-issued-by"
+                  type="text"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={form.issued_by}
+                  onChange={(event) => setField({ issued_by: event.target.value })}
+                />
+              )}
+            </WorkforceField>
+
+            <WorkforceField
+              label={t("workforce.certifications.issuedDate")}
+              htmlFor="certification-form-issued-date"
+              required
+              error={fieldErrors.issued_date}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="certification-form-issued-date"
+                  type="date"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={form.issued_date}
+                  onChange={(event) => setField({ issued_date: event.target.value })}
+                />
+              )}
+            </WorkforceField>
+
+            <WorkforceField
+              label={t("workforce.certifications.expiryDate")}
+              htmlFor="certification-form-expiry"
+              error={fieldErrors.expiry_date}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="certification-form-expiry"
+                  type="date"
+                  style={controlStyle(invalid)}
+                  aria-describedby={describedBy}
+                  value={form.expiry_date}
+                  onChange={(event) => setField({ expiry_date: event.target.value })}
+                />
+              )}
+            </WorkforceField>
+          </>
+        ) : null}
+      </WorkforceDialog>
+
       <WorkforceVersionConflictDialog
-        error={verify.error}
+        error={conflictError}
         onReload={() => {
-          verify.reset();
+          resetMutations();
+          closeDialog();
           list.reload();
         }}
-        onDismiss={() => verify.reset()}
+        onDismiss={resetMutations}
       />
     </div>
   );

@@ -18,6 +18,7 @@ from .models import (
     PublicSiteSettings,
     Testimonial,
 )
+from .models_inquiry import PublicInquiry, PublicReservationRequest
 
 
 @admin.register(PublicSiteSettings)
@@ -104,3 +105,48 @@ class PartnerAdmin(admin.ModelAdmin):
     search_fields = ["name", "company__name"]
     raw_id_fields = ["company", "logo", "deleted_by"]
     readonly_fields = ["id", "created_at", "updated_at"]
+
+
+# =============================================================================
+# Дархостҳои оммавӣ (P0-4)
+# =============================================================================
+# *** ЧАРО ADMIN ИЛОВА БАР API ***
+#
+# API-и идора (``/api/v1/public-site/inquiries/``) роҳи АСОСӢ аст ва dashboard
+# маҳз онро истифода мебарад. Вале ду ҷадвал то ин ҷо дар ҳеҷ ҷо дида
+# намешуданд — на дар API ва на дар admin — ва дастгирии platform ҳатто
+# «оё форма умуман кор мекунад?»-ро санҷида наметавонист. Admin ҳамон
+# дарвозаи ОХИРИН аст, ки барои ҳар модели дигари ин апп низ мавҷуд аст.
+#
+# ҲАМА чиз ``readonly`` аст: дархости меҳмон ҳуҷҷати ВУРУДӢ мебошад ва
+# таҳрири матни он аз панели admin маънои сохтакории далелро дошт. Гузариши
+# ҳолат ТАНҲО аз ``services_inquiry`` мегузарад (матритса + audit), бинобар ин
+# ``has_add_permission``/``has_change_permission`` ошкоро баста мешаванд.
+class _PublicRequestAdmin(admin.ModelAdmin):
+    list_filter = ["status", "preferred_language"]
+    search_fields = ["reference", "full_name", "phone", "email", "company__name"]
+    raw_id_fields = ["company", "contact", "lead", "unit_interest", "activity", "processed_by"]
+    date_hierarchy = "created_at"
+    ordering = ["-created_at"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [field.name for field in self.model._meta.fields]
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+
+@admin.register(PublicInquiry)
+class PublicInquiryAdmin(_PublicRequestAdmin):
+    list_display = ["reference", "company", "status", "topic", "full_name", "created_at"]
+    list_filter = [*_PublicRequestAdmin.list_filter, "topic"]
+
+
+@admin.register(PublicReservationRequest)
+class PublicReservationRequestAdmin(_PublicRequestAdmin):
+    list_display = ["reference", "company", "status", "unit", "full_name", "created_at"]
+    list_filter = [*_PublicRequestAdmin.list_filter, "financing_type"]
+    raw_id_fields = [*_PublicRequestAdmin.raw_id_fields, "unit", "opportunity"]

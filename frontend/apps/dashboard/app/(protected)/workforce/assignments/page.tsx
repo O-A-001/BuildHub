@@ -30,7 +30,6 @@ import {
   WorkforceVersionConflictDialog,
   controlStyle,
   isForbiddenError,
-  shortId,
   useWorkforceError,
   useWorkforceList,
   useWorkforceMutation,
@@ -190,13 +189,16 @@ function AssignmentsContent() {
     {
       key: "project",
       header: t("workforce.common.field.project"),
+      // НОМи лоиҳа, на UUID: `project_name` аллакай аз serializer меояд ва
+      // `select_related("project")` онро бе дархости иловагӣ медиҳад.
+      // `title` UUID-ро барои дастгирӣ нигоҳ медорад.
       render: (row) => (
         <Link
           href={workforceOperationsRoutes.roster(row.project)}
           className="bhwo-focusable"
           title={row.project}
         >
-          {shortId(row.project)}
+          {row.project_name}
         </Link>
       ),
     },
@@ -267,13 +269,14 @@ function AssignmentsContent() {
     {
       key: "project",
       header: t("workforce.common.field.project"),
+      // Ҳамон қоида дар ҷадвали таъиноти ДАСТА: ном, на UUID.
       render: (row) => (
         <Link
           href={workforceOperationsRoutes.roster(row.project)}
           className="bhwo-focusable"
           title={row.project}
         >
-          {shortId(row.project)}
+          {row.project_name}
         </Link>
       ),
     },

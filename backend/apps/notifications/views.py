@@ -105,7 +105,17 @@ class NotificationViewSet(
 
     def get_queryset(self):
         # Company-scoped AND restricted to the current user's own notifications.
-        return super().get_queryset().filter(recipient=self.request.user)
+        #
+        # 【ЧАРО ``hidden_in_app`` ИН ҶО ФИЛТР МЕШАВАД】
+        # ``Notification.hidden_in_app`` сатри «ЛАНГАРИ ТАҲВИЛ»-ро аз сатри
+        # намоён ҷудо мекунад: он вақте гузошта мешавад, ки гиранда канали
+        # in-app-ро ХОМӮШ карда, вале почтаро фаъол мондааст — сатр танҳо
+        # барои он вуҷуд дорад, ки ``DeliveryAttempt`` ба чизе банд шавад.
+        # ``apps/portal/views_portal_request.py`` онро аз ҳамон рӯзи пайдоиш
+        # филтр мекунад ва ин ҷо фаромӯш шуда буд: сатри лангар ҳам ба рӯйхат
+        # меафтод, ҳам ба ``unread-count`` — яъне зангӯла рақами дурӯғ нишон
+        # медод ва корбар паёмеро мехонд, ки худаш дидан НАХОСТ.
+        return super().get_queryset().filter(recipient=self.request.user, hidden_in_app=False)
 
     @extend_schema(
         tags=[NOTIFICATIONS_TAG],

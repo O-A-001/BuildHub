@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import quote
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -20,6 +22,48 @@ from apps.subscriptions import services_entitlements as entitlements
 from apps.subscriptions.limit_registry import Limit
 
 from .models import Invitation, Membership
+
+
+# =============================================================================
+# Линки қабули даъват (Phase 19)
+# =============================================================================
+def invitation_url_base() -> str:
+    """Асоси линки қабул — ТАНҲО аз ``INVITATION_URL_BASE``.
+
+    ``request`` ин ҷо ҳеҷ иштирок надорад ва набояд дошта бошад: ҳамон далели
+    ``apps.authentication.services.password_reset_url_base`` — ``ALLOWED_HOSTS``
+    барои зерсоҳаҳои tenant wildcard дорад, яъне ``Host``-и ҳамлагар аз он
+    мегузашт ва даъватшуда линки бо токени ҲАҚИҚӢ, вале ба сайти бегона
+    мегирифт.
+    """
+    return str(getattr(settings, "INVITATION_URL_BASE", "") or "").strip().rstrip("/")
+
+
+def build_invitation_url(raw_token: str) -> str:
+    """``<base>?token=<токен>`` ё сатри холӣ, агар асос танзим нашуда бошад.
+
+    *** ЧАРО QUERY, НА СЕГМЕНТИ РОҲ ***
+
+    Саҳифаи қабул (``frontend/apps/dashboard/app/accept-invitation/page.tsx``)
+    токенро аз ``useSearchParams().get("token")`` мехонад ва роҳи динамикӣ
+    надорад — ҳамон дарси ``portal.services_customer.build_activation_url``,
+    ки шакли ``<base>/<token>`` дошт ва ҳар линки сохташуда 404 медод.
+
+    *** ЧАРО САТРИ ХОЛӢ, НА ИСТИСНО ***
+
+    ``activation_url_base`` дар ҳамин ҳолат 503 мепартояд, зеро он дар роҳи
+    СИНХРОНИИ дархости корманд аст ва даъваткунанда бояд фавран хабар гирад.
+    Ин ҷо баръакс: линк дар вазифаи Celery сохта мешавад, ки аллакай пас аз
+    ҷавоби 201 иҷро мешавад. Истиснои он танҳо як сатри «task failed» медод ва
+    даъватро тамоман мекушт. Аз ин рӯ ин ҷо тасмим ба даъваткунандаи вазифа
+    мемонад: ӯ log-и ошкор менависад ва мактубро БЕ линк (бо токени хом)
+    мефиристад — камтарин зарар.
+    """
+    base = invitation_url_base()
+    if not base:
+        return ""
+    separator = "&" if "?" in base else "?"
+    return f"{base}{separator}token={quote(raw_token, safe='')}"
 
 
 @transaction.atomic
@@ -139,6 +183,40 @@ def accept_invitation(
     if invitation.expires_at <= timezone.now():
         raise err.AppError(
             "Даъватнома муддаташ гузашт.", code="invitation_expired", http_status=409
+        )
+
+    # *** ЧАРО ПАРОЛ БАРОИ ҲИСОБИ АЛЛАКАЙ МАВҶУД РАД МЕШАВАД ***
+    #
+    # ``password`` танҳо дар шохаи «корбари НАВ сохта мешавад» истифода
+    # мешуд. Агар корбар аллакай вуҷуд медошт, он ХОМӮШОНА партофта мешуд, ва
+    # ҷавоб ба ҳар ҳол ``201`` буд.
+    #
+    # 【ЧЕНИ ЗИНДА】Соҳиби ширкати дуюм корбари мавҷудро даъват кард; он одам
+    # дар формаи қабул пароли НАВ навишт:
+    #
+    #     POST /invitations/accept/  (password: нав)  -> 201 муваффақ
+    #     POST /auth/login/          (пароли НАВ)     -> 401
+    #     POST /auth/login/          (пароли КӮҲНА)   -> 200
+    #
+    # Яъне система «шуд» мегӯяд, вале маҳз ҳамон чизе, ки одам навишт, кор
+    # намекунад — ва ҳеҷ паём инро намегӯяд. Дар UI бадтар: формаи
+    # ``accept-invitation`` пароли ҳатмиро ТАЛАБ мекунад, бинобар ин ҳар
+    # корбари мавҷуд маҷбур буд чизе нависад, ки партофта мешавад.
+    #
+    # Ду роҳи ҳал буд:
+    #   * пароли навро ГУЗОШТАН — рад шуд: ҳар кас, ки токени даъватро дошта
+    #     бошад, пароли ҳисоби МАВҶУДРО иваз мекард, яъне даъватнома ба
+    #     воситаи рабудани ҳисоб табдил меёфт;
+    #   * дархостро РАД кардан бо коди ҷудогона — интихоб шуд.
+    #
+    # Ном низ қасдан гузошта намешавад: профили корбар ба ҳамаи ширкатҳои ӯ
+    # тааллуқ дорад ва даъвати як ширкат набояд онро аз нав нависад.
+    if user is not None and password:
+        raise err.AppError(
+            "Ин суроға аллакай ҳисоби BuildHub дорад. Даъват бе парол қабул "
+            "мешавад — баъд бо пароли МАВҶУДАИ худ ворид шавед.",
+            code="invitation_account_exists",
+            http_status=409,
         )
 
     if user is None:

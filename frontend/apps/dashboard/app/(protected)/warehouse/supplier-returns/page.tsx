@@ -26,11 +26,16 @@ import {
   useWarehouseMutation,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
-import { useSupplierReturnList } from "../../../features/warehouse/hooks";
+import {
+  useSupplierNameOptions,
+  useSupplierReturnList,
+} from "../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
+  nameResolver,
   shortId,
+  supplierLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -39,6 +44,9 @@ function SupplierReturnsContent() {
   const { client, hasPermission } = useAuth();
   const errors = useWarehouseError();
   const list = useSupplierReturnList();
+  const suppliers = useSupplierNameOptions();
+
+  const supplierName = nameResolver(suppliers.data?.results ?? [], supplierLabel);
 
   // Backend (`SupplierReturnViewSet`): approve — `warehouse.manage`,
   // dispatch (ва create) — `warehouse.issue`; `warehouse.receive` дар ин
@@ -79,7 +87,7 @@ function SupplierReturnsContent() {
       key: "supplier",
       header: t("warehouse.receiving.field.supplier"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.supplier)}</code>,
+      render: (row) => supplierName(row.supplier),
     },
     {
       key: "status",

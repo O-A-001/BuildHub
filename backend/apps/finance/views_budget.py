@@ -29,13 +29,14 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_budget
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_budget import BudgetLine, BudgetSnapshot, ProjectBudget
 from .serializers_budget import (
     BudgetImportSerializer,
@@ -68,9 +69,13 @@ _BUDGET_CRUD: dict[str, str] = {
 }
 
 
-class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectBudgetViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Буҷет: CRUD, lifecycle, ревизия, импорт ва snapshot-ҳо."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectBudget.objects.select_related("project", "approved_by")
         .prefetch_related("lines")
@@ -82,6 +87,10 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "currency", "version"]
     search_fields = ["number", "name"]
     ordering_fields = ["number", "version", "status", "total_budget", "created_at"]
@@ -133,7 +142,7 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(budget))
+        rendered = json_safe(self._render(budget))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -254,7 +263,7 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-            data = safe_json(self._render(revision))
+            data = json_safe(self._render(revision))
         return Response(data, status=201)
 
     # --- импорт --------------------------------------------------------------
@@ -303,9 +312,13 @@ class ProjectBudgetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         return Response(BudgetSnapshotSerializer(rows, many=True).data)
 
 
-class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class BudgetLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои буҷет — ҳар mutation сарлавҳаро қулф ва ҷамъро аз нав ҳисоб мекунад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "budget__project_id"
     queryset = BudgetLine.objects.select_related(
         "budget", "cost_code", "category", "building", "wbs_node"
     ).all()
@@ -315,6 +328,10 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["budget", "cost_code", "category", "building", "wbs_node", "source"]
     search_fields = ["description"]
     ordering_fields = ["sort_order", "amount", "created_at"]
@@ -350,7 +367,7 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
             line = services_budget.add_line(budget, actor=request.user, **data)
             services_budget.recalc_totals(budget)
             self._record("created", line, new=safe_json(self._render(line)), severity="notice")
-            rendered = safe_json(self._render(line))
+            rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -371,7 +388,7 @@ class BudgetLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Model
             services_budget.recalc_totals(budget)
             line.refresh_from_db()
             self._record("updated", line, old=before, new=safe_json(self._render(line)))
-            rendered = safe_json(self._render(line))
+            rendered = json_safe(self._render(line))
         return Response(rendered)
 
     @extend_schema(tags=["finance-budgets"], responses={204: None})

@@ -19,7 +19,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 from apps.properties.models import Building
@@ -108,8 +111,10 @@ class ProgressPublicationCreateSerializer(serializers.Serializer):
     (``POST .../publish/``) ва бе blocker-ҳо намегузарад.
     """
 
-    project = TenantPrimaryKeyRelatedField(Project)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True, default=None)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True, default=None
+    )
     title = serializers.CharField(max_length=255)
     period_label = serializers.CharField(
         max_length=64, required=False, allow_blank=True, default=""

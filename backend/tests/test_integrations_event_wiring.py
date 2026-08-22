@@ -914,14 +914,27 @@ def test_every_catalog_code_is_wired_or_declared():
 
 
 def test_catalog_size_and_domains_are_unchanged():
-    """143 код, 13 домен — тағйири беэътибор бояд дар diff намоён шавад.
+    """144 код, 13 домен — тағйири беэътибор бояд дар diff намоён шавад.
 
     Phase 13 се коди ``approval.*`` ва домени ``documents``-ро илова кард
     (136→139, 11→12). Phase 14 чор коди ``message.*``/``automation.*`` ва
     домени ``notifications``-ро илова кард (139→143, 12→13).
+
+    Phase 19 як коди ``reservation.converted``-ро илова кард (143→144), домен
+    бетағйир (``reservations`` аллакай буд). Рӯйдод ҚАСДАН аст: гузариши
+    «банд → шартнома» (`apps/crm/services_reservation.convert_to_contract`)
+    объектро ``booked`` мегузорад ва ӯҳдадориро ба шартнома медиҳад. Бе коди
+    ҶУДО шоҳмоти инвентар онро аз ``reservation.released`` фарқ карда
+    наметавонист ва квартираи ФУРӮХТАШУДА «озод шуд» намоиш дода мешуд.
+    Ҳамин тест маҳз ҳамон корро кард, ки барояш навишта шудааст: илова дар
+    diff намоён шуд ва рақам ОШКОРО тасдиқ мешавад.
     """
-    assert len(EVENT_CATALOG) == 143
+    assert len(EVENT_CATALOG) == 144
     assert len({definition.domain for definition in EVENT_CATALOG.values()}) == 13
+    # Иловаи Phase 19 бо НОМ баста мешавад: рақами танҳо метавонад бо як
+    # ҳазфи тасодуфӣ + як иловаи тасодуфӣ ҳам «дуруст» бимонад.
+    assert "reservation.converted" in EVENT_CATALOG
+    assert EVENT_CATALOG["reservation.converted"].domain == "reservations"
 
 
 def test_every_domain_has_a_wiring_point():

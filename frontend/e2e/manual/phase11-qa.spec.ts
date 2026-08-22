@@ -306,6 +306,35 @@ async function ensurePlan(
 }
 
 /** Локали браузерро пеш аз аввалин render мустаҳкам мекунад. */
+/**
+ * Саҳифаи консолро мекушояд ва то ОМАДАНИ маълумот интизор мешавад.
+ *
+ * *** ЧАРО ИН ЛОЗИМ АСТ ***
+ * Ҳадди суръати консол ҳисобкунаки тирезавист. Ин файл даҳҳо дархости
+ * платформа мезанад, бинобар ин тестҳои охири он (`M` дар 294/339) метавонанд
+ * `429` гиранд. Он гоҳ рӯйхат холӣ меояд ва assertion-и «навор ҳаст» сифр
+ * мебинад — на аз он ки навор шикастааст, балки аз он ки маълумот наомад.
+ *
+ * Дар иҷроҳои пурра ин НОУСТУВОР дида мешуд: як давра сурх, дигараш сабз, бо
+ * ҳамон код. Аломати он дар саҳифа ҳаст ва акнун РОСТҚАВЛОНА навишта мешавад
+ * («Ҳамагӣ: —», на «0» — ниг. `PlatformPager`).
+ *
+ * Ҳадди суръат суст карда НАМЕШАВАД: он дарвозаи воқеии маҳсул аст.
+ */
+async function gotoConsoleWithData(page: Page, path: string, attempts = 6): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    await page.goto(path);
+    const throttled = await page
+      .getByText("Хеле зиёд дархост", { exact: false })
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (!throttled) return;
+    if (attempt >= attempts) throw new Error(`${path}: пас аз ${attempts} кӯшиш ҳадди суръат`);
+    await sleep(15_000);
+  }
+}
+
 async function pinLocale(context: BrowserContext, locale = "tg"): Promise<void> {
   await context.addInitScript(
     ([key, value]: [string, string]) => {
@@ -490,9 +519,27 @@ test("A. signup: панҷ қадам, планҳо аз сервер, гузар
   expect(body.subscription.trial_ends_at).toBeTruthy();
   expect(body.onboarding.total).toBe(8);
 
+  // --- қадами 6 «Тасдиқи почта» (Phase 19) ---
+  //
+  // *** ЧАРО ИН ҶО ЯК ҚАДАМИ ИЛОВАГӢ ҲАСТ ***
+  // Ин тест пештар рост ба `/onboarding` мунтазир мешуд ва сурх шуд: URL дар
+  // `/signup?step=verify` меистод. Ин РЕГРЕССИЯ НЕСТ — қадам қасдан илова
+  // шудааст (ниг. сарлавҳаи `app/signup/page.tsx`): `InvitationCreateView` бо
+  // `require_verified_email` оғоз мешавад, пас то тасдиқи почта ширкати нав
+  // ҳеҷ касро даъват карда наметавонист ва дар қадами «дастаро ҷамъ кун»
+  // абадӣ меистод, бе ҳеҷ роҳи баромад.
+  //
+  // Дарвоза МУЛОИМ аст — мизи корӣ кушода мемонад — ва ин тест маҳз ҳамин
+  // мулоимиро месанҷад: тугмаи «баъдтар» бояд корбарро ба `/onboarding`
+  // барорад. Ҳамин тавр ҳам худи қадам, ҳам гузаранда буданаш баста мешавад.
+  await expect(page.locator('[data-step="verify"][data-active="true"]')).toHaveCount(1);
+  await expect(page.getByTestId("verify-email-target")).toHaveText(email);
+  await shot(page, "A4-signup-verify-email");
+
+  await page.getByTestId("verify-later").click();
   await page.waitForURL("**/onboarding");
   await expect(page.getByRole("heading", { name: TXT.onboardingTitle })).toBeVisible();
-  await shot(page, "A4-onboarding-after-signup");
+  await shot(page, "A5-onboarding-after-signup");
 
   state.signup = {
     email,
@@ -1210,6 +1257,25 @@ test("I. планҳои платформа: рӯйхат, тартиб, сохт
   await expect(page.locator('td[data-label="Ҳудудҳо"]').first()).toBeVisible();
 
   // --- ACTION: тартиб (reorder) — иваз + баргардонидан ---
+  //
+  // *** ЧАРО ФИЛТР АЗ НАВ ГУЗОШТА МЕШАВАД ***
+  // «Тоза кардан»-и боло филтрро мебардорад ва он барои санҷишҳои сутун ва
+  // «тугмаи Ҳазф нест» дуруст аст. Вале кӯчонидан дар рӯйхати ПУРРА
+  // ноустувор аст: `disabled={index === visible.length - 1}` ба ҷои сатр дар
+  // САҲИФА нигоҳ мекунад, ва ин тест дар ҲАР иҷро як `qa-plan-…` месозад,
+  // ки бо `sort_order = 0` пеш аз `trial` меистад. Вақте шумораи онҳо ба
+  // ҳудуди саҳифа мерасад, `trial` сатри ОХИРИНИ саҳифа мешавад ва тугмаи
+  // «Ба поён» қонунан хомӯш мегардад:
+  //     locator resolved to <button disabled aria-label="Ба поён: trial">
+  // Дар ду иҷрои пурраи пайдарпай маҳз ҳамин рух дод (ченшуда: 29 план,
+  // 23-тояш `qa-plan-*`-и архившуда бо `sort_order = 0`).
+  //
+  // Дар рӯйхати ФАЪОЛ тартиб детерминистӣ аст — маҳз ҳамон панҷ коде, ки
+  // тест дар боло тасдиқ кард.
+  await page.locator("#plans-archived").selectOption("false");
+  await expect.poll(() => new URL(page.url()).searchParams.get("archived")).toBe("false");
+  await expect(rows).toHaveCount(5);
+
   const before = await request.get(`${API}/platform/plans/?page_size=50`, {
     headers: { Authorization: `Bearer ${access}` },
   });
@@ -1250,11 +1316,25 @@ test("I. планҳои платформа: рӯйхат, тартиб, сохт
   expect(codesRestored).toEqual(codesBefore);
 
   // --- ACTION: архиви плани дорои обунаи ФАЪОЛ → бояд огоҳӣ бошад ---
-  await page.goto("/platform/plans");
-  await page
-    .locator("tbody tr", { hasText: "professional" })
-    .getByRole("button", { name: "Ба бойгонӣ" })
-    .click();
+  //
+  // *** ЧАРО `?archived=false`, НА РОҲИ БЕҲОЛАТ ***
+  // Ин ҷо `/platform/plans` буд ва тест дар ду иҷрои пайдарпай меафтод:
+  //     locator.click: Timeout … tbody tr filter «professional» → «Ба бойгонӣ»
+  // Сабаб дар снапшот дида мешавад: саҳифаи 1 пур аз сатрҳои
+  // `qa-plan-…` бо ҳолати «Дар бойгонӣ» аст — маҳз ҳамин тест дар ҳар иҷро
+  // яктоашро месозад, ва пас аз 23 иҷро `professional` аз саҳифаи 1 берун
+  // монд. Ин камбудии маҳсул НЕСТ: консол филтри сеҳолатаи `archived` дорад
+  // ва оператор маҳз ҳамонро мегузорад.
+  //
+  // Фарзияи «сатр набуд» бо ченкунӣ рад шуд: `Plan.objects` 28 сатр дорад,
+  // 23-тояш `qa-plan-*`-и АРХИВШУДА бе ягон обуна.
+  await page.goto("/platform/plans?archived=false");
+  const professionalRow = page.locator("tbody tr", { hasText: "professional" });
+  await expect(
+    professionalRow,
+    "плани `professional` дар рӯйхати фаъол нест"
+  ).toHaveCount(1);
+  await professionalRow.getByRole("button", { name: "Ба бойгонӣ" }).click();
   const warnDialog = page.locator("div.dialog[role='dialog']");
   await expect(warnDialog).toBeVisible();
   const warning = warnDialog.locator("p.warning[role='alert']");
@@ -1496,13 +1576,32 @@ test("M. истифодаи платформа: наворҳо бо aria-* ва 
   const page = await platformConsole(browser);
   const probe = watch(page);
 
-  await page.goto("/platform/usage");
+  // `?plan=professional` рӯйхатро ба ширкатҳое маҳдуд мекунад, ки план ва
+  // бинобар ин ҳудуди МАЪЛУМ доранд — ҳамон коре, ки оператор мекунад. Ин
+  // санҷишро мустаҳкамтар мекунад, вале сабаби ноустуворӣ НАБУД: онро
+  // интизори поён мебандад (ниг. шарҳи `bars`).
+  await gotoConsoleWithData(page, "/platform/usage?plan=professional");
   await expect(page.getByRole("heading", { name: "Истифода" })).toBeVisible();
   await expect(page.locator("p.notice")).toContainText("аз рӯйхати ширкатҳо");
   await shot(page, "M1-usage");
 
   // --- EXPECTED: навор бо ҳамаи атрибутҳои ARIA ---
+  //
+  // *** ЧАРО `toBeVisible()` ПЕШ АЗ `count()` ***
+  //
+  // Ин ҷо рост `expect(await bars.count()).toBeGreaterThan(0)` буд ва тест
+  // дар иҷроҳои пурра НОУСТУВОР буд — «Received: 0».
+  //
+  // Ду фарзияи ман хато баромаданд ва ҳарду бо СНАПШОТ рад шуданд:
+  //   1. «ҳудуди номаълум» — не: снапшот `progressbar "Корбарон"`-ро дорад;
+  //   2. «ҳадди суръат» — не: ҷадвал пур аст, ҳеҷ огоҳии `429` нест.
+  //
+  // Сабаби воқеӣ соддатар аст: `count()` ИНТИЗОР НАМЕШАВАД. Сарлавҳа фавран
+  // меояд, ҷадвал бошад пас аз дархост — ва байни ин ду лаҳза `count()` сифр
+  // медиҳад. Дар мошини бор карда шуда ин тиреза васеътар мешавад, барои
+  // ҳамин нокомӣ гоҳ-гоҳ буд.
   const bars = page.locator('[role="progressbar"]');
+  await expect(bars.first(), "навори истифода дар экран пайдо нашуд").toBeVisible();
   expect(await bars.count()).toBeGreaterThan(0);
   const first = bars.first();
   await expect(first).toHaveAttribute("aria-valuenow", /\d+/);
@@ -1632,8 +1731,21 @@ test("O. сессияи дастгирӣ: сабаб ҳатмӣ, TTL ≤ 60, т�
   await shot(page, "O1-support-sessions");
 
   // --- EXPECTED: сабаб ҲАТМӢ (тугма ғайрифаъол) ---
-  await page.locator("#session-company").fill(target.companyId);
-  await page.locator("#session-target").fill(target.userId);
+  //
+  // *** ЧАРО `selectOption`, НА `fill` ***
+  // Ин ҷо `fill()` буд ва тест сурх шуд:
+  //     Element is not an <input> … locator resolved to <select id="session-company">
+  // Ин РЕГРЕССИЯ НЕСТ — форма аз майдони UUID-и ХОМ ба интихобкунаки ном
+  // гузашт. Дар интихобкунаки корбар низ матн акнун почтаи ӯст, на ID.
+  // (Майдони матнӣ ҳамоно вуҷуд дорад, вале ТАНҲО ҳамчун fallback вақте
+  // феҳрист дастрас нест — `directory.unavailable`.)
+  //
+  // Тартиб МУҲИМ аст: интихоби ширкат `targetUser`-ро қасдан тоза мекунад,
+  // то ҷуфти номумкин фиристода нашавад.
+  await expect(page.locator("select#session-company")).toBeEnabled();
+  await page.selectOption("#session-company", target.companyId);
+  await expect(page.locator("select#session-target")).toBeEnabled();
+  await page.selectOption("#session-target", target.userId);
   await expect(page.getByRole("button", { name: "Кушодани сессия" })).toBeDisabled();
 
   // --- EXPECTED: read-only пешфарз аст ---

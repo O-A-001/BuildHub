@@ -38,9 +38,19 @@ import { PROCUREMENT_ROOT, type ProcurementHttp } from "./http";
 const SUPPLIERS = `${PROCUREMENT_ROOT}suppliers/`;
 
 export function createSuppliersApi(http: ProcurementHttp) {
+  // Танҳо `submit-for-review` дар backend `@idempotent` дорад; гузаришҳои
+  // дигар калид намегиранд ва `undefined` мемонанд.
   const transition = (id: UUID, action: string) => {
-    return (body: ProcurementTransitionBody, expectedVersion: number): Promise<Supplier> =>
-      http.post<Supplier>(`${SUPPLIERS}${id}/${action}/`, http.withVersion(body, expectedVersion));
+    return (
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ): Promise<Supplier> =>
+      http.post<Supplier>(
+        `${SUPPLIERS}${id}/${action}/`,
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
+      );
   };
 
   return {
@@ -53,8 +63,8 @@ export function createSuppliersApi(http: ProcurementHttp) {
     },
 
     /** Таъминкунандаи нав ҳамеша `draft` аст; `supplier_code` autogen. */
-    create(body: SupplierCreateBody): Promise<Supplier> {
-      return http.post<Supplier>(SUPPLIERS, body);
+    create(body: SupplierCreateBody, idempotencyKey?: string): Promise<Supplier> {
+      return http.post<Supplier>(SUPPLIERS, body, idempotencyKey);
     },
 
     update(id: UUID, body: SupplierUpdateBody, expectedVersion: number): Promise<Supplier> {
@@ -71,9 +81,10 @@ export function createSuppliersApi(http: ProcurementHttp) {
     submitForReview(
       id: UUID,
       body: ProcurementTransitionBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<Supplier> {
-      return transition(id, "submit-for-review")(body, expectedVersion);
+      return transition(id, "submit-for-review")(body, expectedVersion, idempotencyKey);
     },
 
     /** pending_review -> approved ё suspended -> approved (реактиватсия). */

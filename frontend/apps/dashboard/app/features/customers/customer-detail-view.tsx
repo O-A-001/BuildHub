@@ -5,12 +5,11 @@
 // Таб дар URL зиндагӣ мекунад (`?tab=payments`), то истинод ба ҳамон бахш
 // нусхабардорӣ шавад ва тугмаи «бозгашт»-и браузер кор кунад.
 //
-// *** ЯГОНА ҚАРЗИ ОШКОР: КАФОЛАТ ***
-// `staff.warrantyPeriods` ва `staff.warrantyRequests` дар api-client ҳастанд,
-// вале §76 барои онҳо таби ҷудогона талаб намекунад ва дархостҳои кафолатӣ
-// дар `customerPortal.requests` (навъи `defect_warranty`) низ дида мешаванд.
-// Экрани ҷудогонаи кафолат ба мавҷи оянда мемонад — ин ҷо танҳо як сатр дар
-// `TAB_IDS` илова кардан лозим мешавад.
+// *** ЧАРО «КАФОЛАТ» БАЪДИ «ҚАБУЛ» МЕИСТАД ***
+// Тартиби табҳо тартиби ҲАЁТИ воқеии муштарӣ аст, на тартиби модулҳо: кафолат
+// маҳз аз лаҳзаи анҷоми супоридан оғоз меёбад (ҳамон ҷо `WarrantyPeriod`
+// ХУДКОР сохта мешавад). Гузоштани он пеш аз «Қабул» кормандро водор мекард
+// давраеро ҷустуҷӯ кунад, ки ҳанӯз вуҷуд надорад.
 
 import { useAuth } from "@buildhub/auth";
 import { useParams } from "next/navigation";
@@ -41,6 +40,7 @@ import { CustomerPaymentsTab } from "./tabs/payments";
 import { CustomerPropertiesTab } from "./tabs/properties";
 import { CustomerRequestsTab } from "./tabs/requests";
 import { CustomerTimelineTab } from "./tabs/timeline";
+import { CustomerWarrantyTab } from "./tabs/warranty";
 
 /** Тартиби табҳо АЙНАН аз §76. */
 const TAB_IDS = [
@@ -52,6 +52,7 @@ const TAB_IDS = [
   "documents",
   "requests",
   "handover",
+  "warranty",
   "timeline",
 ] as const;
 
@@ -147,6 +148,7 @@ export function CustomerDetailView() {
         {activeTab === "documents" ? <CustomerDocumentsTab customerId={row.id} /> : null}
         {activeTab === "requests" ? <CustomerRequestsTab customerId={row.id} /> : null}
         {activeTab === "handover" ? <CustomerHandoverTab customerId={row.id} /> : null}
+        {activeTab === "warranty" ? <CustomerWarrantyTab customerId={row.id} /> : null}
         {activeTab === "timeline" ? <CustomerTimelineTab customerId={row.id} /> : null}
       </div>
     </div>

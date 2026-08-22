@@ -75,6 +75,43 @@ const SAAS_ERROR_CODES = [
   "saas_stale_version",
 ];
 
+/**
+ * Кодҳои БИЛЛИНГ ва таърихи истифода, ки саҳифаҳои `settings/billing/*` ва
+ * графики истифода ВОҚЕАН мегиранд.
+ *
+ * Сарчашма: `backend/apps/common/api/errors.py` — блокҳои «Phase 11.7–11.10»,
+ * «Phase 11.18/11.32», «W2-C» ва «W2-D». Онҳо дар `SAAS_ERROR_CODES` нестанд,
+ * зеро он рӯйхат АЙНАН 12 коди блоки «Phase 11: saas platform» аст ва тести
+ * қарордоди `api-client` маҳз ҳамон 12-ро месанҷад.
+ *
+ * *** ЧАРО ИН РӮЙХАТ ЛОЗИМ АСТ ***
+ * `saasErrorKey` (dashboard) калидро танҳо вақте мегирад, ки `hasTranslation`
+ * рост бошад. Ҳар коди беярлыки ин ҷо дар экрани ПАРДОХТ ба «Хатои номаълум»
+ * табдил меёфт.
+ */
+const SAAS_BILLING_ERROR_CODES = [
+  "billing_profile_required",
+  "billing_invoice_not_found",
+  "billing_invoice_already_paid",
+  "billing_invoice_not_payable",
+  "billing_payment_already_processed",
+  "billing_payment_provider_unknown",
+  "billing_currency_mismatch",
+  "billing_provider_unavailable",
+  "billing_provider_rejected",
+  "billing_provider_currency_unsupported",
+  "subscription_unpaid_invoices",
+  "subscription_payment_required",
+  "usage_window_invalid",
+  "billing_payment_not_refundable",
+  // Блоки «Phase 11.2/11.3» — бақайдгирӣ ва онбординг. Саҳифаи
+  // `(protected)/onboarding` ҳангоми набудани `details.reason`-и шинос маҳз
+  // ба `saas.errors.<code>` меафтад.
+  "email_verification_required",
+  "onboarding_step_invalid",
+  "onboarding_already_completed",
+];
+
 /** Кодҳои умумии транспорт, ки саҳифаи обуна ҳар рӯз мебинад. */
 const SHARED_ERROR_CODES = [
   "stale_version",
@@ -113,7 +150,16 @@ const ENUM_GROUPS: Record<string, string[]> = {
   billingPeriod: ["monthly", "annual"],
   invoiceStatus: ["draft", "open", "paid", "past_due", "void", "refunded"],
   paymentStatus: ["pending", "succeeded", "failed", "refunded"],
-  paymentMethod: ["card", "bank_transfer", "cash", "invoice"],
+  /**
+   * *** ЧАРО `stripe` ИН ҶО ИЛОВА ШУД ***
+   * Ин рӯйхат «тарзи пардохт»-и НАЗАРИЯВӢ буд ва бо `BillingPayment.Provider`
+   * рост намеомад. `manual` ва `demo` дар UI ба `invoice` харита мешаванд
+   * (`paymentMethodKey`), вале `stripe` ба ҳеҷ ҷо намеравад — яъне сатри
+   * пардохти воқеии Stripe коди ХОМИ `saas.paymentMethod.stripe`-ро дар
+   * экран нишон медод. Ин рӯйхат акнун ҳамон се коди provider-и ВОҚЕИРО
+   * пӯшонида метавонад.
+   */
+  paymentMethod: ["card", "bank_transfer", "cash", "invoice", "stripe"],
   /**
    * ҲАШТ қадами `apps/companies/onboarding_steps.py` (`ONBOARDING_STEPS`).
    *
@@ -269,6 +315,9 @@ const USAGE_COMPOSITION_KEYS = [
   "saas.usage.used",
   "saas.usage.limit",
   "saas.usage.unlimited",
+  // «Тамоман манъ» (`limit === 0`) ҳолати СЕЮМ аст ва бе калиди ХУДАШ вай
+  // ба «бемаҳдудият» меафтод — ниг. `usagePercent`.
+  "saas.usage.forbidden",
   "saas.usage.unknownMetric",
   "saas.usage.nearLimit",
   "saas.usage.overLimit",
@@ -483,16 +532,32 @@ describe("saas error messages", () => {
     expect(missing).toEqual([]);
   });
 
+  it("has a message for every billing/usage code in every locale", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const code of SAAS_BILLING_ERROR_CODES) {
+        if (saasMessages[locale][`saas.errors.${code}`] === undefined) {
+          missing.push(`${locale}: ${code}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("gives each domain code its own message, not the generic fallback", () => {
     const generic = saasMessages.tg["saas.errors.unknown"];
-    const lazy = SAAS_ERROR_CODES.filter(
+    const lazy = [...SAAS_ERROR_CODES, ...SAAS_BILLING_ERROR_CODES].filter(
       (code) => saasMessages.tg[`saas.errors.${code}`] === generic
     );
     expect(lazy).toEqual([]);
   });
 
   it("defines no error key outside the manual list", () => {
-    const allowed = new Set([...SAAS_ERROR_CODES, ...SHARED_ERROR_CODES]);
+    const allowed = new Set([
+      ...SAAS_ERROR_CODES,
+      ...SAAS_BILLING_ERROR_CODES,
+      ...SHARED_ERROR_CODES,
+    ]);
     const extra: string[] = [];
     for (const key of keysWithPrefix("tg", "saas.errors.")) {
       const code = key.slice("saas.errors.".length);

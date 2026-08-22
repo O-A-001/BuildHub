@@ -31,10 +31,10 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 
 from .models import Unit, UnitFeatureDefinition, UnitFeatureValue
 
@@ -383,7 +383,7 @@ class UnitFeatureValueWriteSerializer(serializers.Serializer):
     мувофиқ навишта мешавад; навъи нодуруст ``ValidationError`` (400) медиҳад.
     """
 
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    unit = ProjectScopedPrimaryKeyRelatedField(model=Unit, project_field="building__project_id")
     feature = UnitFeatureRelatedField()
     value = serializers.JSONField()
 
@@ -478,9 +478,19 @@ class UnitFeatureDefinitionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewS
         instance.delete()
 
 
-class UnitFeatureValueViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
-    """Қиматҳои хусусият барои объектҳо (як қимат барои ҳар ``(unit, feature)``)."""
+class UnitFeatureValueViewSet(
+    ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet
+):
+    """Қиматҳои хусусият барои объектҳо (як қимат барои ҳар ``(unit, feature)``).
 
+    ТАЪРИФИ хусусият (``UnitFeatureDefinition``) доира НАМЕГИРАД: он луғати
+    умумиширкатӣ/глобалист ва ба лоиҳа ҳеҷ рабте надорад. ҚИМАТ бошад ба
+    ОБЪЕКТИ мушаххас баста аст ва бо он ҳамон доираро мегирад — вагарна
+    майдони «Ҳаммоми алоҳида: ҳа» аз хонаи лоиҳаи бегона хонда мешуд.
+    """
+
+    #: Доираи лоиҳа — ҳамон роҳи ``UnitViewSet`` (``unit`` FK-и ҳатмист).
+    project_scope_field = "unit__building__project_id"
     queryset = UnitFeatureValue.objects.select_related("unit", "feature").all()
     permission_classes = [HasPermission]
     required_permissions = {

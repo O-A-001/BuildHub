@@ -16,20 +16,41 @@
 //       баннери ошкор мегӯяд, ки рақами умумӣ ва саҳифабандӣ ба ҳамаи сатрҳо
 //       тааллуқ доранд, на ба филтр.
 //
-// Қобилият ТАХМИН карда намешавад: `client.notifications.filterCapability()`
-// сарҳадро бо қимати санҷишӣ месанҷад ва рӯзи васл шудани `filterset_fields`
-// саҳифа худ ба худ ба филтри СЕРВЕРӢ мегузарад — ҳеҷ сатри ин файл иваз
-// намешавад.
+// Он рӯз ФАРО РАСИД: `NotificationViewSet` акнун
+// `filterset_class = NotificationFilterSet` дорад ва `?status=`/`?type=`-ро
+// ВОҚЕАН мехонад. Қарордод бо тести backend баста аст
+// (`tests/test_notifications_api.py`: 2 нохонда аз 5 сатр -> `count == 2`).
 //
-// *** «ҲАМАРО ХОНДАН» ҲАДДИ ОШКОР ДОРАД ***
-// Сарҳади `read-all/` вуҷуд надорад (портал онро дорад, кабинети корманд — не),
-// бинобар ин мизоҷ сатрҳои саҳифаи ҷориро якто-якто мехонад. Матни тугма ва
-// паёми натиҷа ин ҳақиқатро пинҳон намекунанд.
+// Аз ин рӯ санҷиши ҚОБИЛИЯТ бардошта шуд. Он `?status=__buildhub_probe__`
+// мефиристод ва ҳамеша **400** мегирифт — дар console-и браузер ҳамчун хато
+// менишаст (чени §20) ва дар ҳар кушодани саҳифа як дархости зиёдатӣ буд.
+// Бо ҳамон қадам `applyLocalFilter` низ бартараф шуд: он ЯГОНА роҳи
+// ғайрисерверӣ буд ва пас аз бардоштани санҷиш ҳеҷ ҷо даъват намешуд — коди
+// мурдае, ки танҳо тести худаш нигоҳ медошт.
+//
+// ЭЗОҲ оид ба ФАРҚИ РАФТОР: филтри маҳаллӣ `type`-ро бо `includes` муқоиса
+// мекард, сервер бошад бо `exact`. Ин фарқ АЛЛАКАЙ дар маҳсулот буд ва иваз
+// нашуд: сарҳад 400 бармегардонд, яъне қобилият «supported» хонда мешуд ва
+// роҳи маҳаллӣ ҳеҷ гоҳ кор намекард.
+//
+// *** «ҲАМАРО ХОНДАН» АКНУН ЯК ДАРХОСТ АСТ (Phase 19) ***
+//
+// Нусхаи пешинаи ҳамин эзоҳ мегуфт: «сарҳади `read-all/` вуҷуд надорад
+// (портал онро дорад, кабинети корманд — не)». Ин НОДУРУСТ буд:
+// `NotificationViewSet.read_all` аз рӯзи аввал вуҷуд дошт ва як `UPDATE`-и SQL
+// мезанад. Дар санҷиши зинда як клик 27 `POST`-и ҷудогона медод — ҳалқае, ки
+// танҳо аз ҳамон ҷумлаи нодуруст мерӯид, ва он танҳо САҲИФАИ ҶОРИРО мегирифт:
+// корбари 400-сатра тугмаро чор бор мезад ва ҳар бор даҳҳо дархост
+// мефиристод.
+//
+// Ҳоло тугма `client.notifications.readAll()`-ро даъват мекунад — ҳамаи
+// нохондаҳои корбар, як дархост, идемпотент.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
-import type { Notification, NotificationFilterCapability } from "@buildhub/types";
+import { notificationEventTitle } from "@buildhub/i18n";
+import type { Notification } from "@buildhub/types";
 import { NOTIFICATION_STATUSES } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import { REALTIME_NOTIFICATION_PREFIX, useRealtimeEvent } from "../../realtime";
@@ -46,6 +67,7 @@ import {
   NotificationPagination,
   NotificationTable,
   dateTimeText,
+  useUnreadCount,
   monoStyle,
   notificationColors,
   notificationControlStyle,
@@ -84,35 +106,35 @@ type ListFilters = { status: string; type: string };
  * ғайриимкон аст.
  */
 export function notificationTarget(
-  data: Record<string, unknown>
-): { kind: "link"; href: string } | { kind: "id"; key: string; value: string } | null {
+  data: Record<string, unknown>,
+):
+  | { kind: "link"; href: string }
+  | { kind: "id"; key: string; value: string }
+  | null {
   const url = data.url;
-  if (typeof url === "string" && url.startsWith("/")) return { kind: "link", href: url };
+  if (typeof url === "string" && url.startsWith("/"))
+    return { kind: "link", href: url };
   for (const key of NOTIFICATION_TARGET_KEYS) {
     const value = data[key];
-    if (typeof value === "string" && value !== "") return { kind: "id", key, value };
+    if (typeof value === "string" && value !== "")
+      return { kind: "id", key, value };
   }
   return null;
 }
 
 /**
- * Филтри МАҲАЛЛӢ рӯи сатрҳои саҳифаи ҷорӣ — ФУНКСИЯИ СОФ.
+ * ID-и объект дар шакли КӮТОҲ — ФУНКСИЯИ СОФ (тест онро мустақим даъват мекунад).
  *
- * Танҳо он гоҳ истифода мешавад, ки сарҳад филтрро НАДИДА мегирад. Муқоисаи
- * `type` бо `includes` аст, на бо баробарӣ: навъҳо иерархиянд
- * (`construction.document.review_requested`) ва корбар одатан префиксро
- * менависад.
+ * *** ЧАРО UUID-и ПУРРА ДИГАР НАМОЁН НЕСТ ***
+ * Сатри `document_id: 5838e8fe-1a2b-4c3d-9e8f-0a1b2c3d4e5f` дар ҷадвал ҷои
+ * як сутунро мегирифт ва барои корбар маънои НОЛ дошт — вай на онро мехонад,
+ * на ба хотир мегирад. Ҳашт аломати аввал барои шинохтани сатр дар журнал ва
+ * барои дастгирӣ кофист, ва нусхаи ПУРРА дар `title` мемонад: маҳз он ҷо
+ * дастгирӣ онро нусхабардорӣ мекунад.
  */
-export function applyLocalFilter(
-  rows: readonly Notification[],
-  filters: ListFilters
-): Notification[] {
-  const type = filters.type.trim().toLocaleLowerCase();
-  return rows.filter((row) => {
-    if (filters.status !== "" && row.status !== filters.status) return false;
-    if (type !== "" && !row.type.toLocaleLowerCase().includes(type)) return false;
-    return true;
-  });
+export function shortTargetId(value: string): string {
+  const text = value.trim();
+  return text.length > 8 ? `${text.slice(0, 8)}…` : text;
 }
 
 export function NotificationListView() {
@@ -120,24 +142,7 @@ export function NotificationListView() {
   const { locale, t } = useLocale();
   const errors = useNotificationError();
 
-  const [capability, setCapability] = useState<NotificationFilterCapability>("unknown");
   const [readAllNote, setReadAllNote] = useState<string | null>(null);
-
-  // Санҷиши қобилият ЯК бор дар як instance иҷро мешавад (кэш дар худи API).
-  useEffect(() => {
-    let cancelled = false;
-    client.notifications.filterCapability().then(
-      (value) => {
-        if (!cancelled) setCapability(value);
-      },
-      () => {
-        if (!cancelled) setCapability("unknown");
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
 
   const list = useNotificationList<Notification, ListFilters>({
     defaults: DEFAULT_FILTERS,
@@ -170,32 +175,47 @@ export function NotificationListView() {
     void refreshUnread();
   });
 
-  const readOne = useNotificationMutation(async (id: string) => client.notifications.read(id), {
-    onSuccess: () => {
-      list.reload();
-      void refreshUnread();
+  const readOne = useNotificationMutation(
+    async (id: string) => client.notifications.read(id),
+    {
+      onSuccess: () => {
+        list.reload();
+        void refreshUnread();
+      },
     },
-  });
+  );
 
+  // ЯК дархост барои ҲАМАИ нохондаҳо — ниг. эзоҳи сарлавҳаи файл.
   const readAll = useNotificationMutation(
-    async (ids: readonly string[]) => client.notifications.markAllRead(ids),
+    async () => client.notifications.readAll(),
     {
       onSuccess: (result) => {
         setReadAllNote(
-          result.skipped > 0
-            ? t("notifications.list.readAllPartial")
-            : t("notifications.list.readAllDone")
+          result.updated === 0
+            ? t("notifications.list.readAllEmpty")
+            : t("notifications.list.readAllDone"),
         );
         list.reload();
         void refreshUnread();
       },
-    }
+    },
   );
 
-  const serverFilters = capability === "supported";
-  const rows = serverFilters ? list.items : applyLocalFilter(list.items, list.filters);
+  const rows = list.items;
   const filtersActive = list.filters.status !== "" || list.filters.type !== "";
-  const unreadOnPage = rows.filter((row) => row.status === "unread").map((row) => row.id);
+  const unreadOnPage = rows.filter((row) => row.status === "unread").length;
+
+  /*
+    *** ЧАРО ТУГМА АЗ РАҚАМИ УМУМӢ ВОБАСТА АСТ, НА АЗ САҲИФА ***
+    Амал ҳамаи нохондаҳои корбарро мегирад, бинобар ин «дар ин саҳифа сатри
+    нохонда нест» дигар сабаби хомӯш кардани тугма НЕСТ: корбар метавонад дар
+    саҳифаи дуюм истода бошад ва саҳифаи якум пур аз нохонда бошад.
+    `useUnreadCount()` `null` медиҳад, вақте сервер ҷавоб надод — дар он ҳолат
+    ба сатрҳои саҳифа бармегардем, то тугма ҳеҷ гоҳ бе сабаб хомӯш нашавад.
+  */
+  const unreadTotal = useUnreadCount();
+  const nothingToRead =
+    unreadTotal === null ? unreadOnPage === 0 : unreadTotal === 0;
 
   const busy = readOne.loading || readAll.loading;
 
@@ -218,19 +238,20 @@ export function NotificationListView() {
               мурда», ки ин мавҷ мебандад.
             */}
             {hasPermission(NOTIFICATION_PERMISSIONS.sendBulk) ? (
-              <Link href={notificationRoutes.announcement} className="bhm-focusable">
+              <Link
+                href={notificationRoutes.announcement}
+                className="bhm-focusable"
+              >
                 {t("notifications.nav.announcement")}
               </Link>
             ) : null}
             <button
               type="button"
               className="bhm-focusable"
-              disabled={busy || unreadOnPage.length === 0}
+              disabled={busy || nothingToRead}
               onClick={() => {
-                setReadAllNote(
-                  unreadOnPage.length === 0 ? t("notifications.list.readAllEmpty") : null
-                );
-                void readAll.mutate(unreadOnPage);
+                setReadAllNote(null);
+                void readAll.mutate();
               }}
             >
               {t("notifications.list.action.readAll")}
@@ -239,20 +260,6 @@ export function NotificationListView() {
         }
         meta={<span>{t("notifications.list.readAllHint")}</span>}
       />
-
-      {/*
-        Баннери ҲАҚИҚАТ. Он танҳо он гоҳ пайдо мешавад, ки корбар филтрро
-        ВОҚЕАН гузошта бошад: дар саҳифаи бе филтр он садои беҳуда мебуд.
-      */}
-      {!serverFilters && filtersActive ? (
-        <NotificationBanner
-          tone="warning"
-          role="status"
-          testId="notifications-server-filter-missing"
-          title={t("notifications.list.serverFilterMissing")}
-          message={t("notifications.list.serverFilterMissingHint")}
-        />
-      ) : null}
 
       {readAllNote !== null ? (
         <p role="status" className="muted" style={{ margin: 0 }}>
@@ -270,12 +277,13 @@ export function NotificationListView() {
         }}
       >
         <legend style={{ fontSize: 13, fontWeight: 600 }}>
-          {serverFilters
-            ? t("notifications.common.filters")
-            : `${t("notifications.common.filters")} · ${t("notifications.list.localFilterNote")}`}
+          {t("notifications.common.filters")}
         </legend>
 
-        <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+        <div
+          className="row"
+          style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}
+        >
           <NotificationField
             label={t("notifications.list.filter.status")}
             htmlFor="notifications-filter-status"
@@ -286,7 +294,9 @@ export function NotificationListView() {
                 aria-describedby={describedBy}
                 style={notificationControlStyle(false)}
                 value={list.filters.status}
-                onChange={(event) => list.setFilters({ status: event.target.value })}
+                onChange={(event) =>
+                  list.setFilters({ status: event.target.value })
+                }
               >
                 <option value="">{t("notifications.list.filter.all")}</option>
                 {NOTIFICATION_STATUSES.map((status) => (
@@ -310,7 +320,9 @@ export function NotificationListView() {
                 aria-describedby={describedBy}
                 style={notificationControlStyle(false)}
                 value={list.filters.type}
-                onChange={(event) => list.setFilters({ type: event.target.value })}
+                onChange={(event) =>
+                  list.setFilters({ type: event.target.value })
+                }
               />
             )}
           </NotificationField>
@@ -341,7 +353,9 @@ export function NotificationListView() {
           onRetry={() => list.reload()}
         />
       ) : rows.length === 0 && !list.loading ? (
-        <NotificationEmptyState variant={filtersActive ? "noResults" : "empty"} />
+        <NotificationEmptyState
+          variant={filtersActive ? "noResults" : "empty"}
+        />
       ) : (
         <>
           <NotificationTable
@@ -357,22 +371,43 @@ export function NotificationListView() {
                   const target = notificationTarget(row.data);
                   return (
                     <span className="stack" style={{ gap: 2 }}>
-                      <strong style={{ fontSize: 14 }}>{row.title}</strong>
+                      {/* Сарлавҳа аз рӯи КОДи рӯйдод тарҷума мешавад: backend
+                          онро ба ЯК забон (тоҷикӣ) дар база «мепазад» —
+                          ниг. `packages/i18n/src/notifications/events.ts`. */}
+                      <strong style={{ fontSize: 14 }}>
+                        {notificationEventTitle(locale, row.type, row.title)}
+                      </strong>
                       {row.body === "" ? null : (
                         <span className="muted" style={{ fontSize: 13 }}>
                           {row.body}
                         </span>
                       )}
                       {target === null ? null : target.kind === "link" ? (
-                        <Link href={target.href} className="bhm-focusable" style={{ fontSize: 12 }}>
+                        <Link
+                          href={target.href}
+                          className="bhm-focusable"
+                          style={{ fontSize: 12 }}
+                        >
                           {t("notifications.list.action.open")}
                         </Link>
                       ) : (
+                        /*
+                          Тамғаи ТАРҶУМАШУДА + ID-и кӯтоҳ. Сатри `document_id:
+                          5838e8fe-…`-и пештара номи майдони БАЗАРО ба корбар
+                          нишон медод ва ним сутунро бо UUID пур мекард.
+                          Нусхаи пурраи ID дар `title` мемонад — маҳз онро
+                          дастгирӣ мепурсад.
+                        */
                         <span
-                          style={{ ...monoStyle, color: notificationColors.textMuted }}
-                          title={t("notifications.list.targetHint")}
+                          style={{
+                            ...monoStyle,
+                            color: notificationColors.textMuted,
+                          }}
+                          title={`${t("notifications.list.targetHint")} ${target.value}`}
                         >
-                          {`${target.key}: ${target.value}`}
+                          {`${t(`notifications.list.target.${target.key}`)}: ${shortTargetId(
+                            target.value,
+                          )}`}
                         </span>
                       )}
                     </span>

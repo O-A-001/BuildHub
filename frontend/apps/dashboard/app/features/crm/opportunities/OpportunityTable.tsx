@@ -251,9 +251,19 @@ export function OpportunityTable({
       ordering={ordering}
       onOrderingChange={onOrderingChange}
       filtered={filtered}
-      emptyTitle={t("crm.opportunities.empty")}
-      emptyHint={t("crm.opportunities.emptyHint")}
-      emptyAction={emptyAction}
+      // *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА `filtered` ВОБАСТА АСТ ***
+      // `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад, пас
+      // матни доимии «ҳанӯз ягон deal нест» ҳангоми филтри фаъол дурӯғ мебуд:
+      // deal-ҳо ҳастанд, танҳо ин филтр онҳоро намебинад.
+      // Ҳамин ифода `emptyAction`-ро низ хомӯш мекунад — тугмаи «Deal-и нав»
+      // дар ҳолати филтршуда холӣ будани қубурро тасдиқ мекард.
+      emptyTitle={
+        filtered ? t("crm.opportunities.emptyFiltered") : t("crm.opportunities.empty")
+      }
+      emptyHint={
+        filtered ? t("crm.opportunities.emptyFilteredHint") : t("crm.opportunities.emptyHint")
+      }
+      emptyAction={filtered ? null : emptyAction}
     />
   );
 }

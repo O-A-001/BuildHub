@@ -35,15 +35,16 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_assignment
 from .models_assignment import AssignmentStatus, TeamAssignment, WorkerAssignment
+from .scope import require_project_in_scope
 from .serializers_assignment import (
     AssignmentTransitionSerializer,
     TeamAssignmentSerializer,
@@ -56,9 +57,14 @@ from .views_worker import _PERMISSION_DENY_ALL, VIEW_PERMISSION
 ASSIGN_PERMISSION = "workforce.assign"
 
 
-class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkerAssignmentViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Таъиноти корманд: CRUD + гузаришҳо (матритса дар service)."""
 
+    #: Таъиноти корманд ба лоиҳа — маҳз ҳамон ҷадвале, ки доираро месозад;
+    #: ``project`` майдони ҳатмист.
+    project_scope_field = "project_id"
     queryset = WorkerAssignment.objects.select_related(
         "worker", "project", "building", "wbs_node", "task", "location", "trade", "supervisor"
     ).all()
@@ -107,7 +113,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(assignment))
+        rendered = json_safe(self._render(assignment))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -124,7 +130,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
             # Хато ин ҷо тамоми transaction-ро бармегардонад.
             services_assignment.revalidate_assignment_update(updated)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-assignments"], responses={204: None})
@@ -154,7 +160,7 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     @extend_schema(
         tags=["workforce-assignments"],
@@ -202,13 +208,17 @@ class WorkerAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets
         return self._transition(request, AssignmentStatus.CANCELLED)
 
 
-class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TeamAssignmentViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Таъиноти даста: CRUD + activate/complete/cancel.
 
     ``activate`` барои ҳар узви фаъол WorkerAssignment месозад ва
     ``members_snapshot`` сабт мекунад (ниг. ``services_assignment``).
     """
 
+    #: Таъиноти ДАСТА ба лоиҳа — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = TeamAssignment.objects.select_related(
         "team", "project", "building", "wbs_node", "task"
     ).all()
@@ -255,7 +265,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(assignment))
+        rendered = json_safe(self._render(assignment))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -277,7 +287,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             )
             services_assignment.ensure_dates_valid(updated.start_date, updated.end_date)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-assignments"], responses={204: None})
@@ -306,7 +316,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             services_assignment.activate_team_assignment(
                 assignment, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     def _transition(self, request, new_status: str):
         payload = AssignmentTransitionSerializer(data=request.data)
@@ -322,7 +332,7 @@ class TeamAssignmentViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(assignment)))
+        return Response(json_safe(self._render(assignment)))
 
     @extend_schema(
         tags=["workforce-assignments"],
@@ -360,21 +370,28 @@ class ProjectRosterView(APIView):
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
+        # Лоиҳа аз URL меояд — ``get_queryset`` ин ҷо вуҷуд надорад. Ҳайати
+        # лоиҳа рӯйхати номи коргарон аст, яъне PII: бе ин сатр муҳандиси
+        # лоиҳаи А ҳайати пурраи лоиҳаи Б-ро мехонд.
+        require_project_in_scope(request, project)
         context = {"request": request}
         worker_rows = (
             WorkerAssignment.objects.for_company(request.company)
             .filter(project=project, status=AssignmentStatus.ACTIVE)
-            .select_related("worker", "trade", "supervisor")
+            # ҳамон сабаб: `WorkerAssignmentSerializer` низ `project_name` дорад.
+            .select_related("worker", "trade", "supervisor", "project")
             .order_by("worker__worker_number", "pk")
         )
         team_rows = (
             TeamAssignment.objects.for_company(request.company)
             .filter(project=project, status=AssignmentStatus.ACTIVE)
-            .select_related("team")
+            # `project` низ: `TeamAssignmentSerializer` `project_name` дорад ва
+            # бе ин ҳар сатр як дархости иловагӣ мезад.
+            .select_related("team", "project")
             .order_by("team__code", "pk")
         )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "project_id": str(project.pk),
                     "workers": WorkerAssignmentSerializer(

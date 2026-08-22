@@ -7,6 +7,7 @@ from typing import ClassVar
 
 from django.db import models
 
+from apps.common.locale import DEFAULT_LOCALE, LOCALES
 from apps.common.models import (
     AliveManager,
     AllObjectsManager,
@@ -28,7 +29,19 @@ class Company(UUIDModel, TimeStampedModel, SoftDeleteModel):
     legal_name = models.CharField(max_length=255, blank=True, default="")
     slug = models.SlugField(max_length=63, unique=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
-    default_language = models.CharField(max_length=2, default="tg")
+    # Зинаи 3-и ``apps.common.locale.resolve_locale``. То ин мавҷ майдон ҳеҷ
+    # ``choices`` надошт, вале ``CompanyUpdateSerializer`` онро НАВИШТАШАВАНДА
+    # мекунад — яъне соҳиби ширкат метавонист ``default_language="zz"`` нигоҳ
+    # дорад. Он гоҳ ҳар хонандаи ин майдон маҷбур мешуд худаш ҳимоя созад, ва
+    # маҳз ҳамин шуд: ``public_site.services`` як санҷиши ``in ALLOWED_LOCALES``
+    # дорад, ``crm.meta`` қимати бадро ба ``None`` табдил медод. Манбаи ганда
+    # ҳимояро дар ҳар даъваткунанда талаб мекунад; беҳтараш онро дар сарҳади
+    # НАВИШТ бигирем.
+    default_language = models.CharField(
+        max_length=2,
+        choices=[(code, code) for code in LOCALES],
+        default=DEFAULT_LOCALE,
+    )
     timezone = models.CharField(max_length=64, default="Asia/Dushanbe")
     base_currency = models.CharField(max_length=3, default="TJS")
     registration_number = models.CharField(max_length=64, blank=True, default="")

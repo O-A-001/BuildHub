@@ -32,9 +32,18 @@
 // =============================================================================
 // *** АКСИ ШИКАСТ ***
 // =============================================================================
-// `EquipmentDowntimeViewSet` замимаро дорад (`attachments`,
-// `complete_attachment`), вале `packages/api-client/src/equipment/maintenance.ts`
-// онро содир намекунад. Тугмаи акс сохта НАШУД — матни ошкор ҷои онро мегирад.
+// Ҷараёни сеқадама: `requestAttachmentUpload` -> `PUT`-и МУСТАҚИМ ба анбори
+// файл -> `completeAttachment`. Байт аз backend-и мо намегузарад.
+//
+// *** ЧАРО ТУГМАИ АКС ТАНҲО ПАС АЗ САБТИ ШИКАСТ ПАЙДО МЕШАВАД ***
+// `EquipmentDowntimeAttachment.downtime` ҳатмист — акс бе сабти шикаст ҷои
+// баста надорад. Тугмаи «акс гиред» ПЕШ аз сабт ба корбар ваъда медод, ки
+// сурат ҷое мемонад, ҳол он ки ӯ ҳанӯз сабаберо нанавиштааст ва ҳеҷ сатре
+// вуҷуд надорад. Аз ин рӯ тартиб ошкор аст: аввал шикаст сабт мешавад, баъд
+// панели акс маҳз барои ҲАМОН сабт кушода мешавад.
+//
+// Гейт `warehouse.manage` аст (`views.py` сатрҳои 477–478), яъне ҳамон коде,
+// ки худи сабти шикастро иҷозат медиҳад — тугма ҳеҷ гоҳ бе он намоён нест.
 //
 // =============================================================================
 // *** «ОГОҲИИ ХИЗМАТРАСОНӢ» САРҲАДИ ҶУДО НАДОРАД ***
@@ -45,7 +54,7 @@
 // рӯйхати сабтҳост, на «огоҳии система». Ҷамъ кардани се ҳолат дар мизоҷ се
 // дархост медод ва рақами саҳифабандиро дурӯғ мекард.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
@@ -64,14 +73,18 @@ import { EQUIPMENT_DOWNTIME_SEVERITIES } from "@buildhub/types";
 
 import { useLocale } from "../../../locale";
 import {
+  FIELD_PERMISSIONS,
   FieldBadge,
   FieldEmptyState,
   FieldErrorState,
   FieldLoadingState,
   FieldPageHeader,
+  FieldPhotoPicker,
   fieldCardStyle,
   fieldColors,
   useFieldSharedStyles,
+  useOnline,
+  type FieldPhotoUploader,
   type FieldTone,
 } from "../shared";
 import {
@@ -83,9 +96,18 @@ import {
   useFieldError,
   useFieldLoad,
 } from "./_data";
+// Санҷиши МУШТАРАКи `upload`-и хом — ниг. шарҳи ҳамон воридот дар
+// `materials-view.tsx`. Нусхаи дуюм сохта намешавад.
+import { readFieldPresignedUpload } from "./reporting-shared";
 
-/** Кодҳои `apps/equipment/views.py` — маҳз `warehouse.*`, на `equipment.*`. */
-export const EQUIPMENT_VIEW_PERMISSION = "warehouse.view";
+/**
+ * Кодҳои `apps/equipment/views.py` — маҳз `warehouse.*`, на `equipment.*`.
+ *
+ * Гейти ХОНИШ ба `FIELD_PERMISSIONS.warehouse` ишора мекунад: ҳамон кодро
+ * реестри навигатсия (`FIELD_MORE_ITEMS`) ва «Имрӯз» низ талаб мекунанд, ва
+ * такрори сатрӣ дар чор ҷой рӯзе аз ҳам ҷудо мешуд.
+ */
+export const EQUIPMENT_VIEW_PERMISSION: string = FIELD_PERMISSIONS.warehouse;
 export const EQUIPMENT_USAGE_PERMISSION = "warehouse.issue";
 export const EQUIPMENT_DOWNTIME_PERMISSION = "warehouse.manage";
 
@@ -170,6 +192,18 @@ export function FieldEquipmentView() {
 
   const [done, setDone] = useState("");
 
+  /**
+   * Id-и ОХИРИН шикасти сабтшуда — панели акс маҳз ба он баста мешавад.
+   *
+   * Ҳолати ҷудо аз `done` лозим аст: `done` танҳо матни «сабт шуд»-ро идора
+   * мекунад ва пас аз сабти истифода низ иваз мешавад, ҳол он ки панели акс
+   * бояд ТАНҲО пас аз шикаст пайдо шавад ва то сабти шикасти НАВ дар ҷои худ
+   * бимонад.
+   */
+  const [lastDowntime, setLastDowntime] = useState<{ id: string; equipment: string } | null>(
+    null
+  );
+
   const onUsage = useCallback(
     async (body: EquipmentUsageLogCreateBody) => {
       const outcome = await logUsage.run(body);
@@ -186,6 +220,14 @@ export function FieldEquipmentView() {
       const outcome = await logDowntime.run(body);
       if (outcome.status === "done") {
         setDone("downtime");
+        // Id-и сабти НАВ аз ҷавоби худи сервер меояд. Ҳисоб кардани он аз
+        // рӯйхат (мас. «охирин шикасти ҳамин техника») дар ду телефони
+        // ҳамзамон сабти БЕГОНАро мегирифт.
+        setLastDowntime(
+          outcome.data === undefined
+            ? null
+            : { id: outcome.data.id, equipment: outcome.data.equipment }
+        );
         fleet.reload();
       }
     },
@@ -205,16 +247,6 @@ export function FieldEquipmentView() {
   return (
     <>
       <FieldPageHeader title={t("field.equipment.title")} />
-
-      <div
-        data-testid="field-equipment-no-photo"
-        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
-      >
-        <strong style={{ fontSize: 14 }}>{t("field.equipment.noPhoto")}</strong>
-        <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
-          {t("field.equipment.noPhotoHint")}
-        </span>
-      </div>
 
       {actionError ? (
         <FieldErrorState
@@ -281,6 +313,15 @@ export function FieldEquipmentView() {
                 busy={logDowntime.loading}
                 onSubmit={onDowntime}
               />
+              {/*
+                Панели акс маҳз зери ҲАМОН техника пайдо мешавад, ки шикасташ
+                навакак сабт шуд. Муқоиса аз рӯи `equipment` меравад, на аз рӯи
+                «охирин корт»: дар рӯйхати чандтехникагӣ панел вагарна зери
+                кортҳои бегона низ менамуд.
+              */}
+              {lastDowntime !== null && lastDowntime.equipment === assignment.equipment ? (
+                <DowntimePhotos downtimeId={lastDowntime.id} />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -509,6 +550,58 @@ function UsageForm({ equipmentId, projectId, allowed, busy, onSubmit }: UsageFor
   );
 }
 
+/**
+ * Аксҳои ЯК шикасти сабтшуда.
+ *
+ * *** ЧАРО КОМПОНЕНТИ ҶУДО ***
+ * Қадами сеюм (`completeAttachment`) `expected_version`-и ХУДИ АКСро мехоҳад —
+ * на версияи шикаст. Он рақам танҳо дар ҷавоби қадами ЯКУМ меояд ва то қадами
+ * сеюм бояд нигоҳ дошта шавад. `useRef` дар компоненти ҷудо ҳамон корро
+ * мекунад (ҳамон нақшаи `ReceiptPhotos` ва `ProgressEvidencePicker`).
+ */
+function DowntimePhotos({ downtimeId }: { downtimeId: string }) {
+  const { t } = useLocale();
+  const { client } = useAuth();
+  const online = useOnline();
+  const versions = useRef(new Map<string, number>());
+
+  const uploader = useMemo<FieldPhotoUploader>(
+    () => ({
+      async begin(input) {
+        const response = await client.equipment.downtimes.requestAttachmentUpload(downtimeId, {
+          filename: input.filename,
+          content_type: input.contentType,
+          size: input.size,
+          // `breakdown` — навъи ПЕШФАРЗи backend ва маҳз он чизест, ки корбар
+          // дар ин лаҳза мегирад: худи шикаст. `repair`/`part` баъдтар ва аз
+          // экрани дигар меоянд.
+          photo_kind: "breakdown",
+        });
+        const upload = readFieldPresignedUpload(response.upload);
+        if (upload === null) throw new Error("presigned upload is missing a url");
+        versions.current.set(response.attachment.id, response.attachment.row_version);
+        return { attachmentId: response.attachment.id, upload };
+      },
+      async complete(attachmentId) {
+        const version = versions.current.get(attachmentId);
+        if (version === undefined) throw new Error("attachment version was lost between steps");
+        await client.equipment.downtimes.completeAttachment(downtimeId, attachmentId, version);
+      },
+    }),
+    [client, downtimeId]
+  );
+
+  return (
+    <div data-testid="field-equipment-photos" style={{ display: "grid", gap: 6 }}>
+      <strong style={{ fontSize: 14 }}>{t("field.equipment.photosFor")}</strong>
+      <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
+        {online ? t("field.equipment.photosHint") : t("field.equipment.photosOffline")}
+      </span>
+      <FieldPhotoPicker uploader={uploader} online={online} />
+    </div>
+  );
+}
+
 interface DowntimeFormProps {
   equipmentId: string;
   allowed: boolean;
@@ -519,9 +612,29 @@ interface DowntimeFormProps {
 /**
  * Формаи сабти шикаст.
  *
- * `started_at` ҚАСДАН фиристода намешавад: соати телефон танзимшаванда аст ва
- * лаҳзаи оғози шикаст ба ҳисоби бекористии техника меравад. Бе он сервер
- * лаҳзаи расидани дархостро мегирад.
+ * *** `started_at` ҲАТМИСТ — ва набудани он ин формаро ПУРРА мешикаст ***
+ *
+ * То ин мавҷ ин ҷо навишта буд, ки `started_at` «қасдан фиристода намешавад,
+ * зеро сервер лаҳзаи расиданро мегирад». Ин тахмин НОДУРУСТ буд ва бо санҷиши
+ * ЗИНДА рад шуд:
+ *
+ *   `EquipmentDowntime.started_at = models.DateTimeField()` — бе `null`, бе
+ *   `default`, ва `EquipmentDowntimeSerializer` онро на read-only мекунад ва
+ *   на қимати пешфарз медиҳад. Ҷавоби воқеии сарҳад ба баданаи АЙНАН ҳамин
+ *   форма:
+ *       400 validation_error — details[0]: {"field":"started_at",
+ *                                           "code":"required"}
+ *
+ * Яъне сабти шикаст аз PWA-и саҳро ҲЕҶ ГОҲ кор накардааст ва ҳеҷ тест инро
+ * надид, зеро ҳамаи тестҳо `create`-ро мок мекарданд. Типи
+ * `EquipmentDowntimeCreateBody.started_at?` низ ҳамон тахмини нодурустро
+ * такрор мекунад — вай ихтиёрӣ НЕСТ.
+ *
+ * Эътирози аслӣ (соати телефон танзимшаванда аст) ҳақиқӣ мемонад, вале он
+ * сабаби НАФИРИСТОДАН шуда наметавонад: сарҳад қиматро талаб мекунад ва
+ * набудани он на «сервер худаш мегирад», балки 400 медиҳад. `toISOString()`
+ * лаҳзаро бо минтақаи вақт (UTC) медиҳад, бинобар ин қимат ҳадди аққал
+ * якмаъно аст ва сервер онро дар минтақаи ширкат нишон дода метавонад.
  */
 function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProps) {
   const { t, locale } = useLocale();
@@ -578,7 +691,15 @@ function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProp
           className="bhfl-btn"
           data-testid="field-equipment-downtime-submit"
           disabled={busy || empty}
-          onClick={() => onSubmit({ equipment: equipmentId, reason: reason.trim(), severity })}
+          onClick={() =>
+            onSubmit({
+              equipment: equipmentId,
+              reason: reason.trim(),
+              severity,
+              // Лаҳзаи ҳозира бо минтақаи вақт — ниг. шарҳи болои компонент.
+              started_at: new Date().toISOString(),
+            })
+          }
         >
           {t("field.equipment.downtimeSubmit")}
         </button>

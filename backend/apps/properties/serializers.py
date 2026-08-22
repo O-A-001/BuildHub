@@ -6,7 +6,10 @@ from typing import cast
 from django.db.models import Q
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 from apps.files.storage import get_storage
 from apps.projects.models import Project
@@ -58,6 +61,9 @@ class BuildingListSerializer(serializers.ModelSerializer):
 
 
 class BuildingSerializer(serializers.ModelSerializer):
+    #: Матритсаи гузариш ҳамеша аз сервер меояд — UI онро худаш ҳисоб намекунад.
+    allowed_transitions = serializers.SerializerMethodField()
+
     class Meta:
         model = Building
         fields = [
@@ -87,10 +93,12 @@ class BuildingSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "row_version",
+            "allowed_transitions",
         ]
         read_only_fields = [
             "id",
             "status",
+            "allowed_transitions",
             "archived_at",
             "created_by",
             "updated_by",
@@ -99,9 +107,12 @@ class BuildingSerializer(serializers.ModelSerializer):
             "row_version",
         ]
 
+    def get_allowed_transitions(self, obj: Building) -> list[dict]:
+        return services.building_allowed_transitions_detail(obj.status)
+
 
 class BuildingWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
 
     class Meta:
         model = Building
@@ -126,6 +137,11 @@ class BuildingWriteSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
+        # `status` ин ҷо НЕСТ ва пеш аз ин хомӯшона партофта мешуд — 200-и
+        # дурӯғин. Ҳоло дархост ошкоро рад мешавад ва роҳи дурустро мегӯяд.
+        services.assert_status_not_in_payload(
+            getattr(self, "initial_data", None), action_url="change-status/"
+        )
         company = _company(self.context)
         instance = cast("Building | None", self.instance)
         project = attrs.get("project") or getattr(instance, "project", None)
@@ -162,7 +178,7 @@ class BlockSerializer(serializers.ModelSerializer):
 
 
 class BlockWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
 
     class Meta:
         model = Block
@@ -200,8 +216,10 @@ class EntranceSerializer(serializers.ModelSerializer):
 
 
 class EntranceWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
-    block = TenantPrimaryKeyRelatedField(model=Block, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
+    block = ProjectScopedPrimaryKeyRelatedField(
+        model=Block, project_field="building__project_id", required=False, allow_null=True
+    )
 
     class Meta:
         model = Entrance
@@ -248,9 +266,13 @@ class FloorSerializer(serializers.ModelSerializer):
 
 
 class FloorWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
-    block = TenantPrimaryKeyRelatedField(model=Block, required=False, allow_null=True)
-    entrance = TenantPrimaryKeyRelatedField(model=Entrance, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
+    block = ProjectScopedPrimaryKeyRelatedField(
+        model=Block, project_field="building__project_id", required=False, allow_null=True
+    )
+    entrance = ProjectScopedPrimaryKeyRelatedField(
+        model=Entrance, project_field="building__project_id", required=False, allow_null=True
+    )
 
     class Meta:
         model = Floor
@@ -497,11 +519,17 @@ class UnitSerializer(serializers.ModelSerializer):
 
 
 class UnitWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
-    building = TenantPrimaryKeyRelatedField(model=Building)
-    block = TenantPrimaryKeyRelatedField(model=Block, required=False, allow_null=True)
-    entrance = TenantPrimaryKeyRelatedField(model=Entrance, required=False, allow_null=True)
-    floor = TenantPrimaryKeyRelatedField(model=Floor, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
+    block = ProjectScopedPrimaryKeyRelatedField(
+        model=Block, project_field="building__project_id", required=False, allow_null=True
+    )
+    entrance = ProjectScopedPrimaryKeyRelatedField(
+        model=Entrance, project_field="building__project_id", required=False, allow_null=True
+    )
+    floor = ProjectScopedPrimaryKeyRelatedField(
+        model=Floor, project_field="building__project_id", required=False, allow_null=True
+    )
     unit_type = serializers.PrimaryKeyRelatedField(
         queryset=UnitType.objects.all(), required=False, allow_null=True
     )
@@ -781,6 +809,14 @@ class ChangeStatusSerializer(serializers.Serializer):
     expected_version = serializers.IntegerField()
 
 
+class BuildingChangeStatusSerializer(serializers.Serializer):
+    """Дархости гузариши ҳолати бино. `expected_version` ҳатмист."""
+
+    to_status = serializers.ChoiceField(choices=Building.Status.choices)
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    expected_version = serializers.IntegerField()
+
+
 class ArchiveSerializer(serializers.Serializer):
     """Дархости бойгонӣ — сабаб тавсия дода мешавад, version ҳатмист."""
 
@@ -1025,7 +1061,7 @@ class UnitMediaSerializer(serializers.ModelSerializer):
 
 
 class UnitMediaWriteSerializer(serializers.ModelSerializer):
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    unit = ProjectScopedPrimaryKeyRelatedField(model=Unit, project_field="building__project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -1060,7 +1096,7 @@ class UnitDocumentSerializer(serializers.ModelSerializer):
 
 
 class UnitDocumentWriteSerializer(serializers.ModelSerializer):
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    unit = ProjectScopedPrimaryKeyRelatedField(model=Unit, project_field="building__project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:

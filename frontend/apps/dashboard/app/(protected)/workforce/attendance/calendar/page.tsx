@@ -206,6 +206,10 @@ function CalendarContent() {
                   display: "grid",
                   gap: 4,
                   alignContent: "start",
+                  // Ячейка бояд аз паҳнои контенти худ танг шуда тавонад:
+                  // бе ин grid-item `min-width: auto` мемонад ва нишони
+                  // дарозро ҳатмӣ мекунад (ниг. `badgeStyle`).
+                  minWidth: 0,
                 }}
               >
                 <span style={{ fontSize: 12, fontWeight: 700 }}>{day}</span>

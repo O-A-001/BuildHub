@@ -266,3 +266,107 @@ def test_totp_setup_declares_a_configured_throttle_scope():
 
     assert TOTPSetupView.throttle_scope in routed_throttle_scopes()
     assert missing_throttle_scopes(AUTH_SCOPES) == ()
+
+
+# =============================================================================
+# Phase 19 — нокомии ТАҲВИЛИ OTP ҳеҷ гоҳ хомӯш намемонад (P1)
+# =============================================================================
+#
+# *** ЧАРО ИН ГУРӮҲ ВУҶУД ДОРАД ***
+#
+# ``_deliver_otp`` то Phase 19 ``except Exception: pass`` дошт ва натиҷаи
+# ``send_mail(fail_silently=True)``-ро УМУМАН намехонд. Се ҳолати тамоман
+# гуногун — «фиристода шуд», «SMTP ҷавоб надод» ва «adapter истисно партофт» —
+# айнан як натиҷа медоданд: ҳеҷ чиз. ``request_otp`` дар ҳар ҳол
+# ``auth.otp_requested``-ро сабт мекард ва 200 бармегардонд.
+#
+# Оқибат: хомӯшии gateway = ҳеҷ кас ворид шуда наметавонад, ва ops ЯГОН
+# сигнал надорад. Ҳамин синфи камбудӣ дар Phase 18 барои мактуби ДАЪВАТ
+# ошкоро ислоҳ шуда буд; роҳи OTP аз назар афтода буд.
+
+
+def _capture_auth_log(caplog, level: int):
+    """``buildhub.auth``-ро ба ``caplog`` мерасонад.
+
+    ``config/settings/base.py`` барои логгери ``buildhub`` ``propagate: False``
+    мегузорад, вале ``caplog`` handler-и худро ба логгери РЕША мечаспонад —
+    бе ин печонак ``caplog.records`` ҳамеша холӣ мемонд ва санҷиш «лог ҳаст»-ро
+    на исбот, балки сохта нишон медод. Ҳамон намунаи
+    ``tests/test_auth_password_reset.py::capture_auth_log``.
+    """
+    import logging
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _inner():
+        logger = logging.getLogger("buildhub")
+        previous = logger.propagate
+        logger.propagate = True
+        try:
+            with caplog.at_level(level, logger="buildhub.auth"):
+                yield
+        finally:
+            logger.propagate = previous
+
+    return _inner()
+
+
+def test_undelivered_otp_email_is_logged_as_an_error(api, caplog, monkeypatch):
+    """`send_mail` -> 0 маънои «нома нарафт»-ро дорад ва бояд дида шавад."""
+    import logging
+
+    from apps.authentication import services as auth_services
+
+    monkeypatch.setattr(auth_services, "_client_ip", auth_services._client_ip)
+    monkeypatch.setattr("django.core.mail.send_mail", lambda *a, **k: 0)
+
+    with _capture_auth_log(caplog, logging.ERROR):
+        response = api.post(
+            OTP_REQ,
+            {"purpose": "login", "channel": "email", "target": "nobody@example.com"},
+            format="json",
+        )
+
+    # Ҷавоб бетағйир мемонад: нокомии таҳвил набояд ба сарҳад бирасад —
+    # вагарна он ба оракли «ин почта ҳаст/нест» табдил меёфт.
+    assert response.status_code == 200
+    events = [record.message for record in caplog.records]
+    assert "otp_not_delivered" in events, events
+
+
+def test_otp_delivery_exception_is_logged_and_never_reaches_the_client(api, caplog, monkeypatch):
+    """Истиснои adapter вурудро НАМЕШИКАНАД, вале хомӯш ҳам намемонад."""
+    import logging
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("gateway down")
+
+    monkeypatch.setattr("apps.notifications.sms.get_sms_adapter", _boom)
+
+    with _capture_auth_log(caplog, logging.ERROR):
+        response = api.post(
+            OTP_REQ,
+            {"purpose": "login", "channel": "sms", "target": "907009988"},
+            format="json",
+        )
+
+    assert response.status_code == 200
+    events = [record.message for record in caplog.records]
+    assert "otp_delivery_failed" in events, events
+
+
+def test_a_successful_delivery_logs_nothing(api, caplog):
+    """Роҳи муваффақ бояд ХОМӮШ бошад — вагарна огоҳӣ маъно гум мекунад."""
+    import logging
+
+    with _capture_auth_log(caplog, logging.ERROR):
+        response = api.post(
+            OTP_REQ,
+            {"purpose": "login", "channel": "email", "target": "someone@example.com"},
+            format="json",
+        )
+
+    assert response.status_code == 200
+    events = [record.message for record in caplog.records]
+    assert "otp_not_delivered" not in events
+    assert "otp_delivery_failed" not in events

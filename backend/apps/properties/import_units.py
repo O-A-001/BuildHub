@@ -20,13 +20,33 @@ from django.utils import timezone
 from apps.common import exceptions as err
 
 
-def _company_context(company) -> dict:
-    """Minimal serializer context: tenant-scoped FK fields only read request.company.
+def _job_context(job) -> dict:
+    """Контексти serializer барои воридот — БЕ дархости HTTP.
 
-    Lets validation/creation run outside an HTTP request (e.g. a Celery task)
-    while keeping foreign keys scoped to the job's company.
+    Пештар ин ҷо танҳо ``company`` буд ва ин кофӣ мебуд, агар ҳамаи FK-ҳо
+    танҳо ба tenant маҳдуд мешуданд. Ҳоло ``UnitWriteSerializer``
+    ``project``/``building``-ро ба ДОИРАИ ЛОИҲА низ маҳдуд мекунад, ва
+    ``authz.project_scope_ids(None)`` маҳз ``()`` (ҳеҷ лоиҳа) медиҳад —
+    яъне контексти бе узвият ҲАР сатрро беэътибор мекард.
+
+    Барои ҳамин ин ҷо узвияти СОЗАНДАИ job гузошта мешавад. Ин на танҳо
+    техникӣ дуруст, балки маъноан дуруст аст: файл аз номи ҳамон одам ворид
+    мешавад ва бояд маҳз доираи ӯро дошта бошад, на доираи «ҳама».
+
+    Агар созанда узвияти фаъол надошта бошад (аз ширкат рафт, ё ҳисоб
+    бекор шуд), доира ХОЛӢ мемонад ва воридоти навбатдор иҷро НАМЕШАВАД —
+    ин рафтори ҚАСДАН fail-closed аст.
     """
-    return {"request": SimpleNamespace(company=company)}
+    from apps.memberships.models import Membership
+
+    membership = None
+    if job.created_by_id:
+        membership = (
+            Membership.objects.for_company(job.company)
+            .filter(user_id=job.created_by_id, status=Membership.Status.ACTIVE)
+            .first()
+        )
+    return {"request": SimpleNamespace(company=job.company, membership=membership)}
 
 
 # Header (lowercased) -> Unit field. Building/project come from the job context.
@@ -141,7 +161,7 @@ def validate_job(job, file_bytes: bytes) -> None:
     from .serializers import UnitWriteSerializer
 
     company = job.company
-    context = _company_context(company)
+    context = _job_context(job)
     job.started_at = timezone.now()
     headers, rows = parse_rows(file_bytes, job.original_filename, job.content_type)
 
@@ -247,7 +267,7 @@ def create_from_job(job, *, actor) -> int:
     from .models import ImportJob
     from .serializers import UnitWriteSerializer
 
-    context = _company_context(job.company)
+    context = _job_context(job)
     created = 0
     results = list(job.row_results)
     candidates = sum(1 for r in results if r.get("valid") and "data" in r)

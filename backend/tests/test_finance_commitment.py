@@ -48,6 +48,25 @@ def _project(company, code="PRJ1") -> Project:
     return Project.objects.create(company=company, name=f"Лоиҳаи {code}", code=code)
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ лоиҳаро дар FK НИШОН ДОДА
+    НАМЕТАВОНАД.
+
+    ``PurchaseOrderCreateSerializer.project`` як
+    ``ProjectScopedPrimaryKeyRelatedField`` аст: ID-и берун аз доираи актёр
+    умуман дар queryset нест ва ``does_not_exist``-и 400 мегирад. Нақши
+    ``procurement_manager`` ``project.view_all`` надорад, бинобар ин доираи
+    ӯ ``()`` аст. Ин тестҳо занҷири PO → commitment-ро месанҷанд, на доираро.
+    Ҳамон ёридиҳанда, ки дар ``tests/test_finance_invoice.py`` барои 152
+    тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _catalog(company):
     unit = UnitOfMeasure.objects.create(company=company, code="kg", name="Килограмм")
     material = Material.objects.create(
@@ -282,6 +301,7 @@ def test_purchase_order_approval_creates_commitment(make_company, make_user, aut
     _member(company, buyer, role="procurement_manager")
     _member(company, director, role="director")
     project = _project(company)
+    _assign_to_project(company, buyer, project)
     unit, material, warehouse = _catalog(company)
     supplier = _supplier(company, owner)
 
@@ -309,6 +329,7 @@ def test_purchase_order_issue_does_not_create_second_commitment(
     _member(company, buyer, role="procurement_manager")
     _member(company, director, role="director")
     project = _project(company)
+    _assign_to_project(company, buyer, project)
     unit, material, warehouse = _catalog(company)
     supplier = _supplier(company, owner)
     buyer_client = auth_client(buyer, company)
@@ -327,6 +348,7 @@ def test_purchase_order_cancel_releases_commitment(make_company, make_user, auth
     _member(company, buyer, role="procurement_manager")
     _member(company, director, role="director")
     project = _project(company)
+    _assign_to_project(company, buyer, project)
     unit, material, warehouse = _catalog(company)
     supplier = _supplier(company, owner)
     buyer_client = auth_client(buyer, company)

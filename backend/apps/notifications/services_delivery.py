@@ -257,6 +257,36 @@ def classify(exc: BaseException) -> str:
 # =============================================================================
 # Худи каналҳо
 # =============================================================================
+def _recipient_locale(notification: Any) -> str:
+    """Забони ГИРАНДАИ ин огоҳинома — ҳамон занҷири марказӣ.
+
+    *** ЧАРО ҲИСОБ МАҲЗ ИН ҶО РУХ МЕДИҲАД ***
+
+    Ин ягона нуқтаест, ки ҳам гирандаро мебинад, ҳам ширкатро, ва ҳам ПЕШ аз
+    сохтани матн иҷро мешавад. Ҳисоб дар вақти САБТИ огоҳинома (гузоштани
+    ``locale`` ба ``data``) имкон дошт, вале он забонро ЯХ мекард: паём
+    метавонад соатҳо дар навбат ё дар тирезаи хомӯшӣ истад, ва корбаре, ки дар
+    ҳамон фосила забони худро иваз кард, ҳамоно мактуби кӯҳнаро мегирифт.
+
+    ``notification.company`` зинаи дуюм аст ва ҲАМЕША ҳаст
+    (``TenantOwnedModel``). ``recipient`` низ ҳатмист, вале ``preferred_language``
+    -и он метавонад холӣ ё вайрон бошад — он гоҳ забони ширкат кор мекунад.
+
+    ``CustomerProfile``/``CRMContact`` ин ҷо ХОНДА НАМЕШАВАНД ва ин қасдан:
+    ``Notification.recipient`` ба ``accounts.User`` ишора мекунад ва ёфтани
+    карточкаи муштарӣ як ``SELECT``-и иловагӣ барои ҲАР мактуб мешуд. Худи
+    корбар аллакай ҷавоби аниқтар дорад — ниг. docstring-и
+    ``locale_for_recipient``. Занҷири пурра барои даъваткунандагоне мемонад, ки
+    ``User`` надоранд (даъвати муштарии портал пеш аз қабули даъватнома).
+    """
+    from apps.common.locale import locale_for_recipient
+
+    return locale_for_recipient(
+        user=getattr(notification, "recipient", None),
+        company=getattr(notification, "company", None),
+    )
+
+
 def _email_payload(notification: Any) -> tuple[str, str]:
     """``(subject, body)`` — аз реестри қолаб, агар паём онро эълон карда бошад.
 
@@ -265,6 +295,15 @@ def _email_payload(notification: Any) -> tuple[str, str]:
     ҳар яке аз даҳҳо навъи рӯйдод ҳеҷ фоида намедод. Паёми қолабӣ бошад
     ``data["template_code"]``-ро мебарад ва маҳз аз реестри ЯГОНА render
     мешавад — ду манбаи матн вуҷуд надорад.
+
+    *** ЧАРО ``title``/``body``-и тайёр ТАРҶУМА НАМЕШАВАД ***
+
+    Роҳи дуюм (``return notification.title, notification.body``) матни ХОМи
+    доменро бармегардонад: он дар вақти ``notify()`` бо забони он лаҳза сохта
+    шудааст ва ин ҷо ҳеҷ калиди тарҷума нест — танҳо ду сатри тайёр. Тарҷумаи
+    он кори ин мавҷ НЕСТ ва «тарҷумаи» сунъии сатри тайёр танҳо матни вайронро
+    медод. Роҳи ҳалли дурусти он ҷудост: ҳар домен бояд калиди рӯйдодро
+    фиристад, на матни тайёрро — ниг. ҳисоботи ин мавҷ.
     """
     data = notification.data if isinstance(notification.data, dict) else {}
     template_code = str(data.get("template_code") or "")
@@ -272,8 +311,43 @@ def _email_payload(notification: Any) -> tuple[str, str]:
         from .templates import render_email
 
         context = data.get("template_context")
-        return render_email(template_code, context if isinstance(context, dict) else {})
-    return notification.title, notification.body
+        return render_email(
+            template_code,
+            context if isinstance(context, dict) else {},
+            locale=_recipient_locale(notification),
+        )
+    # ``body``-и ХОЛӢ қасдан аст ва мемонад: ҳафт модули домен
+    # (``construction``, ``finance``, ``procurement``, ``warehouse``,
+    # ``workforce``, ``equipment``, ``executive``) матни озодро ба огоҳинома
+    # НАМЕГУЗОРАНД, зеро он аз назорати дастрасии худи объект намегузашт — ниг.
+    # бахши «ЧАРО ``body`` ҲАМЕША ХОЛӢ АСТ» дар
+    # ``apps/construction/notifications.py``.
+    #
+    # Вале мактуби БЕ БАДАН қарори ҳеҷ кас набуд — он танҳо натиҷаи ҳамин сатр
+    # буд, ки ``body``-ро айнан бармегардонд. Дар Mailpit чунин паём бо матни
+    # тамоман холӣ мерасид ва як қатор мизоҷи почта онро умуман холӣ нишон
+    # медиҳанд.
+    #
+    # Ивазкунӣ ҳеҷ маълумоти НАВ ошкор намекунад: ҳамон ``title``, ки аллакай
+    # ҳамчун Subject мебарояд. Яъне сарҳади махфият ҳамон ҷо мемонад, вале
+    # гиранда мактуби холӣ намегирад. Роҳи дурусти минбаъда (пайванди амиқ ба
+    # объект) реестри URL-и frontend мехоҳад, ки дар backend ҳанӯз нест.
+    #
+    # *** САРЛАВҲА АЗ РӮИ КОДИ РӮЙДОД ***
+    # Сатри болотар мегуфт: «ин ҷо ҳеҷ калиди тарҷума нест — танҳо ду сатри
+    # тайёр». Ин НОДУРУСТ буд: ``notification.type`` маҳз ҳамон калид аст ва
+    # ҳеҷ гоҳ тарҷума нашудааст. Сатри тайёр ҳамоно «тарҷума» намешавад —
+    # аз рӯи КОД матни забони гиранда интихоб мегардад, ва рӯйдоди БЕ тарҷума
+    # (``None``) сарлавҳаи кӯҳнаро нигоҳ медорад. Сабаби пурра ва далели зинда
+    # (Mailpit: як гиранда, як сония, ду забон) дар ``event_titles``.
+    from .event_titles import subject_for
+
+    subject = subject_for(
+        str(notification.type or ""),
+        notification.title or "",
+        _recipient_locale(notification),
+    )
+    return subject, notification.body or subject
 
 
 def _send_email(notification: Any) -> None:

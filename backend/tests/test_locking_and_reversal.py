@@ -28,6 +28,23 @@ def _member(company, user, role):
     return m
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ воҳидро НАМЕБИНАД.
+
+    ``UnitViewSet`` ``ProjectScopedViewSetMixin`` дорад. Нақши ``employee``
+    ҚАСДАН ``project.view_all`` намегирад (``accept_invitation`` онро ба ҲАР
+    узвият медиҳад), бинобар ин доираи ӯ ``()`` аст ва ``allowed-actions/``
+    **404** медиҳад — на ҷадвали амалҳо. Ин тест матритсаи ИҶОЗАТ-ро
+    месанҷад, на доираро. Ҳамон ёридиҳанда, ки дар
+    ``tests/test_finance_invoice.py`` барои 152 тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _unit(company, status=Unit.Status.AVAILABLE, **extra):
     project = Project.objects.create(company=company, name="P", code="P1")
     building = Building.objects.create(company=company, project=project, name="B", code="B1")
@@ -317,6 +334,7 @@ def test_allowed_actions_hides_actions_without_permission(make_company, make_use
     unit = _unit(company)
     viewer = make_user("v@example.com")
     _member(company, viewer, "employee")  # танҳо дидан
+    _assign_to_project(company, viewer, unit.project)
     client = auth_client(viewer, company)
     body = client.get(f"{URL}{unit.id}/allowed-actions/").json()
     assert body["actions"] == ["view"]

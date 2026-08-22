@@ -34,6 +34,25 @@
 //
 // Ҳеҷ секрет (токен, калиди webhook, имзо) дар ин экран нест ва ҳеҷ гоҳ
 // набояд бошад: serializer онҳоро умуман намефиристад.
+//
+// *** ЧӢ ТАҒЙИР ЁФТ ДАР P0-2: САТР АКНУН ГУЗАРИШИ ҲОЛАТ ДОРАД ***
+// Phase 17.2 сабти пардохтро овард, вале нимаи дигари ҳамон сӯрохӣ кушода
+// монд: муштарӣ боҷи бонкиро эълон мекард (`pending`) ва ҳеҷ кас онро аз
+// панел тасдиқ карда наметавонист. `services_billing.confirm_payment` аз
+// аввал тайёр буд ва docstring-и он ошкоро менавишт, ки сарҳади он ба
+// `apps/platform_admin` тааллуқ дорад — вале он ҷо сохта нашуда буд. Дар
+// ҳамон вақт занҷири dunning ҳамон муштариро ба `suspended` мебурд.
+//
+// Акнун сатр СЕ гузариш дорад ва ҳар се дар СЕРВЕР иҷро мешаванд:
+// `pending → succeeded` (тасдиқ), `pending → failed` (рад) ва
+// `succeeded → refunded` (баргардонидан). Ин «таҳрири пардохт» НЕСТ: маблағ,
+// ширкат ва рақами амалиёт бетағйир мемонанд ва backend ҳеҷ сарҳади таҳрир
+// надорад.
+//
+// ДУ САБАБ ҲАТМӢ, ЯКЕ НЕ: рад ва баргардонидан бе сабаб 400 мегиранд, зеро
+// ҳарду ба журнали молиявӣ мераванд ва «чаро» ягона чизест, ки баъдтар онро
+// шарҳ дода метавонад. Тасдиқ бошад ҳеҷ бадан надорад — он идемпотент аст ва
+// такрори он ҳамон сатрро бармегардонад.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -62,13 +81,51 @@ import { PLATFORM_PAGE_SIZE, useUrlFilters } from "./urlFilters";
  */
 const RECORDABLE_STATUSES = ["succeeded", "pending", "failed"] as const;
 
+/**
+ * Кадом амали сатр кушода аст.
+ *
+ * *** ЧАРО ЯК ҲОЛАТ, НА СЕ `useState`-и БУЛӢ ***
+ * Се парчами мустақил ҳолати «ду диалог якҷоя кушода»-ро имконпазир мекард
+ * ва он на танҳо зишт буд: ду форма ду тугмаи «Тасдиқ» медоданд ва оператор
+ * метавонист ба ҷои рад кардан пулро баргардонад. Як объект ин ҳолатро
+ * УМУМАН ғайриимкон мекунад.
+ */
+type PaymentActionKind = "confirm" | "reject" | "refund";
+
+interface PaymentAction {
+  kind: PaymentActionKind;
+  row: PlatformPaymentRow;
+}
+
+/**
+ * Матритсаи «кадом амал барои кадом ҳолат» — ҳамон гузаришҳои сервис.
+ *
+ * *** ЧАРО ИН ҶО САНҶИШИ ҲОЛАТ ҲАСТ, ДАР ҲОЛЕ КИ ҲИСОБНОМАҲО ОНРО НАДОРАНД ***
+ * `InvoicesView` қасдан тугмаҳоро ҳамеша нишон медиҳад: он ҷо гузариш
+ * `draft → open` аст ва хатои сервер матни фаҳмо медиҳад. Ин ҷо фарқ дар
+ * ХАРОҶОТи хатост — «Баргардонидани пул» рӯи пардохти `pending` ҳеҷ гоҳ кор
+ * намекунад (422), вале дар як қатор бо «Тасдиқ» истода, ба оператор
+ * пешниҳод мекунад пулеро баргардонад, ки ҳанӯз нагирифта шудааст. Ин на
+ * такрори қоидаи сервер, балки пинҳон кардани тугмаи МУРДА аст: сервер
+ * ҳамоно ягона доварест ва ҳар ду амал он ҷо аз нав санҷида мешаванд.
+ */
+function actionsFor(status: PlatformPaymentRow["status"]): PaymentActionKind[] {
+  if (status === "pending") return ["confirm", "reject"];
+  if (status === "succeeded") return ["refund"];
+  // `failed` ва `refunded` ҳолатҳои ОХИРИНанд — аз онҳо ҳеҷ гузариш нест.
+  return [];
+}
+
 export function PaymentsView(): React.ReactElement {
   const { locale, t } = useLocale();
   const { client } = usePlatformAuth();
-  const { query, params, page, setParam, reset, goToPage } = useUrlFilters("/payments");
+  const { query, params, page, setParam, reset, goToPage } =
+    useUrlFilters("/payments");
 
   const [rows, setRows] = useState<PlatformPaymentRow[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<PlatformErrorState | null>(null);
 
@@ -84,6 +141,10 @@ export function PaymentsView(): React.ReactElement {
     useState<(typeof RECORDABLE_STATUSES)[number]>("succeeded");
   const [failureReason, setFailureReason] = useState("");
 
+  // Амали сатр (P0-2) — ҳолати ЯГОНА барои ҳар се диалог.
+  const [action, setAction] = useState<PaymentAction | null>(null);
+  const [actionReason, setActionReason] = useState("");
+
   const filters = useMemo<PlatformPaymentFilters>(
     () => ({
       status: (params.get("status") ?? "") as PlatformPaymentFilters["status"],
@@ -94,7 +155,7 @@ export function PaymentsView(): React.ReactElement {
       page,
       page_size: PLATFORM_PAGE_SIZE,
     }),
-    [page, params]
+    [page, params],
   );
 
   const load = useCallback(async () => {
@@ -106,7 +167,7 @@ export function PaymentsView(): React.ReactElement {
       setCount(data.count);
     } catch (caught) {
       setRows([]);
-      setCount(0);
+      setCount(null);
       setError(describePlatformError(locale, caught, "platform.common.error"));
     } finally {
       setLoading(false);
@@ -147,9 +208,9 @@ export function PaymentsView(): React.ReactElement {
             status: payStatus,
             failure_reason: failureReason.trim(),
           },
-          idempotencyKey()
+          idempotencyKey(),
         ),
-      "platform.payments.done"
+      "platform.payments.done",
     );
     if (ok) {
       setRecording(false);
@@ -169,6 +230,43 @@ export function PaymentsView(): React.ReactElement {
     reference,
   ]);
 
+  const openAction = useCallback(
+    (kind: PaymentActionKind, row: PlatformPaymentRow) => {
+      mutation.reset();
+      setActionReason("");
+      setAction({ kind, row });
+    },
+    [mutation],
+  );
+
+  const submitAction = useCallback(async () => {
+    if (action === null) return;
+    const { kind, row } = action;
+    const reason = actionReason.trim();
+    // Сабаб ҲАМЕША буриш мехӯрад: фазои холӣ дар сервер `allow_blank=False`-ро
+    // мегузарад ва ба журнали аудит сатри бемаъно менависад.
+    const ok = await mutation.run(
+      () =>
+        kind === "confirm"
+          ? client.platform.billing.confirmPayment(row.id)
+          : kind === "reject"
+            ? client.platform.billing.rejectPayment(row.id, { reason })
+            : client.platform.billing.refundPayment(row.id, { reason }),
+      kind === "confirm"
+        ? "platform.payments.confirmDone"
+        : kind === "reject"
+          ? "platform.payments.rejectDone"
+          : "platform.payments.refundDone",
+    );
+    if (ok) {
+      setAction(null);
+      // Аз нав хондан ҲАТМИСТ: сервер `received_at`-ро мегузорад ва ҳолати
+      // сатрро иваз мекунад. Бе он оператор ҳамон тугмаро дубора мезад ва
+      // 422-и «ҳолат мувофиқ нест»-ро мегирифт.
+      await load();
+    }
+  }, [action, actionReason, client, load, mutation]);
+
   return (
     <section>
       <h1>{t("platform.payments.title")}</h1>
@@ -184,7 +282,9 @@ export function PaymentsView(): React.ReactElement {
 
       <div className="filters">
         <div className="field">
-          <label htmlFor="pay-status">{t("platform.payments.filter.status")}</label>
+          <label htmlFor="pay-status">
+            {t("platform.payments.filter.status")}
+          </label>
           <select
             id="pay-status"
             value={params.get("status") ?? ""}
@@ -200,7 +300,9 @@ export function PaymentsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="pay-provider">{t("platform.payments.filter.provider")}</label>
+          <label htmlFor="pay-provider">
+            {t("platform.payments.filter.provider")}
+          </label>
           <select
             id="pay-provider"
             value={params.get("provider") ?? ""}
@@ -216,19 +318,25 @@ export function PaymentsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="pay-currency">{t("platform.payments.filter.currency")}</label>
+          <label htmlFor="pay-currency">
+            {t("platform.payments.filter.currency")}
+          </label>
           <input
             id="pay-currency"
             type="text"
             maxLength={3}
             defaultValue={params.get("currency") ?? ""}
             key={`cur-${query}`}
-            onBlur={(event) => setParam("currency", event.target.value.trim().toUpperCase())}
+            onBlur={(event) =>
+              setParam("currency", event.target.value.trim().toUpperCase())
+            }
           />
         </div>
 
         <div className="field">
-          <label htmlFor="pay-from">{t("platform.payments.filter.receivedFrom")}</label>
+          <label htmlFor="pay-from">
+            {t("platform.payments.filter.receivedFrom")}
+          </label>
           <input
             id="pay-from"
             type="date"
@@ -238,7 +346,9 @@ export function PaymentsView(): React.ReactElement {
         </div>
 
         <div className="field">
-          <label htmlFor="pay-to">{t("platform.payments.filter.receivedTo")}</label>
+          <label htmlFor="pay-to">
+            {t("platform.payments.filter.receivedTo")}
+          </label>
           <input
             id="pay-to"
             type="date"
@@ -258,12 +368,20 @@ export function PaymentsView(): React.ReactElement {
           title={t("platform.payments.dialog.record")}
           footer={
             <>
-              <button type="button" onClick={() => void submitRecord()} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => void submitRecord()}
+                disabled={mutation.busy}
+              >
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
               </button>
-              <button type="button" onClick={() => setRecording(false)} disabled={mutation.busy}>
+              <button
+                type="button"
+                onClick={() => setRecording(false)}
+                disabled={mutation.busy}
+              >
                 {t("platform.billing.action.close")}
               </button>
             </>
@@ -272,7 +390,9 @@ export function PaymentsView(): React.ReactElement {
           <p className="muted">{t("platform.billing.idempotency")}</p>
 
           <div className="field">
-            <label htmlFor="pay-company">{t("platform.payments.field.companyId")}</label>
+            <label htmlFor="pay-company">
+              {t("platform.payments.field.companyId")}
+            </label>
             <input
               id="pay-company"
               type="text"
@@ -281,17 +401,23 @@ export function PaymentsView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="pay-invoice">{t("platform.payments.field.invoiceId")}</label>
+            <label htmlFor="pay-invoice">
+              {t("platform.payments.field.invoiceId")}
+            </label>
             <input
               id="pay-invoice"
               type="text"
               value={invoiceId}
               onChange={(event) => setInvoiceId(event.target.value)}
             />
-            <span className="muted">{t("platform.payments.field.invoiceIdHint")}</span>
+            <span className="muted">
+              {t("platform.payments.field.invoiceIdHint")}
+            </span>
           </div>
           <div className="field">
-            <label htmlFor="pay-amount">{t("platform.payments.field.amount")}</label>
+            <label htmlFor="pay-amount">
+              {t("platform.payments.field.amount")}
+            </label>
             {/* `type="text"`: `valueAsNumber` роҳи хомӯшро ба `float` мекушояд. */}
             <input
               id="pay-amount"
@@ -302,7 +428,9 @@ export function PaymentsView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="pay-cur">{t("platform.payments.field.currency")}</label>
+            <label htmlFor="pay-cur">
+              {t("platform.payments.field.currency")}
+            </label>
             <input
               id="pay-cur"
               type="text"
@@ -312,17 +440,23 @@ export function PaymentsView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="pay-external">{t("platform.payments.field.externalId")}</label>
+            <label htmlFor="pay-external">
+              {t("platform.payments.field.externalId")}
+            </label>
             <input
               id="pay-external"
               type="text"
               value={externalId}
               onChange={(event) => setExternalId(event.target.value)}
             />
-            <span className="muted">{t("platform.payments.field.externalIdHint")}</span>
+            <span className="muted">
+              {t("platform.payments.field.externalIdHint")}
+            </span>
           </div>
           <div className="field">
-            <label htmlFor="pay-reference">{t("platform.payments.field.reference")}</label>
+            <label htmlFor="pay-reference">
+              {t("platform.payments.field.reference")}
+            </label>
             <input
               id="pay-reference"
               type="text"
@@ -331,12 +465,16 @@ export function PaymentsView(): React.ReactElement {
             />
           </div>
           <div className="field">
-            <label htmlFor="pay-new-status">{t("platform.payments.field.status")}</label>
+            <label htmlFor="pay-new-status">
+              {t("platform.payments.field.status")}
+            </label>
             <select
               id="pay-new-status"
               value={payStatus}
               onChange={(event) =>
-                setPayStatus(event.target.value as (typeof RECORDABLE_STATUSES)[number])
+                setPayStatus(
+                  event.target.value as (typeof RECORDABLE_STATUSES)[number],
+                )
               }
             >
               {RECORDABLE_STATUSES.map((status) => (
@@ -353,7 +491,9 @@ export function PaymentsView(): React.ReactElement {
           */}
           {payStatus === "failed" ? (
             <div className="field">
-              <label htmlFor="pay-failure">{t("platform.payments.field.failureReason")}</label>
+              <label htmlFor="pay-failure">
+                {t("platform.payments.field.failureReason")}
+              </label>
               <input
                 id="pay-failure"
                 type="text"
@@ -363,12 +503,96 @@ export function PaymentsView(): React.ReactElement {
             </div>
           ) : null}
 
-          {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+          {mutation.error !== null ? (
+            <PlatformErrorView state={mutation.error} t={t} />
+          ) : null}
         </PlatformDialog>
       ) : null}
 
-      {mutation.successKey !== "" && !recording ? (
+      {action !== null ? (
+        <PlatformDialog
+          titleId="pay-action-title"
+          title={t(`platform.payments.dialog.${action.kind}`)}
+          footer={
+            <>
+              <button
+                type="button"
+                data-testid={`platform-payment-${action.kind}-submit`}
+                onClick={() => void submitAction()}
+                // Тасдиқ бадан НАДОРАД ва ҳеҷ гоҳ қулф намешавад; рад ва
+                // баргардонидан бе сабаб ҳатман 400 мегиранд — тугмаи ҳатман
+                // 400-гиранда аз тугмаи қулф бадтар аст.
+                disabled={
+                  mutation.busy ||
+                  (action.kind !== "confirm" && actionReason.trim() === "")
+                }
+              >
+                {mutation.busy
+                  ? t("platform.billing.saving")
+                  : t("platform.billing.action.submit")}
+              </button>
+              <button
+                type="button"
+                data-testid={`platform-payment-${action.kind}-cancel`}
+                onClick={() => setAction(null)}
+                disabled={mutation.busy}
+              >
+                {t("platform.billing.action.close")}
+              </button>
+            </>
+          }
+        >
+          {/*
+            Сатр АЙНАН номида мешавад: оператор аз ҷадвали чандсатра ба
+            диалог мегузарад ва бояд бидонад, кадом варақаро дар даст дорад.
+            `external_id` ин ҷо низ МАСКШУДА мемонад — диалог ҳамон экрани
+            муштарак аст.
+          */}
+          <p className="muted">
+            {action.row.company_name} · {action.row.amount}{" "}
+            {action.row.currency} · {maskTail(action.row.external_id)}
+          </p>
+
+          {action.kind === "confirm" ? (
+            // Диалоги тасдиқ майдон надорад, вале ошкоро мегӯяд, ки пас аз
+            // зеркунӣ бо ҳисобномаи муштарӣ ЧӢ мешавад.
+            <p className="notice">{t("platform.payments.confirmEffect")}</p>
+          ) : (
+            <div className="field">
+              <label htmlFor="pay-action-reason">
+                {t("platform.billing.field.reason")}
+              </label>
+              <textarea
+                id="pay-action-reason"
+                rows={3}
+                maxLength={255}
+                value={actionReason}
+                onChange={(event) => setActionReason(event.target.value)}
+              />
+              <span className="muted">
+                {action.kind === "reject"
+                  ? t("platform.payments.rejectReasonRequired")
+                  : t("platform.payments.refundReasonRequired")}
+              </span>
+            </div>
+          )}
+
+          {mutation.error !== null ? (
+            <PlatformErrorView state={mutation.error} t={t} />
+          ) : null}
+        </PlatformDialog>
+      ) : null}
+
+      {mutation.successKey !== "" && !recording && action === null ? (
         <p className="success">{t(mutation.successKey)}</p>
+      ) : null}
+      {/*
+        Хато берун аз диалог низ нишон дода мешавад: агар диалог пӯшида бошад
+        (масалан, амали дигар), оператор набояд хатои бесадо бигирад —
+        `PlatformErrorView` `request_id`-ро низ чоп мекунад.
+      */}
+      {mutation.error !== null && !recording && action === null ? (
+        <PlatformErrorView state={mutation.error} t={t} />
       ) : null}
 
       {error !== null ? <PlatformErrorView state={error} t={t} /> : null}
@@ -397,7 +621,9 @@ export function PaymentsView(): React.ReactElement {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td data-label={t("platform.payments.column.company")}>
-                    <Link href={`/companies/${row.company_id}`}>{row.company_name}</Link>
+                    <Link href={`/companies/${row.company_id}`}>
+                      {row.company_name}
+                    </Link>
                   </td>
                   <td data-label={t("platform.payments.column.invoice")}>
                     {row.invoice_number === ""
@@ -405,11 +631,18 @@ export function PaymentsView(): React.ReactElement {
                       : row.invoice_number}
                   </td>
                   <td data-label={t("platform.payments.column.provider")}>
-                    {platformStatusLabel(locale, "paymentProvider", row.provider)}
+                    {platformStatusLabel(
+                      locale,
+                      "paymentProvider",
+                      row.provider,
+                    )}
                     {row.provider === "manual" ? (
                       // Нишонаи МАТНӢ, на ранг: чопи сиёҳу сафед ва
                       // скринридер ҳамон огоҳиро мегиранд.
-                      <span className="badge" title={t("platform.payments.manualHint")}>
+                      <span
+                        className="badge"
+                        title={t("platform.payments.manualHint")}
+                      >
                         {t("platform.payments.manualBadge")}
                       </span>
                     ) : null}
@@ -418,17 +651,40 @@ export function PaymentsView(): React.ReactElement {
                   <td data-label={t("platform.payments.column.amount")}>
                     {row.amount} {row.currency}
                   </td>
-                  <td data-label={t("platform.payments.column.status")}>{platformStatusLabel(locale, "paymentStatus", row.status)}</td>
+                  <td data-label={t("platform.payments.column.status")}>
+                    {platformStatusLabel(locale, "paymentStatus", row.status)}
+                  </td>
                   {/*
                     `title` низ МАСКШУДА мемонад: гузоштани қимати пурра дар
                     он маскро бемаъно мекард — як ҳаракати муш кофӣ буд.
                   */}
-                  <td data-label={t("platform.payments.column.externalId")} title={t("platform.payments.externalIdMasked")}>
+                  <td
+                    data-label={t("platform.payments.column.externalId")}
+                    title={t("platform.payments.externalIdMasked")}
+                  >
                     {maskTail(row.external_id)}
                   </td>
-                  <td data-label={t("platform.payments.column.receivedAt")}>{orDash(formatDateTime(locale, row.received_at))}</td>
-                  <td data-label={t("platform.payments.column.failureReason")}>{orDash(row.failure_reason)}</td>
+                  <td data-label={t("platform.payments.column.receivedAt")}>
+                    {orDash(formatDateTime(locale, row.received_at))}
+                  </td>
+                  <td data-label={t("platform.payments.column.failureReason")}>
+                    {orDash(row.failure_reason)}
+                  </td>
                   <td data-label={t("platform.common.actions")}>
+                    {actionsFor(row.status).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        // `data-testid` ID-и САТРРО дар бар мегирад: як
+                        // саҳифа даҳҳо сатр дорад ва testid-и умумӣ дар
+                        // тест `getAllBy…`-и шикананда талаб мекард.
+                        data-testid={`platform-payment-${kind}-${row.id}`}
+                        disabled={mutation.busy}
+                        onClick={() => openAction(kind, row)}
+                      >
+                        {t(`platform.payments.action.${kind}`)}
+                      </button>
+                    ))}
                     <Link href={`/companies/${row.company_id}`}>
                       {t("platform.billing.openCompany")}
                     </Link>

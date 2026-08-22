@@ -69,6 +69,81 @@ class AllowedActionItemSerializer(serializers.Serializer):
     required_permission = serializers.CharField()
 
 
+class ProjectScopedPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
+    """FK-и ба доираи ЛОИҲАИ корбар маҳдудшуда, на танҳо ба ширкат.
+
+    *** ХАТОИ ВОҚЕӢ, КИ ИН СИНФ МЕБАНДАД ***
+
+    ``TenantPrimaryKeyRelatedField`` танҳо ``for_company`` мезанад. Барои
+    корбари ба ЯК лоиҳа маҳдуд ин маънои онро дошт, ки ӯ волиди лоиҳаи
+    БЕГОНАРО ҳамчун FK нишон дода метавонад — гарчанде ҳамон волидро дида
+    наметавонад.
+
+    Дар аудити мустақил чунин чен шуд::
+
+        GET  /finance/budgets/<буҷети лоиҳаи бегона>/       -> 404
+        POST /finance/budget-lines/ {"budget": <ҳамон буҷет>, "amount": …} -> 201
+        POST /finance/invoice-lines/ {"invoice": <ҳисобномаи бегона>, …}   -> 201
+        # ҳисобномаи лоиҳаи бегона аз 99.00 ба 100.00 расид
+
+    Яъне хондан баста буд ва НАВИШТАН кушода — ва натиҷаи навишт ба ҳисоби
+    молиявии лоиҳаи дигар меафтод.
+
+    *** ЧАРО 400, НА 404 ***
+
+    ID-и берун аз доира дар queryset НЕСТ, пас DRF онро ҳамчун ``invalid``
+    рад мекунад. Ин ҳамон рафторест, ки ``TenantPrimaryKeyRelatedField``
+    барои tenant дорад: мавҷудияти сатр фош намешавад, зеро ҷавоб бо ID-и
+    тамоман набуда ЯКХЕЛА аст.
+
+    ``project_field`` роҳи лоиҳа дар ҳамон модел аст (``project_id``,
+    ``building__project_id``, ``budget__project_id`` ва ғ.).
+    ``nullable=True`` барои моделҳое, ки лоиҳаи ихтиёрӣ доранд: сатри бе
+    лоиҳа умумиширкатист ва барои ҳама дастрас мемонад.
+    """
+
+    def __init__(
+        self, model, *, project_field: str = "project_id", nullable: bool = False, **kwargs
+    ):
+        self._model = model
+        self._project_field = project_field
+        self._nullable = nullable
+        kwargs.setdefault("queryset", model._default_manager.none())
+        super().__init__(**kwargs)
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        from apps.permissions.services import authz
+
+        request = self.context.get("request")
+        company = getattr(request, "company", None) if request else None
+        manager = self._model.objects
+        queryset = (
+            manager.for_company(company)
+            if company is not None and hasattr(manager, "for_company")
+            else manager.all()
+        )
+
+        membership = getattr(request, "membership", None) if request else None
+        scope = authz.project_scope_ids(membership)
+        if scope is None:
+            return queryset
+
+        condition = authz.project_scope_q(scope, self._project_field)
+        if self._nullable:
+            # Роҳи `__isnull` аз худи майдон сохта мешавад: `warehouse__project_id`
+            # -> `warehouse__project__isnull`. Ҳамон намунаи
+            # `ProjectScopedViewSetMixin`.
+            base = (
+                self._project_field[:-3]
+                if self._project_field.endswith("_id")
+                else self._project_field
+            )
+            condition = condition | Q(**{f"{base}__isnull": True})
+        return queryset.filter(condition)
+
+
 class TenantPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
     """A PK related field scoped to ``request.company``.
 

@@ -557,53 +557,55 @@ export function DocumentList({
       {loading ? (
         <Loading />
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.title")}</th>
-              <th>{t("field.docType")}</th>
-              <th>{t("field.size")}</th>
-              <th>{t("field.createdAt")}</th>
-              <th>{t("common.actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  {item.title || item.original_filename}{" "}
-                  {item.is_confidential && (
-                    <span style={{ ...BADGE, background: "#7c3aed" }}>
-                      {t("document.confidential")}
-                    </span>
-                  )}
-                </td>
-                <td>{t(`attachmentDocType.${item.doc_type}`)}</td>
-                <td>{formatSize(locale, item.size)}</td>
-                <td>{formatDateTime(locale, item.created_at)}</td>
-                <td>
-                  <div className="row" style={{ gap: 6 }}>
-                    <button type="button" onClick={() => void onDownload(item.id)}>
-                      {t("common.download")}
-                    </button>
-                    {canDelete && (
-                      <button type="button" onClick={() => void onDelete(item.id)} disabled={busy}>
-                        {t("common.delete")}
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {items.length === 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={5} className="muted">
-                  {t("common.empty")}
-                </td>
+                <th>{t("field.title")}</th>
+                <th>{t("field.docType")}</th>
+                <th>{t("field.size")}</th>
+                <th>{t("field.createdAt")}</th>
+                <th>{t("common.actions")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    {item.title || item.original_filename}{" "}
+                    {item.is_confidential && (
+                      <span style={{ ...BADGE, background: "#7c3aed" }}>
+                        {t("document.confidential")}
+                      </span>
+                    )}
+                  </td>
+                  <td>{t(`attachmentDocType.${item.doc_type}`)}</td>
+                  <td>{formatSize(locale, item.size)}</td>
+                  <td>{formatDateTime(locale, item.created_at)}</td>
+                  <td>
+                    <div className="row" style={{ gap: 6 }}>
+                      <button type="button" onClick={() => void onDownload(item.id)}>
+                        {t("common.download")}
+                      </button>
+                      {canDelete && (
+                        <button type="button" onClick={() => void onDelete(item.id)} disabled={busy}>
+                          {t("common.delete")}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {items.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="muted">
+                    {t("common.empty")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

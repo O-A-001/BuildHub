@@ -21,6 +21,7 @@ import {
 import { deferred, paginated } from "../../../../components/__tests__/_harness/stubs";
 import {
   DEFAULT_PAGE_SIZE,
+  countActiveFilters,
   useCrmList,
   type CrmListRequest,
 } from "../hooks/useCrmList";
@@ -42,6 +43,15 @@ type LeadFilters = {
 };
 
 const DEFAULTS: LeadFilters = { status: "", search: "", is_hot: false };
+
+/**
+ * Ҳамон шакли ВОҚЕИИ рӯйхатҳои CRM: `ordering` дар ҳамон объекти `defaults`
+ * менишинад (ниг. `features/crm/leads/constants.ts`, `contacts/constants.ts`,
+ * `activities/constants.ts`), зеро он низ бояд дар URL бошад.
+ */
+type SortedLeadFilters = LeadFilters & { ordering: string };
+
+const SORTED_DEFAULTS: SortedLeadFilters = { ...DEFAULTS, ordering: "" };
 
 function row(id: string, name = `Сатр ${id}`): Row {
   return { id, name };
@@ -72,6 +82,60 @@ function renderList(api: Recorder, enabled = true) {
     useCrmList<Row, LeadFilters>({ defaults: DEFAULTS, fetch: api.fetch, enabled })
   );
 }
+
+function renderSortedList() {
+  return renderHook(() =>
+    useCrmList<Row, SortedLeadFilters>({
+      defaults: SORTED_DEFAULTS,
+      fetch: () => Promise.resolve(paginated<Row>([], 0)),
+    })
+  );
+}
+
+describe("useCrmList — ҷобаҷокунӣ ФИЛТР НЕСТ", () => {
+  beforeEach(() => {
+    resetNavigation("/crm/leads");
+  });
+
+  // *** КОНТРОЛИ МАНФӢ ***
+  // Пеш аз ислоҳ ин тест меафтод: `hasActiveFilters` `true` мешуд ва саҳифаи
+  // `/crm/leads` ҳолати «филтр ҳамаро бурид»-ро нишон дода, тугмаи «Лид нав»-ро
+  // пинҳон мекард (`crm/leads/page.tsx:459`).
+  it("`ordering` ба `hasActiveFilters` ҲИСОБ НАМЕШАВАД", async () => {
+    setTestLocation("/crm/leads?ordering=-created_at");
+    const { result } = renderSortedList();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.filters.ordering).toBe("-created_at");
+    expect(result.current.hasActiveFilters).toBe(false);
+    expect(countActiveFilters(result.current.filters, SORTED_DEFAULTS)).toBe(0);
+  });
+
+  it("клик ба сарсутун ҳолати «филтр фаъол»-ро намесозад", async () => {
+    const { result } = renderSortedList();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasActiveFilters).toBe(false);
+
+    await act(async () => {
+      result.current.setFilters({ ordering: "amount" } as Partial<SortedLeadFilters>);
+    });
+
+    await waitFor(() => expect(result.current.filters.ordering).toBe("amount"));
+    expect(currentUrl()).toBe("/crm/leads?ordering=amount");
+    expect(result.current.hasActiveFilters).toBe(false);
+  });
+
+  // Муҳофиз аз «сабзи арзон»: ислоҳ набояд филтри ВОҚЕИРО хомӯш кунад.
+  it("филтри ВОҚЕӢ дар паҳлӯи ҷобаҷокунӣ ҳамоно ҳисоб мешавад", async () => {
+    setTestLocation("/crm/leads?ordering=-created_at&status=qualified");
+    const { result } = renderSortedList();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasActiveFilters).toBe(true);
+    expect(countActiveFilters(result.current.filters, SORTED_DEFAULTS)).toBe(1);
+  });
+});
 
 describe("useCrmList — дархости ибтидоӣ", () => {
   beforeEach(() => {

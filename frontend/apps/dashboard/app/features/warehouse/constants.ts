@@ -317,3 +317,53 @@ export function dateText(value: string | null | undefined, fallback = "—"): st
 export function shortId(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;
 }
+
+// =============================================================================
+// Ҳалли ном аз рӯи ID (ба ҷои порчаи hex)
+// =============================================================================
+//
+// *** ЧАРО ДАР КЛИЕНТ ***
+// `StockItemSerializer`, `GoodsReceiptSerializer` ва ғайра ТАНҲО UUID-и хом
+// медиҳанд — майдони `material_name`/`warehouse_name` дар backend НЕСТ
+// (бо API-и зинда санҷида шуд). То он даме ки serializer номро надиҳад,
+// саҳифа рӯйхати каталогро, ки аллакай барои филтрҳо бор мешавад, ҳамчун
+// луғати id→ном истифода мебарад.
+//
+// `shortId()` ҳамчун FALLBACK мемонад — на роҳи асосӣ.
+
+/**
+ * Луғати id→матн месозад ва функсияи ҳалро бармегардонад.
+ * Агар сабт наёбад — `shortId()`, то корбар ҳеҷ набошад ҳам чизе бинад.
+ */
+export function nameResolver<T extends { id: string }>(
+  rows: readonly T[],
+  label: (row: T) => string
+): (id: string | null | undefined) => string {
+  const map = new Map<string, string>();
+  for (const row of rows) map.set(row.id, label(row));
+  return (id) => {
+    if (id === null || id === undefined || id === "") return "—";
+    const found = map.get(id);
+    return found === undefined || found === "" ? shortId(id) : found;
+  };
+}
+
+/** «SKU — Ном» барои мавод. */
+export function materialLabel(row: { sku: string; name: string }): string {
+  return row.sku === "" ? row.name : `${row.sku} — ${row.name}`;
+}
+
+/** «Код — Ном» барои анбор. */
+export function warehouseLabel(row: { code: string; name: string }): string {
+  return row.code === "" ? row.name : `${row.code} — ${row.name}`;
+}
+
+/** Коди воҳид. */
+export function unitLabel(row: { code: string; name: string }): string {
+  return row.code === "" ? row.name : row.code;
+}
+
+/** Номи намоишии таъминкунанда — `display_name` бартарӣ дорад. */
+export function supplierLabel(row: { display_name: string; legal_name: string }): string {
+  return row.display_name === "" ? row.legal_name : row.display_name;
+}

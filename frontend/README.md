@@ -1,16 +1,21 @@
 # BuildHub Frontend (Next.js monorepo)
 
-npm workspaces. Next.js 14 (App Router) · React 18 · TypeScript.
+npm workspaces. Next.js 15.5.21 (App Router) · React · TypeScript.
+
+Four apps, **354 pages** in total (measured 2026-08-19).
 
 ## Layout
 
 ```
 apps/
-  dashboard/        real, runnable company dashboard (login, company-select, dashboard,
-                    members, branches, audit; tg/ru i18n; permission-aware nav)
-  customer-portal/  minimal runnable shell (Phase 2+)
-  public-site/      minimal runnable shell (Phase 2+)
-  super-admin/      minimal runnable shell (Phase 2+)
+  dashboard/        main company app - 288 pages (CRM, properties, construction,
+                    procurement, warehouse, equipment, finance, workforce, portal staff,
+                    executive, documents, notifications, integrations, settings, field)
+  customer-portal/  buyer account - 26 pages (contract, installments, payments,
+                    progress, handover, warranty, requests)
+  public-site/      per-tenant public website - 23 pages (catalogue, unit detail, CMS, contact)
+  super-admin/      platform console - 17 pages (dashboard, companies, plans, subscriptions,
+                    invoices, payments, usage, analytics, operations, support sessions, audit)
 packages/
   types/            shared API types (mirrors backend)
   api-client/       fetch client: error-envelope parsing, request_id, one-shot refresh
@@ -35,8 +40,7 @@ npm run test             # vitest (i18n / error mapping)
 ## Notes
 
 - Workspace packages are consumed as TS source via `transpilePackages` (no separate build).
-- The dashboard is the fully-implemented app; the other three are minimal shells that share the
-  same `/api/v1` backend and packages — real screens land in later phases
-  (see `09-frontend/screens-catalog.md`).
+- All four apps are implemented and share the same `/api/v1` backend and packages.
+  The dashboard is the largest by far; the other three are narrower by design, not unfinished.
 - Permission gating in the UI is **defense-in-depth only**; the server re-authorizes every request.
 - `NEXT_PUBLIC_API_BASE_URL` points the client at the backend.

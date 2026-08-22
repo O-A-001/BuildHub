@@ -35,13 +35,14 @@ from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_change_order
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
 from .serializers_change_order import (
     ChangeOrderCreateSerializer,
@@ -73,9 +74,13 @@ _CHANGE_ORDER_CRUD_PERMISSIONS: dict[str, str] = {
 }
 
 
-class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ChangeOrderViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Фармоиши тағйирот: CRUD-и draft + lifecycle + ТАТБИҚ."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ChangeOrder.objects.select_related("project", "contract", "requested_by", "approved_by")
         .prefetch_related("lines", "impacts")
@@ -87,6 +92,10 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "contract", "change_type", "currency"]
     search_fields = ["number", "title", "reason"]
     ordering_fields = ["number", "status", "cost_impact", "effective_date", "created_at"]
@@ -134,7 +143,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(change_order))
+        rendered = json_safe(self._render(change_order))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -156,7 +165,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(tags=["finance-change-orders"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -183,7 +192,7 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(
         tags=["finance-change-orders"],
@@ -265,18 +274,22 @@ class ChangeOrderViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mode
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(self._render(change_order)))
+        return Response(json_safe(self._render(change_order)))
 
     @extend_schema(tags=["finance-change-orders"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: таъсир + буҷети аслӣ/ҷорӣ."""
-        return Response(safe_json(services_change_order.change_order_summary(self.get_object())))
+        return Response(json_safe(services_change_order.change_order_summary(self.get_object())))
 
 
-class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ChangeOrderLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои CO: mutation танҳо дар ``draft``; ``amount`` СЕРВЕР-ҳисоб."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "change_order__project_id"
     queryset = ChangeOrderLine.objects.select_related("change_order", "cost_code", "wbs_node").all()
     serializer_class = ChangeOrderLineSerializer
     detail_serializer_class = ChangeOrderLineSerializer
@@ -285,6 +298,10 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CHANGE_ORDER_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["change_order", "cost_code", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -317,7 +334,7 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -338,7 +355,7 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-change-orders"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -353,6 +370,7 @@ class ChangeOrderLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
 
 class ChangeOrderImpactViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -360,6 +378,8 @@ class ChangeOrderImpactViewSet(
 ):
     """Реестри таъсирҳо — ПУРРА хонданӣ (ниг. шарҳи модул)."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "change_order__project_id"
     queryset = ChangeOrderImpact.objects.select_related("change_order").all()
     serializer_class = ChangeOrderImpactSerializer
     detail_serializer_class = ChangeOrderImpactSerializer
@@ -372,6 +392,10 @@ class ChangeOrderImpactViewSet(
         "retrieve": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["change_order", "target_type", "target_id"]
     ordering_fields = ["applied_at", "created_at"]
     ordering = ["applied_at", "created_at"]

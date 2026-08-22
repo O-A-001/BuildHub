@@ -44,7 +44,7 @@ from rest_framework.response import Response
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.throttling import ApiKeyScopedRateThrottle, ThrottleScope
 from apps.crm import services_contacts, services_leads
 from apps.crm.models import CRMContact, CRMHistorySource, Lead, LeadStatusHistory, Opportunity
@@ -80,6 +80,7 @@ from .serializers_ext import (
 __all__ = [
     "ExtApiViewSet",
     "ExtBuildingViewSet",
+    "ExtCompanyWideViewSet",
     "ExtContactViewSet",
     "ExtCustomerViewSet",
     "ExtDealViewSet",
@@ -98,16 +99,57 @@ EXT_TAG = "Integrations API"
 _ALWAYS_ALLOWED_PARAMS: frozenset[str] = frozenset({"limit", "cursor", "format"})
 
 
-class ExtApiViewSet(RateLimitHeadersMixin, TenantScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
+class ExtApiViewSet(
+    RateLimitHeadersMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+    viewsets.ReadOnlyModelViewSet,
+):
     """Асоси ҳар ресурси сарҳади берунӣ.
 
-    Панҷ чиз ҳамеша ҳамроҳанд ва зерсинф онҳоро фаромӯш карда наметавонад:
+    Шаш чиз ҳамеша ҳамроҳанд ва зерсинф онҳоро фаромӯш карда наметавонад:
     дарвозаи scope, throttle-и per-калид, сарлавҳаҳои ``RateLimit-*``,
-    пагинатсияи КУРСОРӢ ва рад кардани параметри НОМАЪЛУМ.
+    пагинатсияи КУРСОРӢ, рад кардани параметри НОМАЪЛУМ ва — аз ин тағйир —
+    доираи ЛОИҲАи узвияти калид.
     ``authentication_classes`` қасдан эълон НАМЕШАВАД: рӯйхати умумии
     ``DEFAULT_AUTHENTICATION_CLASSES`` ҳам JWT-ро дорад ва ҳам калидро, вале
     ``HasApiKeyScope`` дархости бе калидро ҳамон ҷо рад мекунад — яъне
     дарвоза ЯК ҷост, на ду.
+
+    *** КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН СИНФ МЕБАНДАД ***
+
+    Калиди API ба УЗВИЯТ баста мешавад (``ApiKey.membership``) ва §W2-C
+    аллакай талаб мекунад, ки калид аз соҳиби худ пурқувваттар набошад —
+    ``HasApiKeyScope`` иҷозатҳои ҲОЗИРАи ҳамон узвиятро месанҷад. Вале доираи
+    ЛОИҲАи ҳамон узвият сарфи назар мешуд: ``ExtApiViewSet`` танҳо
+    ``TenantScopedViewSetMixin`` дошт ва дар тамоми ``views_ext.py`` /
+    ``views_ext_ops.py`` ягон ``ProjectScopedViewSetMixin`` набуд.
+
+    Дар стеки зинда бо корбари ба ЯК лоиҳа маҳдуд чунин чен шуд::
+
+        POST /api/v1/integrations/api-keys/ {"scopes": [...]}  -> 201
+        GET  /api/ext/v1/projects/           -> 4  ['HR221872','QALIM3','QALIM2','QA164616']
+        GET  /api/ext/v1/finance/invoices/   -> 13
+        GET  /api/ext/v1/construction/tasks/ -> 32
+        # ҳамон корбар, ҳамон дам, бо JWT:
+        GET  /api/v1/projects/               -> 1  ['HR221872']
+
+    Яъне сарҳади ОММАВӢ аз сарҳади дохилӣ КУШОДАТАР буд ва як ``POST``-и
+    сохтани калид тамоми қабати доираро як қадам паҳлӯ мекард.
+
+    *** ҚАРОРДОДИ ЗЕРСИНФ ***
+
+    Ҳар ресурс ``project_scope_field``-и ХУДРО эълон мекунад — пешфарз НЕСТ
+    ва ``ProjectScopedViewSetMixin`` эълоннашударо ``ImproperlyConfigured``
+    мекунад ҳангоми АВВАЛИН дархост. Ресурсе, ки воқеан роҳи лоиҳа надорад
+    (феҳристи умумиширкатӣ), аз ``ExtCompanyWideViewSet`` мерос мегирад ва
+    сабабро дар docstring-и худ менависад — «фаромӯш кардан» ва «қарори
+    асоснок» бо як нигоҳ фарқ мекунанд.
+
+    Роҳи ҳар ресурс АЙНАН ҳамон роҳест, ки endpoint-и ДОХИЛИИ ҳамон модел
+    истифода мебарад. Ин қасдан аст: ду роҳи гуногун барои як ҷадвал маънои
+    онро дошт, ки як сарҳад сатреро мебинад, ки дигаре намебинад — ва маҳз
+    ҳамин фарқ камбудии ҳозира буд.
     """
 
     permission_classes = [HasApiKeyScope]
@@ -166,6 +208,37 @@ class ExtApiViewSet(RateLimitHeadersMixin, TenantScopedViewSetMixin, viewsets.Re
             )
 
 
+class ExtCompanyWideViewSet(ExtApiViewSet):
+    """Ресурси УМУМИШИРКАТӢ — доираи лоиҳа НАМЕГИРАД.
+
+    *** ЧАРО ИН СИНФ ВУҶУД ДОРАД ***
+
+    ``ProjectScopedViewSetMixin`` пешфарз надорад ва ин дуруст аст: ҷадвале,
+    ки роҳи лоиҳа дорад, набояд онро фаромӯш кунад. Вале як қисми ресурсҳо
+    роҳи лоиҳа УМУМАН надоранд — феҳристи таъминкунандагон, дафтари контакт,
+    рӯйхати кормандон. Барои онҳо ягона роҳи «эълон» гузоштани
+    ``project_scope_field``-и сохта мебуд (масалан ``company_id``), ки
+    филтри бемаъно месохт ва хонандаро гумроҳ мекард.
+
+    Аз ин рӯ рад кардани доира ОШКОР аст: зерсинф аз ин синф мерос мегирад ва
+    сабабро дар docstring-и ХУДАШ менависад. Ҳамон тарзи фикри
+    ``tests/test_tenant_scope_contract.py``: истисно иҷозат аст, вале танҳо
+    ҳамчун сатри НОМБАРШУДА, на ҳамчун хомӯшӣ.
+
+    Санҷиши қарордод дар ``tests/test_ext_api_project_scope.py`` меистад: он
+    ҳар ресурси ``/api/ext/v1/`` -ро мешуморад ва талаб мекунад, ки ё
+    ``project_scope_field`` дошта бошад, ё дар рӯйхати ОШКОРи ресурсҳои
+    умумиширкатӣ бошад. Ресурси НАВи фаромӯшшуда тестро месӯзонад.
+    """
+
+    #: Ошкоро ``None``: ин ҷадвал роҳи лоиҳа надорад.
+    project_scope_field = None
+
+    def project_scope_condition(self):
+        """Бе филтр — вале маҳз ин ҷо, на бо пешфарзи хомӯши синфи асосӣ."""
+        return None
+
+
 # =============================================================================
 # projects.read
 # =============================================================================
@@ -184,6 +257,10 @@ class ExtProjectViewSet(ExtApiViewSet):
     ошкор кор мекунад.
     """
 
+    #: Дар ҷадвали ХУДИ лоиҳа роҳ калиди ибтидоист — ҳамон қарори
+    #: ``ProjectViewSet.project_scope_field = "id"``.
+    project_scope_field = "id"
+
     queryset = Project.objects.all()
     serializer_class = ExtProjectSerializer
     required_scopes: ClassVar[tuple[str, ...]] = (ApiScope.PROJECTS_READ,)
@@ -196,6 +273,10 @@ class ExtProjectViewSet(ExtApiViewSet):
 @extend_schema(tags=[EXT_TAG])
 class ExtBuildingViewSet(ExtApiViewSet):
     """``GET /buildings/`` ва ``/buildings/{id}/`` — ``properties.read``."""
+
+    #: ``BuildingViewSet``-и дохилӣ. ``Building.project`` FK-и ҲАТМист —
+    #: бинои «беруни лоиҳа» вуҷуд надорад, пас ``nullable`` намемонад.
+    project_scope_field = "project_id"
 
     queryset = Building.objects.all()
     serializer_class = ExtBuildingSerializer
@@ -217,6 +298,10 @@ class ExtUnitViewSet(ExtApiViewSet):
     дархост бо тест муҳофизат мешавад, на бо эҳтиёткории «ба ҳар ҳол».
     """
 
+    #: ҲАМОН роҳи ``UnitViewSet``-и дохилӣ: аз ``building``-и СОХТОРӢ, на аз
+    #: сутуни денормализатсияшудаи ``Unit.project``.
+    project_scope_field = "building__project_id"
+
     queryset = Unit.objects.all()
     serializer_class = ExtUnitSerializer
     required_scopes: ClassVar[tuple[str, ...]] = (ApiScope.PROPERTIES_READ,)
@@ -227,8 +312,15 @@ class ExtUnitViewSet(ExtApiViewSet):
 # crm.read / crm.write
 # =============================================================================
 @extend_schema(tags=[EXT_TAG])
-class ExtContactViewSet(ExtApiViewSet):
-    """``GET /crm/contacts/`` ва ``/crm/contacts/{id}/`` — ``crm.read``."""
+class ExtContactViewSet(ExtCompanyWideViewSet):
+    """``GET /crm/contacts/`` ва ``/crm/contacts/{id}/`` — ``crm.read``.
+
+    ДОИРАИ ЛОИҲА НАМЕГИРАД. ``CRMContact`` майдони лоиҳа надорад ва дафтари
+    тамос дар сатҳи ШИРКАТ нигоҳ дошта мешавад: як харидор метавонад дар се
+    лоиҳа объект бинад ва як контакт барои ҳамаи онҳо аст. Endpoint-и ДОХИЛИИ
+    ҳамон модел (``CRMContactViewSet``) низ доира надорад — сарҳади берунӣ аз
+    дохилӣ кушодатар намешавад.
+    """
 
     queryset = CRMContact.objects.all()
     serializer_class = ExtContactSerializer
@@ -237,8 +329,17 @@ class ExtContactViewSet(ExtApiViewSet):
 
 
 @extend_schema(tags=[EXT_TAG])
-class ExtDealViewSet(ExtApiViewSet):
-    """``GET /crm/deals/`` ва ``/crm/deals/{id}/`` — ``crm.read``."""
+class ExtDealViewSet(ExtCompanyWideViewSet):
+    """``GET /crm/deals/`` ва ``/crm/deals/{id}/`` — ``crm.read``.
+
+    ДОИРАИ ЛОИҲА НАМЕГИРАД. ``Opportunity.primary_project`` вуҷуд дорад, вале
+    он ``null=True`` ва ИХТИЁРист — «лоиҳаи асосии таваҷҷуҳ», на мансубият;
+    муштарӣ метавонад ҳамзамон ду лоиҳаро баррасӣ кунад
+    (``UnitInterest``-и бисёр-ба-як) ё ҳанӯз ҳеҷ кадомро интихоб накарда
+    бошад. Филтр аз рӯи он воронкаро барои ҳар кас ғайр аз соҳиб холӣ
+    мекард. Endpoint-и ДОХИЛИИ ҳамон модел (``OpportunityViewSet``) низ
+    доира надорад — сарҳади берунӣ аз дохилӣ кушодатар намешавад.
+    """
 
     queryset = Opportunity.objects.all()
     serializer_class = ExtDealSerializer
@@ -247,8 +348,14 @@ class ExtDealViewSet(ExtApiViewSet):
 
 
 @extend_schema(tags=[EXT_TAG])
-class ExtLeadViewSet(ExtApiViewSet):
+class ExtLeadViewSet(ExtCompanyWideViewSet):
     """``/crm/leads/`` — ягона ресурси НАВИШТи ``§W1-A``.
+
+    ДОИРАИ ЛОИҲА НАМЕГИРАД. ``Lead.preferred_project`` майдони ХОҲИШи
+    муштарист (``null=True``), на мансубият: lead-и «ҳанӯз намедонам кадом
+    лоиҳа» ҳолати МУҚАРРАРӢ аст ва филтр кардани он тамоми воронкаро барои
+    ҳар кас ғайр аз соҳиб холӣ мекард. ``LeadViewSet``-и дохилӣ низ доира
+    надорад.
 
     *** ЧАРО МАҲЗ САХТАНИ LEAD ***
 
@@ -437,8 +544,13 @@ class ExtLeadViewSet(ExtApiViewSet):
 # customers.read
 # =============================================================================
 @extend_schema(tags=[EXT_TAG])
-class ExtCustomerViewSet(ExtApiViewSet):
+class ExtCustomerViewSet(ExtCompanyWideViewSet):
     """``GET /customers/`` ва ``/customers/{id}/`` — ``customers.read``.
+
+    ДОИРАИ ЛОИҲА НАМЕГИРАД. ``CustomerProfile`` майдони лоиҳа надорад: як
+    харидор метавонад дар чанд лоиҳа моликият дошта бошад ва алоқаи ӯ ба
+    лоиҳа тавассути ``CustomerProperty`` меравад. Ҳамон қарори
+    ``portal``-и дохилӣ.
 
     ``select_related("contact")`` ин ҷо ВОҚЕАН лозим аст (бар хилофи
     ``ExtUnitViewSet``): ``display_name``/``primary_phone``/``email`` хосиятҳои

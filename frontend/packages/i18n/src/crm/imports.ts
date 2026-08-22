@@ -53,6 +53,16 @@ const ENTRIES: Readonly<Record<string, Triple>> = {
     "Загрузите файл — строки проверяются до записи",
     "Upload a file — rows are validated before anything is saved",
   ],
+  "crm.imports.emptyFiltered": [
+    "Бо ин филтрҳо воридот ёфт нашуд",
+    "По этим фильтрам импортов нет",
+    "No imports match these filters",
+  ],
+  "crm.imports.emptyFilteredHint": [
+    "Ҳолат ё доманаро тағйир диҳед — таърих дар ҷояш аст",
+    "Измените статус или домен — история никуда не пропала",
+    "Change the status or the target — the history is still there",
+  ],
 
   // --- қадамҳо ---
   "crm.imports.step.target": ["Навъи маълумот", "Тип данных", "Data type"],
@@ -338,6 +348,16 @@ const ENTRIES: Readonly<Record<string, Triple>> = {
     "Домен ва форматро интихоб кунед ва содиротро оғоз кунед",
     "Выберите домен и формат и запустите экспорт",
     "Choose a domain and a format, then start the export",
+  ],
+  "crm.imports.export.emptyFiltered": [
+    "Бо ин филтрҳо содирот ёфт нашуд",
+    "По этим фильтрам экспортов нет",
+    "No exports match these filters",
+  ],
+  "crm.imports.export.emptyFilteredHint": [
+    "Ҳолат ё доманаро тағйир диҳед — таърих дар ҷояш аст",
+    "Измените статус или домен — история никуда не пропала",
+    "Change the status or the target — the history is still there",
   ],
   "crm.imports.export.target": ["Чиро содир мекунед", "Что экспортируете", "What are you exporting"],
   "crm.imports.export.target.contacts": ["Контактҳо", "Контакты", "Contacts"],

@@ -40,6 +40,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.security]
 PORTAL_ACTIVATE = "/api/v1/portal/auth/activate/"
 PORTAL_PROGRESS = "/api/v1/portal/progress/"
 PORTAL_PROPERTIES = "/api/v1/portal/properties/"
+PORTAL_ME = "/api/v1/portal/me/"
 STAFF_PUBLICATIONS = "/api/v1/customers/progress-publications/"
 PASSWORD = "Str0ng-Passw0rd!"
 
@@ -496,6 +497,123 @@ def test_property_progress_action_is_scoped_to_the_owner(make_company, api):
     # Объекти каси дигар -> 404 (mixin), на 403.
     theirs = _portal_client(company, stranger).get(f"{PORTAL_PROPERTIES}{link.pk}/progress/")
     assert theirs.status_code == 404
+
+
+# =============================================================================
+# 3-бис. ЗАБОНИ ҶАВОБ = ЗАБОНИ ПРОФИЛ (ягона сарчашма)
+# =============================================================================
+#
+# *** ЧАРО ИН БАХШ ДАР ҲАМИН ФАЙЛ АСТ ***
+# Пешрафт ягона сарҳади порталест, ки матни ТАРҶУМАШАВАНДА бармегардонад
+# (``translations`` -и snapshot). Бинобар ин маҳз ин ҷо савол ҷавоб мегирад:
+# «вақте харидор забонро иваз мекунад, ҷавоби API ҳам иваз мешавад?».
+#
+# *** САРЧАШМА ЯГОНА АСТ: ``CustomerProfile.preferred_language`` ***
+# ``views_portal_progress._row`` ва ``views_portal_property.progress`` ҳарду
+# ҳамин майдонро мехонанд. ``?locale=`` дар портал ҚАСДАН НЕСТ ва
+# ``apps.common.locale.resolve_locale`` ин ҷо ҶОРӢ НАШУД — сабабҳо:
+#
+# 1. Он ``user.preferred_language`` (модели ``accounts.User``)-ро мехонад,
+#    ҳол он ки интихоби харидор дар сутуни ТАМОМАН ДИГАР
+#    (``portal.CustomerProfile.preferred_language``) нигоҳ дошта мешавад.
+#    Ҷорӣ кардани он ин ҷо майдони НОДУРУСТро хомӯшона мехонд.
+# 2. Барои dashboard зинаи ``?locale=`` ҲАТМИСТ, зеро забони он ба профил
+#    ҳеҷ гоҳ намерасад (ниг. docstring-и ``common/locale.py``). Дар портал
+#    маҳз ҳамин сӯрох баста шуд: интихобкунаки сарлавҳа акнун
+#    ``PATCH /portal/me/`` мефиристад. Илова кардани ``?locale=`` ба ин ҷо
+#    сарчашмаи ДУЮМ месохт, ки метавонад бо аввал ихтилоф кунад — маҳз ҳамон
+#    ҷудошавии «экран русӣ, маълумот тоҷикӣ», ки ин мавҷ онро мебандад.
+def _bilingual_publication(company, project, owner):
+    """Нашр бо матни ТОҶИКӢ ва РУСӢ — то интихоби забон маъно дошта бошад."""
+    publication = _publication(company, project, owner)
+    services_progress.set_translation(
+        publication=publication,
+        locale="ru",
+        summary="Работы продолжаются",
+        body="Стены третьего этажа возведены.",
+        actor=owner,
+    )
+    return services_progress.publication_queryset().get(pk=publication.pk)
+
+
+def _buyer_with_progress(company, owner, api):
+    project, _building, unit = _tree(company)
+    _snapshot(company, project)
+    customer = _customer(company, owner, email="a@example.com", phone="992446006161")
+    _link(company, customer, unit, owner)
+    _activate(api, company, customer, owner)
+    _publish(_bilingual_publication(company, project, owner), owner)
+    return customer
+
+
+def test_the_portal_answers_in_the_language_the_customer_switched_to(make_company, api):
+    """Ивази забон дар портал ба ҶАВОБИ API низ мегузарад."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    customer = _buyer_with_progress(company, owner, api)
+    client = _portal_client(company, customer)
+
+    before = client.get(PORTAL_PROGRESS).data["results"][0]
+    assert before["locale"] == "tg"
+    assert before["summary"] == "Кор идома дорад"
+
+    switch = client.patch(PORTAL_ME, {"preferred_language": "ru"}, format="json")
+    assert switch.status_code == 200, switch.content
+    assert switch.data["preferred_language"] == "ru"
+    customer.refresh_from_db()
+    assert customer.preferred_language == "ru"
+
+    after = client.get(PORTAL_PROGRESS).data["results"][0]
+    assert after["locale"] == "ru"
+    assert after["summary"] == "Работы продолжаются"
+    assert after["body"] == "Стены третьего этажа возведены."
+
+
+def test_the_switched_language_comes_back_in_a_brand_new_session(make_company, api):
+    """«Reload» — сессияи НАВ, бе ҳеҷ ҳолати маҳаллӣ.
+
+    Ин ҷо маҳз ваъдаи ``customerPortal.profile.languageHint`` санҷида мешавад:
+    «Забон дар ҳамаи дастгоҳҳои шумо нигоҳ дошта мешавад». Агар интихоб танҳо
+    дар ``localStorage``-и браузер мемонд, ин тест тоҷикӣ мегирифт.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    customer = _buyer_with_progress(company, owner, api)
+    first = _portal_client(company, customer)
+    assert first.patch(PORTAL_ME, {"preferred_language": "en"}, format="json").status_code == 200
+
+    # Токени НАВ, клиенти НАВ — ҳеҷ чиз аз дархости пешин намемонад.
+    reloaded = _portal_client(company, customer)
+    assert reloaded.get(PORTAL_ME).data["preferred_language"] == "en"
+    # Матни англисӣ нест, бинобар ин ҷавоб ба забони пешфарзи нашр мефарояд —
+    # вале ин ФАРОВАРД аст, на забони кӯҳнаи профил.
+    assert reloaded.get(PORTAL_PROGRESS).data["results"][0]["locale"] == "tg"
+
+
+def test_an_unknown_language_is_rejected_on_write_instead_of_falling_back(make_company, api):
+    """Навишт locale-и ношиносро РАД мекунад (400), на хомӯшона мефарояд.
+
+    Хониш ва навишт ду сарҳади ГУНОГУНанд. Ҳангоми ХОНИШ фароварди ором
+    дуруст аст — ҷадвали тарҷума статикист ва саҳифаро шикастан лозим нест.
+    Ҳангоми НАВИШТ баръакс: агар ``zz``-ро қабул карда, ба ҷои он ``tg``
+    нависем, харидор «Русӣ»-ро интихоб мекунад ва мо чизи дигарро нигоҳ
+    медорем — ва ӯ инро ҳеҷ гоҳ намефаҳмад.
+
+    ``ru-RU`` низ рад мешавад ва ин ҚАСДАН аст: ``normalize_locale`` онро ба
+    ``ru`` табдил дода метавонист, вале он гоҳ сервер қимати ФИРИСТОДАШУДА-ро
+    не, балки қимати ДИГАРро нигоҳ медошт. Интихобкунаки портал ҳамеша яке аз
+    се рамзи канониро мефиристад, бинобар ин ин қатъӣ ба ҳеҷ клиенти воқеӣ
+    зарар намерасонад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    customer = _buyer_with_progress(company, owner, api)
+    client = _portal_client(company, customer)
+
+    for bad in ("zz", "de", "ru-RU", "TG", ""):
+        resp = client.patch(PORTAL_ME, {"preferred_language": bad}, format="json")
+        assert resp.status_code == 400, f"{bad!r} -> {resp.status_code}: {resp.content!r}"
+
+    customer.refresh_from_db()
+    assert customer.preferred_language == "tg"
+    assert client.get(PORTAL_PROGRESS).data["results"][0]["locale"] == "tg"
 
 
 # =============================================================================

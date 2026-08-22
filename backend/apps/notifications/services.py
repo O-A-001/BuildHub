@@ -92,6 +92,8 @@ def notify(
     data: dict | None = None,
     push_realtime: bool = True,
     hidden_in_app: bool = False,
+    category: str | None = None,
+    deliver: bool | None = None,
 ) -> Notification:
     """Create an in-app notification and (best-effort) push it over WebSocket.
 
@@ -101,6 +103,14 @@ def notify(
     Пахши realtime барои чунин сатр ХОМӮШ мешавад бе ягон шарти иловагӣ аз
     даъваткунанда: toast-и «огоҳиномаи нав» барои сатре, ки худи корбар онро
     дар кабинет дидан НАХОСТ, ҳамон ваъдаи вайрон мебуд, танҳо аз дари дигар.
+
+    *** ТАҲВИЛИ БЕРУНӢ АКНУН ХУДКОР АСТ (Phase 19) — ниг. ``dispatch_delivery`` ***
+
+    ``category`` категорияи дарвозаро ошкоро мегӯяд; агар дода нашавад, он аз
+    ``services_gate.category_for_type`` (харитаи навъи рӯйдод) гирифта
+    мешавад. ``deliver=False`` таҳвили беруниро пурра хомӯш мекунад (роҳҳое,
+    ки худашон ``queue_delivery`` медиҳанд), ``deliver=True`` онро ҳатто
+    барои фазои номи «худидорашаванда» маҷбур мекунад.
     """
     notification = Notification.objects.create(
         company=company,
@@ -108,11 +118,13 @@ def notify(
         type=type,
         title=title,
         body=body,
-        data=data or {},
+        data=_with_category(data, category),
         hidden_in_app=hidden_in_app,
     )
     if push_realtime and not hidden_in_app:
         _push_realtime(notification)
+    if _wants_delivery(type, deliver):
+        dispatch_delivery(notification)
     return notification
 
 
@@ -126,6 +138,8 @@ def notify_many(
     data: dict | None = None,
     push_realtime: bool = True,
     batch_size: int | None = None,
+    category: str | None = None,
+    deliver: bool | None = None,
 ) -> list[Notification]:
     """Ҳамон ``notify``, вале барои РӮЙХАТИ гирандагон — бо як ``INSERT``.
 
@@ -166,7 +180,7 @@ def notify_many(
             body=body,
             # Нусхаи ҶУДО барои ҳар сатр: як ``dict``-и муштарак байни ҳазор
             # сатр доме мебуд, ки даъваткунандаи оянда онро ҷои тағйир мебинад.
-            data=dict(data or {}),
+            data=_with_category(data, category),
         )
         for recipient in recipients
     ]
@@ -179,7 +193,28 @@ def notify_many(
     created = Notification.objects.bulk_create(rows, batch_size=max(1, size))
     if push_realtime:
         push_realtime_many(created)
+    if _wants_delivery(type, deliver):
+        # ЯК пурсиши танзимот барои тамоми рӯйхат — ниг. ``dispatch_delivery_many``.
+        dispatch_delivery_many(created, company=company, notification_type=type)
     return list(created)
+
+
+def _with_category(data: dict | None, category: str | None) -> dict:
+    """Нусхаи ``data`` бо категорияи ОШКОР — ниг. ``services_gate.CATEGORY_DATA_KEY``.
+
+    Категория маҳз дар САТР нигоҳ дошта мешавад, зеро дарвоза ду бор кор
+    мекунад (ҳангоми партофтан ва дар худи worker) ва даъвати дуюм ҳеҷ
+    аргументи Python-и даъваткунандаро намебинад.
+
+    ``setdefault``, на азнавнависӣ: агар даъваткунанда категорияро худаш ба
+    ``data`` навишта бошад (роҳи ``services_bulk``), он ғолиб мемонад.
+    """
+    from .services_gate import CATEGORY_DATA_KEY, KNOWN_CATEGORIES
+
+    payload = dict(data or {})
+    if category and str(category) in KNOWN_CATEGORIES:
+        payload.setdefault(CATEGORY_DATA_KEY, str(category))
+    return payload
 
 
 def _push_realtime(notification: Notification) -> None:
@@ -290,14 +325,31 @@ def queue_delivery(notification, channels: tuple[str, ...] | list[str]) -> tuple
     намешавад. Реестри канал, дарвозаи розигӣ, идемпотентӣ ва такрор ҳамон
     ҷойҳои Phase 14 мемонанд.
 
-    *** ЧАРО ``notify()`` ОНРО ХУДКОР ДАЪВАТ НАМЕКУНАД ***
+    *** ЧАРО ``notify()`` ОНРО АКНУН ХУДКОР ДАЪВАТ МЕКУНАД (Phase 19) ***
 
-    ``notify()`` аз ШАШ домен (finance, construction, equipment, executive,
-    portal, platform_admin) ва аз вазифаҳои даврӣ даъват мешавад. Партофтани
-    таҳвили ҳатмӣ дар он ҷо маънои онро дошт, ки ҳар огоҳиномаи кории мавҷуда
-    якбора ба мактуб табдил меёбад — тағйири рафтори НАМОЁНи ҳазорон паём бе
-    ягон қарори ошкор. Аз ин рӯ васлшавӣ даъваткунандаи ОШКОР талаб мекунад ва
-    ҳар домен онро дар вақти худ мегирад.
+    Нусхаи пешинаи ҳамин docstring қарори муқобилро эълон мекард: «васлшавӣ
+    даъваткунандаи ОШКОР талаб мекунад ва ҳар домен онро дар вақти худ
+    мегирад». Аудити мустақил нишон дод, ки он вақт ҲЕҶ ГОҲ наомад. Далели
+    қотеъ аз базаи зинда: 1602 сатри ``Notification`` ва ҳамагӣ 1 сатри
+    ``DeliveryAttempt`` (он ҳам аз даъвати дастӣ), қуттии почта холӣ, ва
+    ягона даъваткунанда ``apps/portal/notifications.py``. Даҳ домени дохилӣ
+    (construction, finance, procurement, warehouse, equipment, workforce,
+    executive, memberships, subscriptions, crm) ин сатрро нанавиштанд.
+
+    Дар айни замон ``/settings/notifications`` ба корбар «Почтаи электронӣ —
+    Кор мекунад» менавишт ва дарвозаи ``services_gate`` (канал, соатҳои
+    хомӯшӣ, категорияи ҳатмӣ) ҳеҷ гоҳ иҷро намешуд. Яъне интихоби «васли
+    ошкор аз ҷониби ҳар домен» дар амал ба «ҳеҷ гоҳ васл нашуд» табдил ёфт.
+
+    Аз ин рӯ қарор баргардонда шуд: роҳи МАРКАЗӢ (``services.notify`` ва
+    ``notify_many`` → ``dispatch_delivery``) ягона ҷои васл мешавад. Тарси
+    «мавҷи мактуб»-и нусхаи пешина беасос набуд, вале ҷавоби дуруст ба он
+    дарвозаи розигист, на набудани таҳвил: ``dispatch_delivery`` ҳар канали
+    ХОМӮШКАРДАШУДАРО пеш аз навбат мепартояд.
+
+    Худи ``queue_delivery`` бетағйир мемонад ва қарордоди оммавӣ боқӣ аст:
+    ``apps/portal`` онро ошкоро даъват мекунад, зеро танзимоти МУШТАРӢ дар
+    ҷадвали дигар (``portal.CustomerPreference``) зиндагӣ мекунад.
 
     *** ЧАРО НОКОМИИ БРОКЕР ФУРӮ БУРДА МЕШАВАД ***
 
@@ -325,3 +377,164 @@ def queue_delivery(notification, channels: tuple[str, ...] | list[str]) -> tuple
             continue
         queued.append(channel)
     return tuple(queued)
+
+
+# =============================================================================
+# РОҲИ МАРКАЗИИ ТАҲВИЛ (Phase 19)
+# =============================================================================
+#: Фазоҳои номӣ, ки таҳвили онҳоро домени ХУДАШОН идора мекунад.
+#:
+#: *** ЧАРО ИН ИСТИСНО ЛОЗИМ АСТ ***
+#:
+#: Гирандаи рӯйдоди ``portal.*`` МУШТАРӢ аст, на корманд. Танзимоти ӯ дар
+#: ``portal.CustomerPreference`` (``channel_in_app``/``channel_email``/
+#: ``channel_sms`` + филтри ``event_types``) нигоҳ дошта мешавад, дар ҳоле ки
+#: ``services_gate.resolve_channels`` аз ``NotificationPreference``-и КОРМАНД
+#: мехонад. Партофтани таҳвили марказӣ барои чунин сатр на танҳо таҳвили
+#: ТАКРОРӢ медод (``apps/portal/notifications.notify_customer`` худаш
+#: ``queue_delivery`` медиҳад), балки — муҳимтараш — қарорро аз ҷадвали
+#: НОДУРУСТ мегирифт: муштарие, ки почтаро дар кабинети худ хомӯш кардааст,
+#: ҳамоно мактуб мегирифт, зеро сатри ``NotificationPreference`` барои ӯ умуман
+#: вуҷуд надорад ва пешфарзи «почта фаъол» кор мекард.
+#:
+#: 【НУҚТАИ ИВАЗИ ОЯНДА】Агар рӯзе ``notify()`` худи ``ChannelPreference``-ро
+#: аргумент қабул кунад, ин рӯйхат нест мешавад ва портал онро ошкоро медиҳад.
+DELIVERY_MANAGED_PREFIXES: Final[tuple[str, ...]] = ("portal.",)
+
+
+def delivery_managed_elsewhere(notification_type: str) -> bool:
+    """Оё таҳвили ин навъро домени худаш идора мекунад — ниг. рӯйхати боло."""
+    return str(notification_type or "").startswith(DELIVERY_MANAGED_PREFIXES)
+
+
+def _wants_delivery(notification_type: str, deliver: bool | None) -> bool:
+    """``deliver``-и се-ҳолата: ``None`` = худкор, ``True``/``False`` = маҷбур."""
+    if deliver is not None:
+        return bool(deliver)
+    return not delivery_managed_elsewhere(notification_type)
+
+
+def deliverable_channels(decisions) -> tuple[str, ...]:
+    """Каналҳои БЕРУНӢ, ки арзиши ба навбат гузоштан доранд.
+
+    Ду ҳолат мегузаранд ва ин ҷудоӣ маънои амиқ дорад:
+
+    * ``allowed`` — корбар ин каналро мехоҳад ва ҳозир соати хомӯшӣ нест;
+    * ``defer_until is not None`` — соати хомӯшист. Канал ҲАМОНО ба навбат
+      меравад: ``tasks.send_notification`` дарвозаро аз нав месанҷад, сатри
+      ``DeliveryAttempt(deferred)``-и НАМОЁН менависад ва озодкуниро ба охири
+      тиреза мегузорад. Партофтани он ин ҷо ҳамон «паёми шабона абадӣ гум
+      шуд»-и §W0-A мебуд — ваъдаи ``defer``, на ``drop``.
+
+    Радди ҚАТЪӢ (``channel_disabled``) намегузарад: сохтани task ва сатри
+    ``failed`` барои қарори ОШКОРИ корбар ҳеҷ маълумоти нав намедиҳад ва
+    журнали таҳвилро бо ҳазорон сатри бемаъно пур мекард.
+    """
+    return tuple(
+        decision.channel
+        for decision in decisions
+        if decision.channel in EXTERNAL_CHANNELS
+        and (decision.allowed or decision.defer_until is not None)
+    )
+
+
+def dispatch_delivery(notification) -> tuple[str, ...]:
+    """Дарвоза → навбат барои ЯК огоҳинома. Каналҳои интихобшуда бармегардад.
+
+    *** ЧАРО ``transaction.on_commit`` ***
+
+    ``queue_delivery`` ба ``notification.pk`` ниёз дорад ва worker метавонад
+    task-ро ФАВРАН гирад. Даъваткунандагони домен қариб ҳамеша дар дохили
+    транзаксия кор мекунанд (``services_document``, ``services_defect``,
+    ``services_activities``), яъне партофтани фаврӣ мусобиқаро медод: worker
+    сатрро ҳанӯз намедид ва ``send_notification`` ``"missing"`` бармегардонд —
+    паём ХОМӮШОНА гум мешуд. Ҳамон далели ``queue_email_invitation`` ва
+    ``apps/portal/notifications.notify_customer``.
+
+    Берун аз транзаксия Django callback-ро ФАВРАН иҷро мекунад, бинобар ин
+    роҳи вазифаҳои даврӣ (``tasks_maintenance``) ҳеҷ таъхир намегирад.
+
+    *** ЧАРО ҚАРОР ПЕШ АЗ ``on_commit`` ГИРИФТА МЕШАВАД ***
+
+    Танзимот дар ҳамон транзаксияе хонда мешавад, ки амали кориро иҷро
+    мекунад — ҳамон қарори портал. Илова бар ин, дарвоза лаҳзаи ҲОДИСАРО
+    мебинад: агар қарор пас аз commit гирифта мешуд, паёми соати 21:59 бо
+    таъхири шабака ба тирезаи 22:00 меафтод.
+
+    Ҳар нокомии ин ҷо фурӯ бурда мешавад: амали кории корманд (тасдиқи
+    пардохт, таъиноти вазифа) набояд аз қабати огоҳинома афтад.
+    """
+    from django.db import transaction
+
+    from . import services_gate as gate
+
+    try:
+        decisions = gate.resolve_channels(
+            company=notification.company,
+            recipient=notification.recipient,
+            notification_type=notification.type,
+            category=gate.category_of(notification),
+        )
+    except Exception:  # pragma: no cover — дарвоза ҳеҷ амали кориро намеафтонад
+        log.warning(
+            "notification_dispatch_gate_failed",
+            extra={
+                "event": "notification_dispatch_gate_failed",
+                "notification_id": str(getattr(notification, "pk", "")),
+            },
+        )
+        return ()
+    channels = deliverable_channels(decisions)
+    if not channels:
+        return ()
+    transaction.on_commit(lambda: queue_delivery(notification, channels))
+    return channels
+
+
+def dispatch_delivery_many(notifications, *, company, notification_type: str) -> None:
+    """Ҳамон ``dispatch_delivery``, вале барои РӮЙХАТ — бо ЯК пурсиши танзимот.
+
+    ``notify_many`` ҳастаи муштараки вазифаҳои даврии шаш апп аст ва он
+    метавонад 10 000 сатр созад. Даъвати сатрии ``dispatch_delivery`` ҳамон
+    ҷо 10 000 пурсиши ``NotificationPreference`` медод — маҳз ҳамон камбудии
+    сатрӣ, ки ``bulk_create`` барои куштани он ҷорӣ шуда буд. Ҷамъоварии
+    қарорҳо ба ``services_gate.resolve_channels_many`` вогузор мешавад: мантиқ
+    ЯК нусха мемонад ва пурсиш як бор меравад.
+    """
+    from django.db import transaction
+
+    from . import services_gate as gate
+
+    rows = [row for row in notifications if row is not None]
+    if not rows:
+        return
+    try:
+        decisions = gate.resolve_channels_many(
+            company=company,
+            recipients=[row.recipient_id for row in rows],
+            notification_type=notification_type,
+            # Ҳамаи сатрҳои ``notify_many`` як ``data``-и умумӣ доранд, бинобар
+            # ин категория барои тамоми рӯйхат ЯК аст — сатри аввал кофист.
+            category=gate.category_of(rows[0]),
+        )
+    except Exception:  # pragma: no cover — ҳамон қоидаи ``dispatch_delivery``
+        log.warning(
+            "notification_dispatch_gate_failed",
+            extra={"event": "notification_dispatch_gate_failed"},
+        )
+        return
+    planned = [
+        (row, channels)
+        for row, channels in (
+            (row, deliverable_channels(decisions.get(str(row.recipient_id), ()))) for row in rows
+        )
+        if channels
+    ]
+    if not planned:
+        return
+
+    def _enqueue() -> None:
+        for row, channels in planned:
+            queue_delivery(row, channels)
+
+    transaction.on_commit(_enqueue)

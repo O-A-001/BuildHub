@@ -458,3 +458,57 @@ def test_platform_health_reports_every_dependency(make_user, monkeypatch):
     }
     assert payload["checks"]["celery_workers"]["worker_count"] == 1
     assert payload["status"] in ("healthy", "degraded")
+
+
+# =============================================================================
+# 7. Ҷудоии ХОНИШ ва НАВИШТ (қарори маҳсулот, Phase 18.x)
+# =============================================================================
+# Қайди «ҳал шуд» то ин мавҷ бо ҳамон коди ХОНИШ (`operations_view`)
+# муҳофизат мешуд, яъне ҳар се нақш метавонистанд нокомии ЗИНДАро аз рӯйхати
+# пешфарз бароранд. Се тести зерин маҳз ҳамин сарҳадро мехкӯб мекунанд:
+# billing мебинад, вале ҳал карда наметавонад.
+@pytest.mark.security
+@pytest.mark.api
+def test_billing_role_cannot_resolve_task_failure(make_user):
+    """Нақши бе `operations_manage` -> 403 бо коди ошкори иҷозат."""
+    user, membership = make_platform_user(make_user, role=PlatformRole.BILLING)
+    assert membership.role == PlatformRole.BILLING
+    assert PlatformPermission.OPERATIONS_MANAGE not in PLATFORM_PERMISSIONS[PlatformRole.BILLING]
+    row = signals_celery.record_failure(task_name="apps.demo.tasks.boom", exception_class="E")
+
+    response = platform_client(user).post(
+        f"{TASK_FAILURES_URL}{row.pk}/resolve/", {"note": "не"}, format="json"
+    )
+
+    assert response.status_code == 403
+    assert error_code(response) == "platform_access_denied"
+    assert response.json()["error"]["details"]["required_permission"] == (
+        PlatformPermission.OPERATIONS_MANAGE
+    )
+    # Сатр даст нахӯрд — рад кардан набояд қисман иҷро шавад.
+    assert TaskFailure.objects.get(pk=row.pk).resolved_at is None
+
+
+@pytest.mark.api
+def test_support_role_can_resolve_task_failure(make_user):
+    """Маҳз дастгирӣ нокомии вазифаро ҳал мекунад — коди нав ба ӯ дода шуд."""
+    user, _membership = make_platform_user(make_user, role=PlatformRole.SUPPORT)
+    assert PlatformPermission.OPERATIONS_MANAGE in PLATFORM_PERMISSIONS[PlatformRole.SUPPORT]
+    row = signals_celery.record_failure(task_name="apps.demo.tasks.boom", exception_class="E")
+
+    response = platform_client(user).post(
+        f"{TASK_FAILURES_URL}{row.pk}/resolve/", {"note": "worker restart"}, format="json"
+    )
+
+    assert response.status_code == 200, response.content
+    assert TaskFailure.objects.get(pk=row.pk).resolved_by_id == user.pk
+
+
+@pytest.mark.api
+def test_billing_role_still_reads_every_operations_list(make_user):
+    """Регрессия: ҷудо кардани навишт набояд ХОНИШро танг кунад."""
+    user, _membership = make_platform_user(make_user, role=PlatformRole.BILLING)
+    client = platform_client(user)
+
+    for url in (OPERATIONS_URL, ATTENTION_URL, WEBHOOK_URL, NOTIFICATION_URL, TASK_FAILURES_URL):
+        assert client.get(url).status_code == 200, url

@@ -26,6 +26,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any
@@ -34,8 +35,10 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.versioning import lock_and_check
+from apps.finance import services_cost as finance_cost
 from apps.procurement.models_foundation import DocumentType
 from apps.procurement.models_orders import PurchaseOrder, PurchaseOrderLine
 from apps.procurement.services_approvals import get_settings
@@ -52,6 +55,8 @@ from .models_receiving import (
     SupplierReturnLine,
 )
 from .models_stock import StockBatch, StockMovement, Warehouse
+
+log = logging.getLogger("buildhub.warehouse")
 
 AUDIT_ENTITY_RECEIPT = "goods_receipt"
 AUDIT_ENTITY_INSPECTION = "receiving_inspection"
@@ -447,6 +452,70 @@ _POSTABLE_STATUSES = {
     ReceiptStatus.PARTIALLY_ACCEPTED,
 }
 
+#: Сабаби ЯГОНАИ хатои accrual, ки пости анборро БОЗ НАМЕДОРАД — ниг.
+#: `_accrue_receipt_cost`. Ҳар сабаби дигар воқеан хатост ва боло мебарояд.
+_ACCRUAL_NO_COST_CODE = "cost_code_required_for_accrual"
+
+
+def _accrue_receipt_cost(receipt: GoodsReceipt, *, actor) -> None:
+    """GRN-и постшуда -> хароҷоти ЭҲТИМОЛИИ лоиҳа (`accrual`).
+
+    *** ЧАРО ИН ҶО ВА ЧАРО ДАР ҲАМОН ТРАНЗАКСИЯ ***
+
+    Ин айнан ҳамон нақшаест, ки PO -> ӯҳдадорӣ дорад
+    (`services_orders.approve_order` -> `sync_purchase_order_commitment`):
+    ҳуҷҷат ва натиҷаи молиявии он ё ҲАРДУ ҳастанд, ё ҲЕҶ КАДОМ.
+    `transaction.on_commit` тирезае мемонд, ки дар он GRN аллакай постшуда аст,
+    вале буҷети лоиҳа моли қабулшударо намебинад — ва агар процесс маҳз дар
+    ҳамон лаҳза афтад, он тиреза абадӣ мешуд. Вазифаи async нест, пас ҳеҷ
+    сабаби `on_commit` ҳам нест.
+
+    *** ЧАРО ҲИСОБИ ДУКАРАТА НАМЕШАВАД ***
+
+    `commitment` ва `accrual` ду ЧЕНАКИ ҶУДОянд ва дар ҳеҷ ҷо ҷамъ намешаванд
+    (`services_cost.project_cost_summary` ҳар чорро алоҳида бармегардонад).
+    Ӯҳдадорӣ «ваъда додем» аст, accrual «мол расид, ҳисобнома ҳанӯз нест».
+    Такрори худи accrual-ро `accrue_from_goods_receipt` мебандад: он барои
+    ҳамон `(source_type, source_id, basis)` ҳамон сатрро бармегардонад — ҳатто
+    сатри аллакай сторношударо, то тасдиқи ҳисобнома онро «зинда» накунад.
+
+    *** ЧАРО НАБУДАНИ КОДИ ХАРОҶОТ ПОСТРО БОЗ НАМЕДОРАД ***
+
+    Роҳи МАЪМУЛӢ акнун код ДОРАД: он дар `PurchaseOrderLine.cost_code` навишта
+    мешавад ва ҳангоми сохтани ӯҳдадорӣ ҳамчун snapshot ба
+    `Commitment.cost_code` мекӯчад, ки `_receipt_cost_code` маҳз онро мехонад.
+    Яъне ин шоха дигар ҳолати муқаррарӣ НЕСТ — он танҳо барои фармоиши КӮҲНА
+    (то ҷорӣ шудани майдон) ва фармоише мемонад, ки касе кодашро холӣ
+    гузоштааст.
+
+    Вале он БОҚӢ мемонад: агар мо хаторо боло мебаровардем, чунин қабул 422
+    мегирифт ва мол ба ledger-и захира НАМЕДАРОМАД — яъне барои камбудии
+    феҳристи молия кори ҷисмонии анбор боздошта мешуд. Ба ҷои ин: қабул пост
+    мешавад, набудани accrual ошкоро дар audit ва log сабт мешавад, ва пас аз
+    пур кардани коди сатри PO `accrue_from_goods_receipt`-и идемпотентӣ онро
+    ҳар вақт сохта метавонад.
+    """
+    try:
+        finance_cost.accrue_from_goods_receipt(receipt, actor=actor)
+    except err.BusinessRuleViolation as exc:
+        details = exc.details if isinstance(exc.details, dict) else {}
+        if details.get("reason") != _ACCRUAL_NO_COST_CODE:
+            raise
+        log.warning(
+            "GRN %s постшуд, вале accrual сохта нашуд: коди хароҷот муайян нест.",
+            receipt.number,
+        )
+        audit.record(
+            f"{AUDIT_ENTITY_RECEIPT}.accrual_skipped",
+            company=receipt.company,
+            actor=actor,
+            entity_type=AUDIT_ENTITY_RECEIPT,
+            entity_id=receipt.pk,
+            entity_label=receipt.number,
+            reason=_ACCRUAL_NO_COST_CODE,
+            severity="warning",
+        )
+
 
 def post_receipt(receipt: GoodsReceipt, *, actor, expected_version: int) -> GoodsReceipt:
     """Пост: ТАНҲО accepted ҳамчун ҳаракати receipt; PO зери қулф навсозӣ.
@@ -505,6 +574,10 @@ def post_receipt(receipt: GoodsReceipt, *, actor, expected_version: int) -> Good
         locked.posted_at = timezone.now()
         locked.movement = movement
         _save_status(locked, actor=actor, extra_fields=["posted_at", "movement"])
+        # Мол расид -> лоиҳа қарзи эҳтимолӣ гирифт. Дар ҲАМОН транзаксия ва
+        # ҳатман ПАС аз `posted`: `accrue_from_goods_receipt` статуси
+        # `posted`-ро талаб мекунад.
+        _accrue_receipt_cost(locked, actor=actor)
         transaction.on_commit(
             lambda: notifications.emit_goods_receipt(
                 locked, events.GOODS_RECEIPT_POSTED, actor=actor
@@ -562,6 +635,17 @@ def reverse_receipt(
         lines = list(locked.lines.select_related("material__base_unit", "order_line__unit"))
         if locked.order_id is not None:
             _apply_order_progress(locked, lines, direction=Decimal("-1"), actor=actor)
+        # Ledger-и захира тоза шуд — ledger-и молия низ бояд. Бе ин моли
+        # БАРГАРДОНИДАШУДА дар хароҷоти лоиҳа абадӣ мемонд ва план-факт бе
+        # ҳеҷ нишона каҷ мешуд. `release_accrual` идемпотентист: агар accrual
+        # набошад ё аллакай сторно шуда бошад (ҳисобнома онро гирифт), `None`
+        # бармегардад, на хато.
+        finance_cost.release_accrual(
+            locked.pk,
+            locked.company,
+            reason=f"goods_receipt_reversed:{locked.number}: {reason}",
+            actor=actor,
+        )
         locked.status = ReceiptStatus.REVERSED
         _save_status(locked, actor=actor)
         return locked

@@ -132,6 +132,8 @@ export interface WorkerDocument extends WorkforceAuditFields {
   /** `worker.display_name` — сутуни «корманд» номро нишон медиҳад, на UUID. */
   worker_display: string;
   document_type: UUID;
+  /** `document_type.name` — сутуни «навъи ҳуҷҷат» номро нишон медиҳад, на UUID. */
+  document_type_name: string;
   /** PII-и сабук — маскшуда бе `view_sensitive`. */
   document_number: MaskableString;
   issued_date: ISODate;
@@ -190,7 +192,13 @@ export type WorkerDocumentFilters = WorkforceListParams & {
 export interface SafetyInduction extends WorkforceAuditFields {
   id: UUID;
   worker: UUID;
+  /** `worker.display_name` — сутуни «корманд» номро нишон медиҳад, на UUID. */
+  worker_display: string;
+  /** `worker.worker_number` — рақами кадрӣ дар паҳлӯи ном. */
+  worker_number: string;
   project: UUID;
+  /** `project.name` — ҷадвал номи лоиҳаро нишон медиҳад, на UUID. */
+  project_name: string;
   induction_type: SafetyInductionType;
   completed_at: ISODateTime;
   expires_at: ISODateTime | null;
@@ -229,6 +237,8 @@ export type SafetyInductionFilters = WorkforceListParams & {
 export interface PPERequirement extends WorkforceAuditFields {
   id: UUID;
   project: UUID;
+  /** `project.name` — ҷадвал номи лоиҳаро нишон медиҳад, на UUID. */
+  project_name: string;
   item: PPEItem;
   is_mandatory: boolean;
 }
@@ -257,6 +267,8 @@ export type PPERequirementFilters = WorkforceListParams & {
 export interface SiteAccessRule extends WorkforceAuditFields {
   id: UUID;
   project: UUID;
+  /** `project.name` — ҷадвал номи лоиҳаро нишон медиҳад, на UUID. */
+  project_name: string;
   require_active_assignment: boolean;
   require_safety_induction: boolean;
   required_certification_types: UUID[];

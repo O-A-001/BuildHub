@@ -815,3 +815,123 @@ class TestSecretsNeverLeak:
         assert [e.entity_id for e in events] == ["", ""]
         assert {e.severity for e in events} == {events[0].severity}
         assert [e.entity_label for e in events] == ["r***@example.com", "g***@example.com"]
+
+
+# =============================================================================
+# Phase 19 — ДУ асоси линк: корманд ва муштарӣ (P0-4)
+# =============================================================================
+class TestStaffAndCustomerLinkBases:
+    """Ҳар шунаванда линки ХУДРО мегирад — ва ҳеҷ кас оракли нав намегирад.
+
+    *** ЧАРО ИН ГУРӮҲ ВУҶУД ДОРАД ***
+
+    ``PASSWORD_RESET_URL_BASE`` то Phase 19 ЯГОНА буд ва ба
+    ``/customer/reset-password`` мебурд, дар ҳоле ки саҳифаи барқарорсозӣ
+    ТАНҲО дар портали муштарӣ вуҷуд дошт. Яъне соҳиби ширкат, прораб ва
+    муҳосиб линке мегирифтанд, ки онҳоро ба кабинети БЕГОНА мебурд — ҷараёни
+    онҳо маҳз ҳамон ҷо канда мешуд.
+
+    *** ЧАРО ГУРӮҲ ҲАМОНАНДИИ ҶАВОБРО ҲАМ МЕСАНҶАД ***
+
+    Интихоби асос сервериcт ва аз рӯи ``member_type`` меравад. Ҳар шохаи
+    сервер хатари нав меорад: агар корманд ва муштарӣ коди дигар, бадани
+    дигар ё ҳатто ШУМОРАИ дигари дархостҳои база мегирифтанд, форма ба абзори
+    ҳисобкунии корбар табдил меёфт. Аз ин рӯ ин ҷо ҳам ЛИНК ва ҳам ҶАВОБ
+    санҷида мешаванд.
+    """
+
+    STAFF_BASE = "https://app.example.com/reset-password"
+    PORTAL_BASE = "https://app.example.com/customer/reset-password"
+
+    @pytest.fixture(autouse=True)
+    def _bases(self, settings):
+        settings.PASSWORD_RESET_URL_BASE = self.STAFF_BASE
+        settings.PORTAL_PASSWORD_RESET_URL_BASE = self.PORTAL_BASE
+
+    @staticmethod
+    def _customer(company, user):
+        from apps.memberships.models import Membership, MemberType
+
+        return Membership.objects.create(
+            company=company, user=user, member_type=MemberType.CUSTOMER
+        )
+
+    def test_staff_member_gets_the_dashboard_link(self, api, make_company):
+        company, owner, _ = make_company("Акме", slug="akme-reset-staff")
+        assert company is not None
+
+        mail.outbox.clear()
+        response = ask_reset(api, owner.email)
+
+        assert response.status_code == 200
+        assert len(mail.outbox) == 1
+        assert link_url(mail.outbox[0]).startswith(f"{self.STAFF_BASE}?")
+
+    def test_customer_only_member_gets_the_portal_link(self, api, make_company, make_user):
+        company, _owner, _ = make_company("Акме", slug="akme-reset-customer")
+        buyer = make_user("buyer@example.com")
+        self._customer(company, buyer)
+
+        mail.outbox.clear()
+        response = ask_reset(api, buyer.email)
+
+        assert response.status_code == 200
+        assert len(mail.outbox) == 1
+        assert link_url(mail.outbox[0]).startswith(f"{self.PORTAL_BASE}?")
+
+    def test_a_user_who_is_both_keeps_the_staff_link(self, api, make_company):
+        """Корманде, ки ҳамзамон муштарии ширкати ДИГАР аст, кабинети КОРИИ
+
+        худро мегирад. Тартиб ошкоро сабт мешавад: узвияти кормандӣ ҳамеша
+        болотар аст, вагарна прораберо, ки дар ширкати дигар хона харидааст,
+        барқарорсозӣ ба портали муштарӣ мебурд.
+
+        Узвияти дуюм дар ширкати ДИГАР сохта мешавад: ``uq_membership_company_user``
+        ду сатрро барои ҳамон ҷуфт иҷозат намедиҳад, ва маҳз ин ҳолати
+        воқеӣ аст — як одам дар ҷои кориаш корманд ва дар ширкати дигар
+        харидор мебошад.
+        """
+        _company, owner, _ = make_company("Акме", slug="akme-reset-both")
+        other, _other_owner, _ = make_company("Бинокор", slug="binokor-reset-both")
+        self._customer(other, owner)
+
+        mail.outbox.clear()
+        ask_reset(api, owner.email)
+
+        assert link_url(mail.outbox[0]).startswith(f"{self.STAFF_BASE}?")
+
+    def test_the_choice_never_leaks_into_the_response(self, api, make_company, make_user):
+        """Се роҳ — ЯК ҷавоб. Интихоби асос ба бадан ҳеҷ гоҳ намерасад."""
+        company, owner, _ = make_company("Акме", slug="akme-reset-oracle")
+        buyer = make_user("buyer2@example.com")
+        self._customer(company, buyer)
+
+        staff = ask_reset(api, owner.email)
+        django_cache.clear()
+        customer = ask_reset(api, buyer.email)
+        django_cache.clear()
+        unknown = ask_reset(api, "ghost@example.com")
+
+        assert staff.status_code == customer.status_code == unknown.status_code == 200
+        assert staff.json() == customer.json() == unknown.json()
+        assert set(staff.json().keys()) == {"detail"}
+
+
+def test_the_two_reset_bases_are_distinct_by_default():
+    """Пешфарзи лоиҳа ду асоси ҶУДО дорад — ва кормандӣ ба портал НАМЕБАРАД.
+
+    *** ЧАРО ИН ТЕСТ БЕ FIXTURE-и ``settings`` АСТ ***
+
+    Гурӯҳи боло ҳарду калидро ошкоро мегузорад ва аз ин рӯ вай наметавонад
+    камбудии АСЛИРО нишон диҳад: то Phase 19 калид ЯГОНА буд ва пешфарзи он
+    (ҳам дар ``base.py``, ҳам дар ``.env.example``)
+    ``http://localhost:8081/customer/reset-password`` — яъне ҲАР корманд ба
+    кабинети МУШТАРӢ мерафт. Ин ҷо маҳз ҳамон пешфарз санҷида мешавад.
+    """
+    from django.conf import settings as django_settings
+
+    staff = django_settings.PASSWORD_RESET_URL_BASE
+    portal = django_settings.PORTAL_PASSWORD_RESET_URL_BASE
+    assert staff != portal
+    assert "/customer" not in staff, staff
+    assert "/customer" in portal, portal

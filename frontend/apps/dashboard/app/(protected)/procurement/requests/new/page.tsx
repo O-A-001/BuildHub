@@ -3,8 +3,10 @@
 // Дархости нави харид бо сатрҳои nested. Рақам, ҳолат ва ҷамъро сервер
 // медиҳад — форма ҳеҷ ҷамъе ҳисоб намекунад.
 //
-// ЭЗОҲ: майдонҳои «мавод»/«воҳид» ID-и объектҳои анборанд (W2). То wiring-и
-// байнидоменӣ онҳо ҳамчун ID ворид мешаванд; санҷиши ҳақиқӣ дар сервер аст.
+// «Мавод» ва «Воҳид» picker-и воқеии каталоганд: корбар НОМ (SKU — ном)-ро
+// мебинад, дар `value` ID меравад. Пештар ин ду майдон `<input>`-и матнӣ
+// буданд ва аз корбар UUID-и хом талаб мекарданд — яъне форма бе дастрасӣ ба
+// DB пур намешуд. Санҷиши ҳақиқӣ ҳамон тавр дар сервер мемонад.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,12 +26,17 @@ import {
   ProcurementErrorState,
   ProcurementField,
   ProcurementGuard,
+  ProcurementLoadingState,
   ProcurementPageHeader,
   controlStyle,
+  materialLabel,
   procurementColors,
   procurementRoutes,
+  unitLabel,
   useProcurementError,
+  useProcurementMaterialOptions,
   useProcurementMutation,
+  useProcurementUnitOptions,
 } from "../../../../features/procurement";
 
 interface LineDraft {
@@ -52,6 +59,8 @@ function RequestNewContent() {
   const { client } = useAuth();
   const router = useRouter();
   const errors = useProcurementError();
+  const materialOptions = useProcurementMaterialOptions();
+  const unitOptions = useProcurementUnitOptions();
 
   const [requiredDate, setRequiredDate] = useState("");
   const [priority, setPriority] = useState<RequirementPriority>("normal");
@@ -73,6 +82,9 @@ function RequestNewContent() {
       current.map((line) => (line.key === key ? { ...line, ...patch } : line))
     );
   };
+
+  const materials = materialOptions.data?.results ?? [];
+  const units = unitOptions.data?.results ?? [];
 
   const filledLines = lines.filter(
     (line) => line.material !== "" && line.quantity !== "" && line.unit !== ""
@@ -176,15 +188,26 @@ function RequestNewContent() {
                   htmlFor={`line-material-${line.key}`}
                   required
                 >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id={`line-material-${line.key}`}
-                      style={controlStyle(invalid)}
-                      aria-describedby={describedBy}
-                      value={line.material}
-                      onChange={(event) => patchLine(line.key, { material: event.target.value })}
-                    />
-                  )}
+                  {({ describedBy, invalid }) =>
+                    materialOptions.loading ? (
+                      <ProcurementLoadingState variant="inline" />
+                    ) : (
+                      <select
+                        id={`line-material-${line.key}`}
+                        style={controlStyle(invalid)}
+                        aria-describedby={describedBy}
+                        value={line.material}
+                        onChange={(event) => patchLine(line.key, { material: event.target.value })}
+                      >
+                        <option value="">{t("procurement.common.none")}</option>
+                        {materials.map((material) => (
+                          <option key={material.id} value={material.id}>
+                            {materialLabel(material)}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
                 </ProcurementField>
 
                 <ProcurementField
@@ -209,15 +232,26 @@ function RequestNewContent() {
                   htmlFor={`line-unit-${line.key}`}
                   required
                 >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id={`line-unit-${line.key}`}
-                      style={controlStyle(invalid)}
-                      aria-describedby={describedBy}
-                      value={line.unit}
-                      onChange={(event) => patchLine(line.key, { unit: event.target.value })}
-                    />
-                  )}
+                  {({ describedBy, invalid }) =>
+                    unitOptions.loading ? (
+                      <ProcurementLoadingState variant="inline" />
+                    ) : (
+                      <select
+                        id={`line-unit-${line.key}`}
+                        style={controlStyle(invalid)}
+                        aria-describedby={describedBy}
+                        value={line.unit}
+                        onChange={(event) => patchLine(line.key, { unit: event.target.value })}
+                      >
+                        <option value="">{t("procurement.common.none")}</option>
+                        {units.map((unit) => (
+                          <option key={unit.id} value={unit.id}>
+                            {unitLabel(unit)}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
                 </ProcurementField>
 
                 <ProcurementField

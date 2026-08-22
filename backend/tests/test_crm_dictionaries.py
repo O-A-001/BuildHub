@@ -86,6 +86,10 @@ REQUIRED_ENUMS: dict[str, object] = {
     "CRMHistorySource": CRMHistorySource,
     "LeadSourceType": LeadSource.SourceType,
     "CRMAttachmentType": CRMAttachmentType,
+    # Марҳилаи қубур: то ин ҷо матни он дар сатри пойгоҳ яхбаста буд ва дар
+    # ҳар се локал англисӣ мемонд. Ҳоло он барчаспи муқаррарии реестр аст, ва
+    # тестҳои поёнӣ ҳар СЕ забонро барои ҳар 12 код талаб мекунанд.
+    "DealStageCode": DealStage.Code,
 }
 
 #: Домени ҳолат -> синфи ҳолати он (барои ``/meta/statuses/``).
@@ -219,20 +223,25 @@ def test_meta_labels_are_translated_for_every_value():
 
     Агар тарҷума набошад, ``enum_items`` label-и англисии моделро бармегардонад
     ва ин камбудӣ ноаён мемонд; тест онро ошкор мекунад.
+
+    ``LABELS`` акнун се қабат дорад (``enum -> locale -> қимат``), бинобар ин
+    ин ҷо локали ЗАХИРА санҷида мешавад. Паритети ҳар се забон кафолати ҷудост
+    ва дар ``test_crm_meta_locale`` месанҷад.
     """
     missing: list[tuple[str, str]] = []
     for name, enum in crm_meta.ENUMS.items():
-        labels = crm_meta.LABELS.get(name, {})
+        labels = crm_meta.LABELS.get(name, {}).get(crm_meta.LABEL_FALLBACK_LOCALE, {})
         missing += [(name, str(value)) for value, _ in enum.choices if str(value) not in labels]
     assert missing == []
 
 
 def test_meta_labels_have_no_stale_keys():
     """``LABELS`` калиди «ятим» надорад — қимате, ки дар модел нест."""
-    stale: list[tuple[str, str]] = []
-    for name, labels in crm_meta.LABELS.items():
+    stale: list[tuple[str, str, str]] = []
+    for name, by_locale in crm_meta.LABELS.items():
         values = {str(value) for value, _ in crm_meta.ENUMS[name].choices}
-        stale += [(name, key) for key in labels if key not in values]
+        for locale, labels in by_locale.items():
+            stale += [(name, locale, key) for key in labels if key not in values]
     assert stale == []
 
 
@@ -463,6 +472,103 @@ def test_update_non_system_stage_code_is_allowed(make_company):
     )
     stage.refresh_from_db()
     assert stage.code == "demo-2"
+
+
+def test_a_brand_new_company_opens_a_full_pipeline(make_company, auth_client):
+    """【ХАТОИ ВОҚЕӢ】Тахтаи Kanban-и ширкати нав ХОЛӢ кушода мешавад.
+
+    `ensure_system_deal_stages` танбал аст ва то ин ҷо танҳо ҳангоми
+    КОНВЕРСИЯ даъват мешуд. Дар ширкати воқеан нав чен шуд:
+
+        GET /api/v1/crm/deal-stages/  -> 200 {"count": 0, "results": []}
+        POST /crm/leads/{id}/convert/ -> 201
+        GET /api/v1/crm/deal-stages/  -> 200 count=12
+
+    Яъне корбар модули фурӯшро аввалин бор ХОЛӢ мебинад ва фикр мекунад, ки
+    он кор намекунад.
+    """
+    company, owner, _ = make_company("Acme", slug="acme")
+    client = auth_client(owner, company)
+
+    assert DealStage.objects.filter(company=company).count() == 0
+
+    first = client.get("/api/v1/crm/deal-stages/?page_size=100")
+    assert first.status_code == 200
+    codes = {row["code"] for row in first.json()["results"]}
+    assert codes == set(DealStage.SYSTEM_CODES)
+
+    # Хондани такрорӣ ҳеҷ сатри нав намесозад — `get_or_create` аз рӯи
+    # `(company, code)`.
+    client.get("/api/v1/crm/deal-stages/?page_size=100")
+    assert DealStage.objects.filter(company=company).count() == len(DealStage.SYSTEM_CODES)
+
+
+def test_system_stage_names_are_not_frozen_english_in_the_database(make_company):
+    """【ХАТОИ ВОҚЕӢ】Номи марҳила дар сатри пойгоҳ англисӣ яхбаста мешуд.
+
+    ``ensure_system_deal_stages`` номро чунин месохт::
+
+        "name": code.replace("_", " ").title()
+
+    Дар стеки зинда чен шуд: ``?locale=tg``, ``?locale=ru`` ва ``?locale=en``
+    ҳар сеяш ҳамон рӯйхатро медоданд — «New · Contacted · Qualified · Needs
+    Analysis · Unit Selection · Showing · Negotiation · Reservation · Ready For
+    Contract · Won · Lost · Cancelled» — ва ширкати тоҷикӣ қубури фурӯши худро
+    бо забони бегона медид.
+    """
+    company, _owner, _ = make_company("Acme", slug="acme")
+    ensure_system_deal_stages(company)
+
+    stored = set(
+        DealStage.objects.filter(company=company, is_system=True).values_list("name", flat=True)
+    )
+    assert stored == {""}, "матни намоиш боз дар пойгоҳ яхбаста шуд"
+
+
+@pytest.mark.parametrize("code", [c.value for c in DealStage.Code])
+def test_every_system_stage_reads_differently_in_the_three_languages(make_company, code):
+    """Ҳар 12 код бояд дар се забон матни ХУДРО дошта бошад."""
+    company, _owner, _ = make_company("Acme", slug="acme")
+    ensure_system_deal_stages(company)
+    stage = DealStage.objects.get(company=company, code=code)
+
+    names = {loc: crm_meta.deal_stage_name(stage, loc) for loc in crm_meta.LABEL_LOCALES}
+
+    assert all(names.values()), f"{code}: матни холӣ"
+    # `reservation`/`negotiation` дар ru ва en шабеҳ нестанд, вале ягон код
+    # набояд дар ҲАР СЕ забон як хел бошад — маҳз ин ҳолати «тарҷума нашуд» аст.
+    assert len(set(names.values())) > 1, f"{code}: ҳар се забон як матн доранд — {names}"
+
+
+def test_a_company_that_renames_a_stage_keeps_its_own_name(make_company):
+    """Номи додаи ширкат ҳеҷ гоҳ бо тарҷума иваз намешавад."""
+    company, _owner, _ = make_company("Acme", slug="acme")
+    ensure_system_deal_stages(company)
+    stage = DealStage.objects.get(company=company, code=DealStage.Code.NEW)
+    stage.name = "Муроҷиати аввал"
+    stage.save(update_fields=["name"])
+
+    for locale in crm_meta.LABEL_LOCALES:
+        assert crm_meta.deal_stage_name(stage, locale) == "Муроҷиати аввал"
+
+
+def test_the_stage_list_endpoint_answers_in_the_requested_language(make_company, auth_client):
+    """Занҷири пурра: ҳамон сарҳад, ки дар стеки зинда сурх буд."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    ensure_system_deal_stages(company)
+    client = auth_client(owner, company)
+
+    seen = {}
+    for locale in ("tg", "ru", "en"):
+        response = client.get(f"/api/v1/crm/deal-stages/?locale={locale}&page_size=100")
+        assert response.status_code == 200
+        rows = {row["code"]: row["name"] for row in response.json()["results"]}
+        assert rows["needs_analysis"], "номи холӣ ба клиент расид"
+        seen[locale] = rows
+
+    assert seen["tg"]["needs_analysis"] != seen["ru"]["needs_analysis"]
+    assert seen["tg"]["needs_analysis"] != seen["en"]["needs_analysis"]
+    assert seen["en"]["needs_analysis"] == "Needs analysis"
 
 
 def test_update_system_stage_code_is_rejected(make_company):

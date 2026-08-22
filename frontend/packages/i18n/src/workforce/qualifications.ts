@@ -23,6 +23,9 @@ export const qualifications: WorkforceNamespace = {
     "workforce.certifications.expiringTitle": "Сертификатҳои ба анҷом наздик",
     "workforce.certifications.expiringHint":
       "Сертификатҳое, ки дар 30 рӯзи наздик мӯҳлаташон мегузарад.",
+    "workforce.certifications.createTitle": "Иловаи сертификат",
+    "workforce.certifications.editTitle": "Таҳрири сертификат",
+    "workforce.certifications.deleteTitle": "Ҳазфи сертификат",
     "workforce.requirements.title": "Талаботи тахассусӣ",
     "workforce.requirements.minLevel": "Сатҳи камтарин",
 
@@ -64,6 +67,9 @@ export const qualifications: WorkforceNamespace = {
     "workforce.certifications.expiringTitle": "Истекающие сертификаты",
     "workforce.certifications.expiringHint":
       "Сертификаты, срок которых истекает в ближайшие 30 дней.",
+    "workforce.certifications.createTitle": "Добавить сертификат",
+    "workforce.certifications.editTitle": "Изменить сертификат",
+    "workforce.certifications.deleteTitle": "Удалить сертификат",
     "workforce.requirements.title": "Квалификационные требования",
     "workforce.requirements.minLevel": "Минимальный уровень",
 
@@ -105,6 +111,9 @@ export const qualifications: WorkforceNamespace = {
     "workforce.certifications.expiringTitle": "Expiring certifications",
     "workforce.certifications.expiringHint":
       "Certifications that expire within the next 30 days.",
+    "workforce.certifications.createTitle": "Add certification",
+    "workforce.certifications.editTitle": "Edit certification",
+    "workforce.certifications.deleteTitle": "Delete certification",
     "workforce.requirements.title": "Qualification requirements",
     "workforce.requirements.minLevel": "Minimum level",
 

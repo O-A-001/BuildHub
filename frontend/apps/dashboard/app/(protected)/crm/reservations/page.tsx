@@ -397,8 +397,20 @@ function ReservationsList() {
         ordering={list.filters.ordering}
         onOrderingChange={(ordering) => list.setFilters({ ordering })}
         filtered={list.hasActiveFilters}
-        emptyTitle={t("crm.reservations.emptyTitle")}
-        emptyHint={t("crm.reservations.emptyHint")}
+        // *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+        // `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад.
+        // Матни доимии «банди аввалро гузоред» ҳангоми филтри фаъол дурӯғ
+        // мебуд: бандҳо ҳастанд, танҳо ин филтр онҳоро намебинад.
+        emptyTitle={
+          list.hasActiveFilters
+            ? t("crm.reservations.emptyFilteredTitle")
+            : t("crm.reservations.emptyTitle")
+        }
+        emptyHint={
+          list.hasActiveFilters
+            ? t("crm.reservations.emptyFilteredHint")
+            : t("crm.reservations.emptyHint")
+        }
       />
 
       <CrmPagination

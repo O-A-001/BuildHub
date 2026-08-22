@@ -139,9 +139,27 @@ export const DOCUMENT_STYLE_ELEMENT_ID = "documents-shared-styles";
  * Ҷадвал дар экрани танг ба КОРТ табдил меёбад: феҳристи ҳуҷҷат нӯҳ сутун
  * дорад ва дар телефон ба рост мебаромад — маҳз ҳамон ҷадвале, ки корбар аз
  * объект мехонад.
+ *
+ * *** ЧАРО `.bhd-table-wrap` ҲАМ `position: relative` ДОРАД ***
+ * Обёртка ҷадвалро дуруст мегирифт (`overflow-x: auto`), вале дар 768px
+ * саҳифа ҳанӯз 142px мелағжид. Ченкунии зинда айбдорро нишон дод: `<th>`-и
+ * сутуни охирин («Кушодан») матни ТАНҲО-БАРОИ-ЭКРАНХОН дорад, ки
+ * `position: absolute` аст. Ҳеҷ гузаштаи ҷойгиршуда набуд, бинобар ин қуттии
+ * дарбаргирандаи он ХУДИ САҲИФА мешуд: он аз обёрткаи ғелонанда БЕРУН
+ * мепарид ва дар x=909 меистод, ҳол он ки viewport 768px буд. Барои чунин
+ * унсур `overflow-x: auto` умуман амал намекунад — вай дигар «дохили»
+ * обёртка нест.
+ *
+ * `position: relative` обёрткаро ба қуттии дарбаргиранда табдил медиҳад:
+ * ҳамон матн акнун дар минтақаи ғелондашаванда мемонад. Ин на як `<th>`,
+ * балки ҲАР унсури `absolute`-и дохили ҷадвалро (масалан `<caption>`) як бор
+ * мебандад.
+ *
+ * ЧЕНКУНИИ ЗИНДА (`document.documentElement.scrollWidth` дар 768px):
+ *   /documents  910 -> 768
  */
 export const DOCUMENT_SHARED_CSS = `
-.bhd-table-wrap { overflow-x: auto; }
+.bhd-table-wrap { overflow-x: auto; position: relative; }
 .bhd-table { width: 100%; border-collapse: collapse; }
 .bhd-table th, .bhd-table td { vertical-align: top; }
 .bhd-table th { white-space: nowrap; text-align: left; }

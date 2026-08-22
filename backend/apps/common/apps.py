@@ -16,7 +16,12 @@ class CommonConfig(AppConfig):
         Маҳз ҳамин сабаб `public_inquiry`, `crm_contact_write` ва
         `crm_contact_merge` метавонистанд моҳҳо бе ҳадди суръат бимонанд.
         """
-        from apps.common import throttling  # noqa: F401 — сабти system check
+        # Ҳамон сабаб: санҷиш тавассути `@register` ҳангоми IMPORT сабт
+        # мешавад, ва бе ин сатр модул умуман import намешуд.
+        from apps.common import (
+            checks_public_site,  # noqa: F401 — сабти system check
+            throttling,  # noqa: F401 — сабти system check
+        )
 
         # Phase 18.5 — пайгирии хатоҳо.
         #

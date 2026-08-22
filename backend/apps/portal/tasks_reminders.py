@@ -306,11 +306,12 @@ def notify_installments_due_soon(
 def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> int:
     """Сатри огоҳинома барои МУШТАРӢ + пахши realtime.
 
-    Дафтари Phase 5 калиди ``dedup_key``-ро мехонад, бинобар ин он ошкоро дар
-    ``data`` мемонад. Маблағ дар ҳеҷ ҷои payload нест — ниг. ``events.py``.
+    Дафтари Phase 5 калиди идемпотентиро аз ``Notification.data`` мехонад,
+    бинобар ин ``payload`` онро ошкоро мебарад — вале ба ``Notification`` он
+    НА аз ``data``, балки аз аргументи ``dedupe_key``-и ``notify_customer``
+    мерасад (ниг. эзоҳи поёнтар: ``scrub_payload`` калидро мепартояд).
+    Маблағ дар ҳеҷ ҷои payload нест — ниг. ``events.py``.
     """
-    from apps.notifications.services import notify
-
     customer = _customer_of(item)
     live_payload = {
         "customer_id": str(customer.pk),
@@ -325,16 +326,38 @@ def _notify(*, company: Any, item: Any, event: str, payload: dict[str, Any]) -> 
     notifications.publish_webhook(company.id, event, live_payload)
     if customer.user_id is None or not customer.is_portal_active:
         return 0
-    if not notifications.customer_wants(customer, event):
+    # *** ЧАРО ``notify_customer``, НА ``notify``-и хом ***
+    #
+    # Ин ягона ҷои портал буд, ки сатри огоҳиномаро ДАСТӢ менавишт. Натиҷа:
+    # ёдоварии қист дар рӯйхати in-app пайдо мешуд ва ба почта ҲЕҶ ГОҲ
+    # намерафт — маҳз он паёме, ки бештар аз ҳама ба почта лозим аст.
+    #
+    # ``notify_customer`` маҷмӯи қатъии қавитар аст: ҳамон сарлавҳа аз
+    # ``EVENT_TITLES``, ҳамон ``body`` холӣ, ҳамон ``scrub_payload`` — плюс
+    # қарори КАНАЛ ба КАНАЛ, ``hidden_in_app`` ва ``queue_delivery`` пас аз
+    # commit. Дарвозаи марказии Phase 19 ``portal.*``-ро қасдан истисно
+    # мекунад (танзимоти муштарӣ дар ``CustomerPreference`` аст, на дар
+    # ``NotificationPreference``), бинобар ин ин ҷо роҳи ПОРТАЛ дуруст аст.
+    #
+    # 【ЧАРО ҲИСОБ АЗ ``customer_decisions``, НА ``customer_wants``】
+    # ``customer_wants`` танҳо ``in_app``-ро мепурсид. Муштарие, ки in-app-ро
+    # хомӯш ва почтаро фаъол кардааст, мактуб мегирад — вале ҳисобкунак ӯро
+    # намешумурд ва логи ``processed`` камтар аз ҳақиқат медод.
+    decisions = notifications.customer_decisions(customer, event)
+    if not any(decision.allowed for decision in decisions):
         return 0
-    notify(
-        company=company,
-        recipient=customer.user,
-        type=event,
-        title=notifications.EVENT_TITLES.get(event, event)[: notifications.TITLE_MAX_LENGTH],
-        # ``body`` ҲАМЕША холист — матни озод ба сарҳади муштарӣ намеравад.
-        body="",
+    # 【ЧАРО КАЛИД АРГУМЕНТИ ҶУДО АСТ, НА ТАНҲО САТРИ ``payload``】
+    # ``notify_customer`` ``data``-ро аз ``events.scrub_payload`` мегузаронад ва
+    # он рӯйхати САФЕД аст: ``dedup_key`` дар ``ALLOWED_PAYLOAD_KEYS`` нест ва
+    # ХОМӮШОНА партофта мешавад. Пас аз он ``notification_ledger`` дар
+    # ``Notification.data`` ҳеҷ калид намеёфт — яъне дафтари идемпотентӣ
+    # МУРДА буд ва ҳамон ёддиҳонӣ дар як рӯз ҳар иҷро такрор мерафт.
+    # ``dedupe_key=`` калидро ПАС аз филтр, бо имлои канонӣ, бармегардонад.
+    notifications.notify_customer(
+        customer=customer,
+        event=event,
         data=payload,
+        dedupe_key=str(payload.get("dedup_key") or ""),
     )
     return 1
 

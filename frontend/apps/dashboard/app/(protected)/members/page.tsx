@@ -29,29 +29,31 @@ export default function MembersPage() {
   }, [client, locale]);
 
   if (loading) return <div>{t("common.loading")}</div>;
-  if (error) return <div className="error">{error}</div>;
+  if (error) return <div role="alert" className="error">{error}</div>;
 
   return (
     <div className="stack">
       <h1>{t("nav.members")}</h1>
-      <table>
-        <thead>
-          <tr>
-            <th>{t("field.user")}</th>
-            <th>{t("field.roles")}</th>
-            <th>{t("field.status")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((m) => (
-            <tr key={m.id}>
-              <td>{m.user.full_name || m.user.email}</td>
-              <td>{m.roles.join(", ")}</td>
-              <td>{enumLabel(locale, "membershipStatus", m.status)}</td>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{t("field.user")}</th>
+              <th>{t("field.roles")}</th>
+              <th>{t("field.status")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((m) => (
+              <tr key={m.id}>
+                <td>{m.user.full_name || m.user.email}</td>
+                <td>{m.roles.join(", ")}</td>
+                <td>{enumLabel(locale, "membershipStatus", m.status)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

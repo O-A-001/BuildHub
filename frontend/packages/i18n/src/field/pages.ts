@@ -30,14 +30,26 @@ export const pages: FieldNamespace = {
     // ва дар экран пайдо намешавад — ин ҳолати муқаррарист, на хато.
     "field.today.section.shift": "Смена",
     "field.today.section.tasks": "Вазифаҳои ман",
+    "field.today.section.inspections": "Санҷишҳо",
+    "field.today.section.defects": "Нуқсонҳо",
+    "field.today.section.deliveries": "Расониданиҳо",
+    "field.today.section.equipment": "Техникаи ман",
     "field.today.section.notifications": "Огоҳиномаҳо",
+    "field.today.section.approvals": "Тасдиқи ман",
     "field.today.shift.checkedIn": "Дар объект",
     "field.today.shift.notCheckedIn": "Қайди воридшавӣ нест",
     "field.today.shift.none": "Барои имрӯз сабти ҳозирӣ нест",
-    "field.today.tasks.total": "Ҳамагӣ",
-    "field.today.tasks.overdue": "Мӯҳлат гузашт",
-    "field.today.tasks.open": "Кушодани рӯйхат",
-    "field.today.notifications.unread": "Хабари нохонда",
+    // Номи ченак дар ҳамаи бахшҳо ЯККХЕЛА аст: «Ҳамагӣ»-и вазифа ва «Ҳамагӣ»-и
+    // нуқс як маъно доранд ва ду калиди ҷудо танҳо ду тарҷумаи парокандаро
+    // таваллуд мекард.
+    "field.today.metric.total": "Ҳамагӣ",
+    "field.today.metric.overdue": "Мӯҳлат гузашт",
+    "field.today.metric.unread": "Хабари нохонда",
+    "field.today.approvals.noScreen":
+      "Қарорро аз мизи корӣ гузоред — дар барномаи саҳро экрани тасдиқ нест.",
+    "field.today.noAccess": "Ҷамъбасти рӯз барои шумо кушода нест",
+    "field.today.noAccessHint":
+      "Ин экран иҷозати дидани сохтмонро талаб мекунад. Экранҳои дигари барнома кор мекунанд.",
     "field.today.sectionError": "Ин бахш бор нашуд",
 
     // --- Вазифаҳо ---
@@ -81,7 +93,8 @@ export const pages: FieldNamespace = {
     // --- Ҳозирӣ ---
     "field.attendance.title": "Ҳозирӣ",
     "field.attendance.empty": "Барои имрӯз қайди ҳозирӣ нест",
-    "field.attendance.emptyHint": "Оғоз ва анҷоми сменаи шумо ҳамин ҷо сабт мешавад.",
+    "field.attendance.emptyHint":
+      "Оғоз ва анҷоми сменаи шумо ҳамин ҷо сабт мешавад.",
     "field.attendance.project": "Лоиҳа",
     "field.attendance.projectPick": "Аввал лоиҳаро интихоб кунед",
     "field.attendance.todayList": "Қайдҳои имрӯз",
@@ -96,7 +109,8 @@ export const pages: FieldNamespace = {
     "field.attendance.late": "Дермонӣ",
     "field.attendance.minutes": "дақ.",
     "field.attendance.worked": "Кор кард",
-    "field.attendance.serverTime": "Вақти омадан ва рафтанро сервер сабт мекунад.",
+    "field.attendance.serverTime":
+      "Вақти омадан ва рафтанро сервер сабт мекунад.",
     "field.attendance.noManage": "Қайди ҳозириро роҳбари кор мегузорад",
     "field.attendance.noManageHint":
       "Ҳозирии бригадаро прораб сабт мекунад. Дар ин экран шумо қайдҳои имрӯзаро мебинед, вале худатон онҳоро гузошта наметавонед.",
@@ -120,12 +134,10 @@ export const pages: FieldNamespace = {
     "field.notifications.markPage": "Сатрҳои ҳамин саҳифаро хондашуда кардан",
     "field.notifications.marked": "Қайд шуд",
     "field.notifications.skipped": "Баъзе сатрҳо қайд нашуданд — такрор кунед",
-    "field.notifications.countUnknown": "Рақами хонданашудаҳо аз сервер намеояд",
+    "field.notifications.countUnknown":
+      "Рақами хонданашудаҳо аз сервер намеояд",
     "field.notifications.countUnknownHint":
       "Ин сарҳад ҳисоби тайёр надорад ва рақам танҳо ҳангоми кор кардани филтри сервер пайдо мешавад.",
-    "field.notifications.filterMissing": "Филтри ҳолат дар сервер нест",
-    "field.notifications.filterMissingHint":
-      "Рӯйхат бе филтр меояд; интихоби «Хонданашуда» дар ин ҳолат нишон дода намешавад.",
     "field.notifications.source": "Манбаъ",
     "field.notifications.sourceNoLink":
       "Гузариш ба худи объект аз ин экран нест — роҳро сервер намедиҳад.",
@@ -163,14 +175,17 @@ export const pages: FieldNamespace = {
     "field.materials.requireInspection": "Санҷиш ҳатмӣ бошад",
     "field.materials.inspectIntro":
       "Барои ҳар сатр тақсим кунед: чанд пазируфта, чанд рад ва чанд вайрон.",
-    "field.materials.sumTooBig": "Ҷамъи пазируфта, рад ва вайрон аз миқдори омада зиёд аст",
+    "field.materials.sumTooBig":
+      "Ҷамъи пазируфта, рад ва вайрон аз миқдори омада зиёд аст",
     "field.materials.negative": "Миқдор манфӣ буда наметавонад",
     "field.materials.readOnly": "Шумо танҳо мебинед",
     "field.materials.readOnlyHint":
       "Барои қабул ва санҷиш иҷозати анбор лозим аст. Ҳолати ҳар қабул ҳамоно намоён мемонад.",
-    "field.materials.noPhoto": "Акси қабул аз ин экран гузошта намешавад",
-    "field.materials.noPhotoHint":
-      "Замимаи қабул ба мизоҷи API ҳанӯз васл нашудааст, бинобар ин тугмаи акс сохта нашуд.",
+    "field.materials.photos": "Акси қабул",
+    "field.materials.photosHint":
+      "Акс рост ба анбори файл меравад ва ба ҳамин ҳуҷҷати қабул баста мешавад.",
+    "field.materials.photosOffline":
+      "Дар офлайн акс фиристода намешавад — байтҳо дар навбат нигоҳ дошта намешаванд.",
     "field.materials.conflict": "Қабулро каси дигар иваз кард",
 
     // --- Техника ---
@@ -179,7 +194,8 @@ export const pages: FieldNamespace = {
     "field.equipment.emptyHint":
       "Техникае, ки шумо барояш ҷавобгар ҳастед, ҳамин ҷо нишон дода мешавад.",
     "field.equipment.mine": "Техникаи ман",
-    "field.equipment.mineHint": "Таъиноти фаъол, ки дар он ҷавобгар шумо ҳастед.",
+    "field.equipment.mineHint":
+      "Таъиноти фаъол, ки дар он ҷавобгар шумо ҳастед.",
     "field.equipment.available": "Техникаи дастрас",
     "field.equipment.availableEmpty": "Техникаи дастрас нест",
     "field.equipment.project": "Лоиҳа",
@@ -195,7 +211,8 @@ export const pages: FieldNamespace = {
     "field.equipment.usageOperator": "Оператор",
     "field.equipment.usageNotes": "Эзоҳ",
     "field.equipment.usageSubmit": "Сабт кардан",
-    "field.equipment.usageNeedValue": "Ақаллан соат ё нишони ҳисобкунакро пур кунед",
+    "field.equipment.usageNeedValue":
+      "Ақаллан соат ё нишони ҳисобкунакро пур кунед",
     "field.equipment.usageDone": "Сабти истифода гузошта шуд",
     "field.equipment.downtime": "Шикаст",
     "field.equipment.downtimeReason": "Сабаб",
@@ -210,9 +227,11 @@ export const pages: FieldNamespace = {
       "Сарҳади ҷудои огоҳӣ нест — ин рӯйхат сабтҳои хизматрасонии ҳанӯз анҷомнаёфта аст.",
     "field.equipment.noUsagePermission": "Барои сабти истифода иҷозат надоред",
     "field.equipment.noDowntimePermission": "Барои сабти шикаст иҷозат надоред",
-    "field.equipment.noPhoto": "Акси шикаст аз ин экран гузошта намешавад",
-    "field.equipment.noPhotoHint":
-      "Замимаи шикаст ба мизоҷи API ҳанӯз васл нашудааст, бинобар ин тугмаи акс сохта нашуд.",
+    "field.equipment.photosHint":
+      "Аввал шикастро сабт кунед — акс ба ҳамон сабт баста мешавад.",
+    "field.equipment.photosFor": "Акс барои шикасти сабтшуда",
+    "field.equipment.photosOffline":
+      "Дар офлайн акс фиристода намешавад — байтҳо дар навбат нигоҳ дошта намешаванд.",
 
     // --- Ҳуҷҷатҳо ---
     "field.documents.title": "Ҳуҷҷатҳо",
@@ -229,7 +248,8 @@ export const pages: FieldNamespace = {
     "field.documents.revision": "Ревизия",
     "field.documents.revisionNone": "Ревизияи ҷорӣ нест",
     "field.documents.download": "Кушодани файл",
-    "field.documents.downloadHint": "Истиноди боркашӣ аз сервер меояд ва мӯҳлати кӯтоҳ дорад.",
+    "field.documents.downloadHint":
+      "Истиноди боркашӣ аз сервер меояд ва мӯҳлати кӯтоҳ дорад.",
     "field.documents.transmittals": "Барои шиносоӣ",
     "field.documents.transmittalsEmpty": "Барои шиносоӣ чизе нест",
     "field.documents.acknowledge": "Шиносоиро тасдиқ мекунам",
@@ -269,19 +289,29 @@ export const pages: FieldNamespace = {
       "Задачи на сегодня, смена и новые сообщения будут собраны здесь вместе.",
     "field.today.section.shift": "Смена",
     "field.today.section.tasks": "Мои задачи",
+    "field.today.section.inspections": "Проверки",
+    "field.today.section.defects": "Дефекты",
+    "field.today.section.deliveries": "Поставки",
+    "field.today.section.equipment": "Моя техника",
     "field.today.section.notifications": "Уведомления",
+    "field.today.section.approvals": "Мои согласования",
     "field.today.shift.checkedIn": "На объекте",
     "field.today.shift.notCheckedIn": "Отметки о приходе нет",
     "field.today.shift.none": "На сегодня отметок явки нет",
-    "field.today.tasks.total": "Всего",
-    "field.today.tasks.overdue": "Просрочено",
-    "field.today.tasks.open": "Открыть список",
-    "field.today.notifications.unread": "Непрочитанных",
+    "field.today.metric.total": "Всего",
+    "field.today.metric.overdue": "Просрочено",
+    "field.today.metric.unread": "Непрочитанных",
+    "field.today.approvals.noScreen":
+      "Решение принимается с рабочего стола — в приложении объекта экрана согласований нет.",
+    "field.today.noAccess": "Сводка дня вам не открыта",
+    "field.today.noAccessHint":
+      "Этот экран требует права на просмотр строительства. Остальные экраны приложения работают.",
     "field.today.sectionError": "Этот раздел не загрузился",
 
     "field.tasks.title": "Задачи",
     "field.tasks.empty": "На вас не назначено задач",
-    "field.tasks.emptyHint": "Задачи строительного проекта, назначенные на вас, придут сюда.",
+    "field.tasks.emptyHint":
+      "Задачи строительного проекта, назначенные на вас, придут сюда.",
     "field.tasks.filter.label": "Фильтры",
     "field.tasks.filter.mine": "Мои",
     "field.tasks.filter.today": "Срок сегодня",
@@ -315,7 +345,8 @@ export const pages: FieldNamespace = {
 
     "field.attendance.title": "Явка",
     "field.attendance.empty": "На сегодня отметок нет",
-    "field.attendance.emptyHint": "Начало и конец вашей смены будут отмечаться здесь.",
+    "field.attendance.emptyHint":
+      "Начало и конец вашей смены будут отмечаться здесь.",
     "field.attendance.project": "Проект",
     "field.attendance.projectPick": "Сначала выберите проект",
     "field.attendance.todayList": "Отметки за сегодня",
@@ -350,15 +381,14 @@ export const pages: FieldNamespace = {
     "field.notifications.unread": "Непрочитанные",
     "field.notifications.all": "Все",
     "field.notifications.markRead": "Прочитано",
-    "field.notifications.markPage": "Отметить строки этой страницы прочитанными",
+    "field.notifications.markPage":
+      "Отметить строки этой страницы прочитанными",
     "field.notifications.marked": "Отмечено",
     "field.notifications.skipped": "Часть строк не отметилась — повторите",
-    "field.notifications.countUnknown": "Счётчик непрочитанных сервер не отдаёт",
+    "field.notifications.countUnknown":
+      "Счётчик непрочитанных сервер не отдаёт",
     "field.notifications.countUnknownHint":
       "У этой границы нет готового счётчика, число появляется только когда работает серверный фильтр.",
-    "field.notifications.filterMissing": "Фильтра статуса на сервере нет",
-    "field.notifications.filterMissingHint":
-      "Список приходит без фильтра; выбор «Непрочитанные» в этом случае не показывается.",
     "field.notifications.source": "Источник",
     "field.notifications.sourceNoLink":
       "Перехода к самому объекту с этого экрана нет — сервер не отдаёт путь.",
@@ -366,7 +396,8 @@ export const pages: FieldNamespace = {
     // --- Материалы ---
     "field.materials.title": "Материалы",
     "field.materials.empty": "Приёмок нет",
-    "field.materials.emptyHint": "Ожидаемые поставки и приёмки склада собираются здесь.",
+    "field.materials.emptyHint":
+      "Ожидаемые поставки и приёмки склада собираются здесь.",
     "field.materials.expected": "Плановые поставки",
     "field.materials.expectedEmpty": "Плановых дат поставки нет",
     "field.materials.expectedDate": "Ожидаемая дата",
@@ -395,20 +426,24 @@ export const pages: FieldNamespace = {
     "field.materials.requireInspection": "Требовать проверку",
     "field.materials.inspectIntro":
       "По каждой строке распределите: сколько принято, сколько отклонено и сколько повреждено.",
-    "field.materials.sumTooBig": "Сумма принятого, отклонённого и повреждённого больше пришедшего",
+    "field.materials.sumTooBig":
+      "Сумма принятого, отклонённого и повреждённого больше пришедшего",
     "field.materials.negative": "Количество не может быть отрицательным",
     "field.materials.readOnly": "Вы только смотрите",
     "field.materials.readOnlyHint":
       "Для приёмки и проверки нужно складское разрешение. Состояние каждой приёмки остаётся видимым.",
-    "field.materials.noPhoto": "Фото приёмки с этого экрана не ставится",
-    "field.materials.noPhotoHint":
-      "Вложение приёмки ещё не подключено к клиенту API, поэтому кнопка фото не сделана.",
+    "field.materials.photos": "Фото приёмки",
+    "field.materials.photosHint":
+      "Фото уходит прямо в файловое хранилище и привязывается к этому документу приёмки.",
+    "field.materials.photosOffline":
+      "Офлайн фото не отправляется — байты в очереди не хранятся.",
     "field.materials.conflict": "Приёмку изменил кто-то другой",
 
     // --- Техника ---
     "field.equipment.title": "Техника",
     "field.equipment.empty": "На вас техника не назначена",
-    "field.equipment.emptyHint": "Техника, за которую вы отвечаете, будет показана здесь.",
+    "field.equipment.emptyHint":
+      "Техника, за которую вы отвечаете, будет показана здесь.",
     "field.equipment.mine": "Моя техника",
     "field.equipment.mineHint": "Активные назначения, где ответственный — вы.",
     "field.equipment.available": "Доступная техника",
@@ -426,7 +461,8 @@ export const pages: FieldNamespace = {
     "field.equipment.usageOperator": "Оператор",
     "field.equipment.usageNotes": "Примечание",
     "field.equipment.usageSubmit": "Записать",
-    "field.equipment.usageNeedValue": "Заполните хотя бы часы или показание счётчика",
+    "field.equipment.usageNeedValue":
+      "Заполните хотя бы часы или показание счётчика",
     "field.equipment.usageDone": "Запись работы сохранена",
     "field.equipment.downtime": "Поломка",
     "field.equipment.downtimeReason": "Причина",
@@ -441,14 +477,17 @@ export const pages: FieldNamespace = {
       "Отдельной границы предупреждений нет — это список ещё не завершённых записей обслуживания.",
     "field.equipment.noUsagePermission": "Нет прав на запись работы",
     "field.equipment.noDowntimePermission": "Нет прав на запись поломки",
-    "field.equipment.noPhoto": "Фото поломки с этого экрана не ставится",
-    "field.equipment.noPhotoHint":
-      "Вложение поломки ещё не подключено к клиенту API, поэтому кнопка фото не сделана.",
+    "field.equipment.photosHint":
+      "Сначала запишите поломку — фото привяжется к этой записи.",
+    "field.equipment.photosFor": "Фото для записанной поломки",
+    "field.equipment.photosOffline":
+      "Офлайн фото не отправляется — байты в очереди не хранятся.",
 
     // --- Документы ---
     "field.documents.title": "Документы",
     "field.documents.empty": "Выданных документов нет",
-    "field.documents.emptyHint": "Чертежи и выданные в работу документы проекта открываются здесь.",
+    "field.documents.emptyHint":
+      "Чертежи и выданные в работу документы проекта открываются здесь.",
     "field.documents.project": "Проект",
     "field.documents.projectPick": "Сначала выберите проект",
     "field.documents.search": "Поиск",
@@ -459,7 +498,8 @@ export const pages: FieldNamespace = {
     "field.documents.revision": "Ревизия",
     "field.documents.revisionNone": "Текущей ревизии нет",
     "field.documents.download": "Открыть файл",
-    "field.documents.downloadHint": "Ссылка на загрузку приходит с сервера и живёт недолго.",
+    "field.documents.downloadHint":
+      "Ссылка на загрузку приходит с сервера и живёт недолго.",
     "field.documents.transmittals": "На ознакомление",
     "field.documents.transmittalsEmpty": "На ознакомление ничего нет",
     "field.documents.acknowledge": "Подтверждаю ознакомление",
@@ -493,22 +533,33 @@ export const pages: FieldNamespace = {
   en: {
     "field.today.title": "Today",
     "field.today.empty": "Nothing is booked for today",
-    "field.today.emptyHint": "Today's tasks, your shift and new messages come together here.",
+    "field.today.emptyHint":
+      "Today's tasks, your shift and new messages come together here.",
     "field.today.section.shift": "Shift",
     "field.today.section.tasks": "My tasks",
+    "field.today.section.inspections": "Inspections",
+    "field.today.section.defects": "Defects",
+    "field.today.section.deliveries": "Deliveries",
+    "field.today.section.equipment": "My equipment",
     "field.today.section.notifications": "Alerts",
+    "field.today.section.approvals": "My approvals",
     "field.today.shift.checkedIn": "On site",
     "field.today.shift.notCheckedIn": "No check-in yet",
     "field.today.shift.none": "No attendance record for today",
-    "field.today.tasks.total": "Total",
-    "field.today.tasks.overdue": "Overdue",
-    "field.today.tasks.open": "Open the list",
-    "field.today.notifications.unread": "Unread",
+    "field.today.metric.total": "Total",
+    "field.today.metric.overdue": "Overdue",
+    "field.today.metric.unread": "Unread",
+    "field.today.approvals.noScreen":
+      "Decisions are made from the desktop — the site app has no approvals screen.",
+    "field.today.noAccess": "The day summary is not open to you",
+    "field.today.noAccessHint":
+      "This screen needs the construction view permission. The other screens still work.",
     "field.today.sectionError": "This section did not load",
 
     "field.tasks.title": "Tasks",
     "field.tasks.empty": "No tasks are assigned to you",
-    "field.tasks.emptyHint": "Construction tasks assigned to you will arrive here.",
+    "field.tasks.emptyHint":
+      "Construction tasks assigned to you will arrive here.",
     "field.tasks.filter.label": "Filters",
     "field.tasks.filter.mine": "Mine",
     "field.tasks.filter.today": "Due today",
@@ -532,7 +583,8 @@ export const pages: FieldNamespace = {
     "field.tasks.detail.progress": "Progress percent",
     "field.tasks.detail.progressSave": "Save the percent",
     "field.tasks.detail.actions": "Actions",
-    "field.tasks.detail.actionsEmpty": "There is no action for this task right now",
+    "field.tasks.detail.actionsEmpty":
+      "There is no action for this task right now",
     "field.tasks.detail.reason": "Reason",
     "field.tasks.detail.reasonRequired": "This action needs a reason.",
     "field.tasks.conflict.title": "Someone else changed the record",
@@ -542,7 +594,8 @@ export const pages: FieldNamespace = {
 
     "field.attendance.title": "Attendance",
     "field.attendance.empty": "No check-in for today",
-    "field.attendance.emptyHint": "The start and end of your shift are recorded here.",
+    "field.attendance.emptyHint":
+      "The start and end of your shift are recorded here.",
     "field.attendance.project": "Project",
     "field.attendance.projectPick": "Pick a project first",
     "field.attendance.todayList": "Today's records",
@@ -557,7 +610,8 @@ export const pages: FieldNamespace = {
     "field.attendance.late": "Late by",
     "field.attendance.minutes": "min",
     "field.attendance.worked": "Worked",
-    "field.attendance.serverTime": "The arrival and departure time is recorded by the server.",
+    "field.attendance.serverTime":
+      "The arrival and departure time is recorded by the server.",
     "field.attendance.noManage": "The site supervisor records attendance",
     "field.attendance.noManageHint":
       "The foreman records the crew's attendance. On this screen you can see today's records, but you cannot enter them yourself.",
@@ -580,12 +634,10 @@ export const pages: FieldNamespace = {
     "field.notifications.markPage": "Mark the rows on this page as read",
     "field.notifications.marked": "Marked",
     "field.notifications.skipped": "Some rows were not marked — try again",
-    "field.notifications.countUnknown": "The server does not hand out an unread counter",
+    "field.notifications.countUnknown":
+      "The server does not hand out an unread counter",
     "field.notifications.countUnknownHint":
       "This boundary has no ready counter; the number only appears when the server-side filter works.",
-    "field.notifications.filterMissing": "The server has no status filter",
-    "field.notifications.filterMissingHint":
-      "The list arrives unfiltered; the \"Unread\" choice is not offered in that case.",
     "field.notifications.source": "Source",
     "field.notifications.sourceNoLink":
       "There is no jump to the object itself from this screen — the server hands out no path.",
@@ -593,7 +645,8 @@ export const pages: FieldNamespace = {
     // --- Materials ---
     "field.materials.title": "Materials",
     "field.materials.empty": "No goods receipts",
-    "field.materials.emptyHint": "Expected deliveries and warehouse receipts collect here.",
+    "field.materials.emptyHint":
+      "Expected deliveries and warehouse receipts collect here.",
     "field.materials.expected": "Planned deliveries",
     "field.materials.expectedEmpty": "No planned delivery dates",
     "field.materials.expectedDate": "Expected date",
@@ -628,17 +681,21 @@ export const pages: FieldNamespace = {
     "field.materials.readOnly": "You can only look",
     "field.materials.readOnlyHint":
       "Receiving and inspecting need a warehouse permission. The state of every receipt stays visible.",
-    "field.materials.noPhoto": "A receipt photo cannot be added from this screen",
-    "field.materials.noPhotoHint":
-      "The receipt attachment is not wired into the API client yet, so no photo button was built.",
+    "field.materials.photos": "Receipt photos",
+    "field.materials.photosHint":
+      "The photo goes straight to file storage and is attached to this receipt.",
+    "field.materials.photosOffline":
+      "Offline a photo cannot be sent — the bytes are never queued.",
     "field.materials.conflict": "Someone else changed the receipt",
 
     // --- Equipment ---
     "field.equipment.title": "Equipment",
     "field.equipment.empty": "No equipment is assigned to you",
-    "field.equipment.emptyHint": "Equipment you are responsible for shows up here.",
+    "field.equipment.emptyHint":
+      "Equipment you are responsible for shows up here.",
     "field.equipment.mine": "My equipment",
-    "field.equipment.mineHint": "Active assignments where you are the responsible person.",
+    "field.equipment.mineHint":
+      "Active assignments where you are the responsible person.",
     "field.equipment.available": "Available equipment",
     "field.equipment.availableEmpty": "No available equipment",
     "field.equipment.project": "Project",
@@ -654,7 +711,8 @@ export const pages: FieldNamespace = {
     "field.equipment.usageOperator": "Operator",
     "field.equipment.usageNotes": "Note",
     "field.equipment.usageSubmit": "Record",
-    "field.equipment.usageNeedValue": "Fill in at least the hours or the meter reading",
+    "field.equipment.usageNeedValue":
+      "Fill in at least the hours or the meter reading",
     "field.equipment.usageDone": "The usage log was saved",
     "field.equipment.downtime": "Breakdown",
     "field.equipment.downtimeReason": "Reason",
@@ -667,11 +725,15 @@ export const pages: FieldNamespace = {
     "field.equipment.maintenanceEmpty": "No open maintenance records",
     "field.equipment.maintenanceHint":
       "There is no separate alert boundary — this is the list of maintenance records that are not finished yet.",
-    "field.equipment.noUsagePermission": "You have no permission to record usage",
-    "field.equipment.noDowntimePermission": "You have no permission to record a breakdown",
-    "field.equipment.noPhoto": "A breakdown photo cannot be added from this screen",
-    "field.equipment.noPhotoHint":
-      "The breakdown attachment is not wired into the API client yet, so no photo button was built.",
+    "field.equipment.noUsagePermission":
+      "You have no permission to record usage",
+    "field.equipment.noDowntimePermission":
+      "You have no permission to record a breakdown",
+    "field.equipment.photosHint":
+      "Record the breakdown first — the photo is attached to that record.",
+    "field.equipment.photosFor": "Photos for the recorded breakdown",
+    "field.equipment.photosOffline":
+      "Offline a photo cannot be sent — the bytes are never queued.",
 
     // --- Documents ---
     "field.documents.title": "Documents",
@@ -688,7 +750,8 @@ export const pages: FieldNamespace = {
     "field.documents.revision": "Revision",
     "field.documents.revisionNone": "No current revision",
     "field.documents.download": "Open the file",
-    "field.documents.downloadHint": "The download link comes from the server and is short-lived.",
+    "field.documents.downloadHint":
+      "The download link comes from the server and is short-lived.",
     "field.documents.transmittals": "For acknowledgement",
     "field.documents.transmittalsEmpty": "Nothing waits for acknowledgement",
     "field.documents.acknowledge": "I acknowledge receipt",

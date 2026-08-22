@@ -146,6 +146,25 @@ describe("ReservationsPage — ҳолатҳои рӯйхат", () => {
     expect(screen.getByText(tg("crm.reservations.emptyHint"))).toBeInTheDocument();
   });
 
+  it("бо филтри фаъол матни ДИГАР медиҳад, на «ҳанӯз банд нест»", async () => {
+    // *** GAP E ***
+    // `CrmEmptyState` сарлавҳаи ОШКОРО (`title`) -ро ҳамеша аз `variant` боло
+    // мегузорад. Бинобар ин ҷадвале, ки ТАНҲО АЗ САБАБИ ФИЛТР холӣ мондааст,
+    // «ҳанӯз банд нест» менавишт ва корбар фикр мекард, ки маълумот гум
+    // шудааст. Дарвозаи дуруст худи саҳифа аст, на компонент — ва маҳз ҳамин
+    // ҷо санҷида мешавад.
+    setup(() => Promise.resolve(paginated([])));
+    resetNavigation("/crm/reservations?status=confirmed");
+
+    renderWithLocale(<ReservationsPage />);
+
+    expect(
+      await screen.findByText(tg("crm.reservations.emptyFilteredTitle"))
+    ).toBeInTheDocument();
+    expect(screen.getByText(tg("crm.reservations.emptyFilteredHint"))).toBeInTheDocument();
+    expect(screen.queryByText(tg("crm.reservations.emptyTitle"))).toBeNull();
+  });
+
   it("хатои серверро бо тугмаи такрор нишон медиҳад", async () => {
     const failure = new ApiClientError(500, {
       code: "internal_error",

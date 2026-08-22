@@ -61,6 +61,17 @@ class PlatformPermission:
     #: набуд. Ҷудо кардани коди мавҷуда пас аз он ки касе онро дорад,
     #: тағйири вайронкунанда аст; ҷудо ТАВАЛЛУД шудан арзон аст.
     OPERATIONS_VIEW: Final = "platform.operations_view"
+    #: НАВИШТАНИ амалиётӣ: ҳоло танҳо «нокомии вазифа ҳал шуд».
+    #:
+    #: 【ЧАРО АЗ ``operations_view`` ҶУДО】``operations_view`` ҶАВОБ ба саволи
+    #: «чӣ шикастааст?» медиҳад ва он бояд ба ҳар се нақш кушода бошад.
+    #: Гузоштани қайди «ҳал шуд» бошад ЭЪЛОНИ ҳолати система аст: пас аз он
+    #: сатр аз рӯйхати пешфарз мебарояд ва рақами ``task_failures_open``-и
+    #: панел паст мешавад. Яъне як click метавонад мушкили ҲАНӮЗ зиндаро аз
+    #: чашми ҳамаи операторон пинҳон кунад. Хониш ва ин навиштан ду ваколати
+    #: комилан гуногунанд ва бо ЯК код муҳофизат кардани онҳо маънои
+    #: «дидан = ҳал кардан»-ро медод.
+    OPERATIONS_MANAGE: Final = "platform.operations_manage"
 
 
 #: Ҳамаи кодҳои эътирофшуда — ҳар коди берун аз ин рӯйхат хатои эълон аст.
@@ -76,6 +87,7 @@ PLATFORM_PERMISSION_CODES: Final[tuple[str, ...]] = (
     PlatformPermission.AUDIT_VIEW,
     PlatformPermission.USAGE_VIEW,
     PlatformPermission.OPERATIONS_VIEW,
+    PlatformPermission.OPERATIONS_MANAGE,
 )
 
 #: нақш → кодҳо. Ин ЯГОНА манбаи ҳақиқати иҷозати платформа аст.
@@ -89,6 +101,14 @@ PLATFORM_PERMISSION_CODES: Final[tuple[str, ...]] = (
 #: барои кори молиявӣ лозим нест: ҳисоб ва план аз панели худи платформа
 #: идора мешаванд. Ҳар ҳақи иловагӣ дар ин ҷадвал бояд бо ЭҲТИЁҶ асоснок
 #: шавад, на бо «шояд лозим шавад».
+#:
+#: 【ЧАРО ``billing`` ҳақи ``operations_manage`` НАДОРАД】Хондани саҳифаи
+#: амалиётӣ ба ҳар се нақш лозим аст (нокомии таҳвили ҳисобнома маҳз он ҷо
+#: дида мешавад), вале қайди «ҳал шуд» ваъдаи ТЕХНИКӢ аст: касе, ки онро
+#: мегузорад, мегӯяд «ман сабабро фаҳмидам ва он дигар такрор намешавад».
+#: Оператори billing чунин ваъда дода наметавонад — ӯ ба лог ва ба worker
+#: дастрасӣ надорад. Аз ин рӯ ӯ мушкилро МЕБИНАД, вале онро аз чашми
+#: дигарон пинҳон карда наметавонад.
 PLATFORM_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
     PlatformRole.SUPER_ADMIN: PLATFORM_PERMISSION_CODES,
     PlatformRole.SUPPORT: (
@@ -98,6 +118,7 @@ PLATFORM_PERMISSIONS: Final[dict[str, tuple[str, ...]]] = {
         PlatformPermission.AUDIT_VIEW,
         PlatformPermission.USAGE_VIEW,
         PlatformPermission.OPERATIONS_VIEW,
+        PlatformPermission.OPERATIONS_MANAGE,
     ),
     PlatformRole.BILLING: (
         PlatformPermission.ACCESS,

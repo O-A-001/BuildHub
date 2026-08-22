@@ -12,6 +12,9 @@
 
 import { createProcurementApi } from "../../../../../../packages/api-client/src/procurement";
 import type { ProcurementHttp } from "../../../../../../packages/api-client/src/procurement";
+import { createWarehouseApi } from "../../../../../../packages/api-client/src/warehouse";
+// Фабрикаҳои феҳристи анбор ТАКРОР НАМЕШАВАНД — як сарчашма дар модули анбор.
+import { makeMaterial, makeUnit, makeWarehouse } from "../../warehouse/__tests__/_support";
 import type { Paginated } from "@buildhub/types";
 import type {
   PurchaseOrder,
@@ -79,14 +82,53 @@ export function createTestProcurementHttp(
   };
 }
 
-/** `client`-и санҷишӣ бо домени таъминот. */
+/**
+ * `client`-и санҷишӣ бо домени таъминот ВА феҳристи анбор.
+ *
+ * *** ЧАРО `warehouse` ҲАМ ***
+ * Формаҳои таъминот (дархост, RFQ, фармоиш) picker-и мавод/воҳид/анбор доранд
+ * ва онҳо `client.warehouse.*`-и муштаракро мехонанд — ниг.
+ * `useProcurementMaterialOptions` дар `features/procurement/hooks.ts`. Ҳарду
+ * домен ҲАМОН ҷадвали `handlers`-ро мебинанд, бинобар ин тест метавонад роҳи
+ * `/warehouse/materials/`-ро ҳамон тавр коркард кунад.
+ *
+ * `WarehouseHttp` ва `ProcurementHttp` қарордоди АЙНАН якхела доранд, аз ин рӯ
+ * як объекти http барои ҳарду кофист.
+ */
 export function makeProcurementClient(handlers: Record<string, RouteHandler>): {
-  client: { procurement: ReturnType<typeof createProcurementApi> };
+  client: {
+    procurement: ReturnType<typeof createProcurementApi>;
+    warehouse: ReturnType<typeof createWarehouseApi>;
+  };
   http: TestProcurementHttp;
 } {
-  const http = createTestProcurementHttp(handlers);
-  return { client: { procurement: createProcurementApi(http.http) }, http };
+  // Феҳрист ПЕШФАРЗ коркард мешавад: ҳар саҳифаи таъминот метавонад picker
+  // дошта бошад ва набояд ҳар тест рӯйхати роҳҳоро такрор кунад. Тести
+  // мушаххас метавонад ҳамон роҳро бо `handlers` ИВАЗ кунад.
+  const withCatalog: Record<string, RouteHandler> = {
+    [CATALOG_ROUTES.materials]: () => paginated([makeMaterial()]),
+    [CATALOG_ROUTES.units]: () => paginated([makeUnit()]),
+    [CATALOG_ROUTES.warehouses]: () => paginated([makeWarehouse()]),
+    [CATALOG_ROUTES.suppliers]: () => paginated([makeSupplier()]),
+    ...handlers,
+  };
+  const http = createTestProcurementHttp(withCatalog);
+  return {
+    client: {
+      procurement: createProcurementApi(http.http),
+      warehouse: createWarehouseApi(http.http),
+    },
+    http,
+  };
 }
+
+/** Роҳҳое, ки picker-ҳо ва ҳалли ном мезананд. */
+export const CATALOG_ROUTES = {
+  materials: "/warehouse/materials/",
+  units: "/warehouse/units/",
+  warehouses: "/warehouse/warehouses/",
+  suppliers: "/procurement/suppliers/",
+} as const;
 
 export function paginated<T>(results: T[], count = results.length): Paginated<T> {
   return { count, next: null, previous: null, results };
@@ -305,6 +347,9 @@ export function makeOrderLine(overrides: Partial<PurchaseOrderLine> = {}): Purch
     ...AUDIT,
     id: "pol-1",
     order: "po-1",
+    // Фармоиши кӯҳна коди хароҷот надорад — `models_orders.py:151`
+    // (`null=True`). Пешфарзи фикстура ҳамон ҳолати воқеиро мегирад.
+    cost_code: null,
     material: "mat-1",
     quantity: "100.000",
     unit: "unit-1",
@@ -360,3 +405,5 @@ export function makePurchaseOrder(overrides: Partial<PurchaseOrder> = {}): Purch
     ...overrides,
   };
 }
+
+export { makeMaterial, makeUnit, makeWarehouse };

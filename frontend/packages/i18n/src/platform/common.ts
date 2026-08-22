@@ -74,6 +74,17 @@ export const common: PlatformNamespace = {
     "platform.common.all": "Ҳама",
     "platform.common.required": "Ҳатмӣ",
     "platform.common.optional": "Ихтиёрӣ",
+    // --- интихобгари ширкат ва рамзи техникӣ ---
+    //
+    // *** ЧАРО «Рамзи техникӣ» МАТНИ ҶУДО ДОРАД ***
+    // Ҳар UUID-и намоён бояд ошкоро гӯяд, ки ӯ НОМ нест. Бе ин матн оператор
+    // порчаи «414d0c50…»-ро ҳамчун «номи кӯтоҳшуда» мехонд ва мепурсид, ки
+    // ширкат чаро ном надорад.
+    "platform.common.technicalId": "Рамзи техникӣ",
+    "platform.common.company.select": "— ширкатро интихоб кунед —",
+    "platform.common.company.unknown": "Ширкати номаълум",
+    "platform.common.company.directoryUnavailable":
+      "Феҳристи ширкатҳо дастрас нашуд — рамзи ширкатро дастӣ ворид кунед.",
     "platform.common.filters": "Филтрҳо",
     "platform.common.actions": "Амалҳо",
     "platform.common.reason": "Сабаб",
@@ -157,6 +168,11 @@ export const common: PlatformNamespace = {
     "platform.common.all": "Все",
     "platform.common.required": "Обязательно",
     "platform.common.optional": "Необязательно",
+    "platform.common.technicalId": "Технический идентификатор",
+    "platform.common.company.select": "— выберите компанию —",
+    "platform.common.company.unknown": "Неизвестная компания",
+    "platform.common.company.directoryUnavailable":
+      "Справочник компаний недоступен — введите идентификатор компании вручную.",
     "platform.common.filters": "Фильтры",
     "platform.common.actions": "Действия",
     "platform.common.reason": "Причина",
@@ -237,6 +253,11 @@ export const common: PlatformNamespace = {
     "platform.common.all": "All",
     "platform.common.required": "Required",
     "platform.common.optional": "Optional",
+    "platform.common.technicalId": "Technical id",
+    "platform.common.company.select": "— select a company —",
+    "platform.common.company.unknown": "Unknown company",
+    "platform.common.company.directoryUnavailable":
+      "The company directory is unavailable — enter the company id manually.",
     "platform.common.filters": "Filters",
     "platform.common.actions": "Actions",
     "platform.common.reason": "Reason",

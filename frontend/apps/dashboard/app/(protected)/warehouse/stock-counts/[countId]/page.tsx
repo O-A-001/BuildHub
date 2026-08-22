@@ -28,13 +28,20 @@ import {
   warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
-import { useStockCount } from "../../../../features/warehouse/hooks";
+import {
+  useMaterialOptions,
+  useStockCount,
+  useWarehouseOptions,
+} from "../../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
   formatQuantity,
+  materialLabel,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
@@ -61,6 +68,13 @@ function StockCountDetailContent({ countId }: { countId: string }) {
   const errors = useWarehouseError();
 
   const query = useStockCount(countId);
+
+  // Ном ба ҷои порчаи UUID — serializer танҳо ID медиҳад.
+  const materials = useMaterialOptions();
+  const warehouses = useWarehouseOptions();
+
+  const materialName = nameResolver(materials.data?.results ?? [], materialLabel);
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
   const canAudit = hasPermission(WAREHOUSE_PERMISSIONS.audit);
 
   const [counted, setCounted] = useState<Record<string, string>>({});
@@ -136,7 +150,7 @@ function StockCountDetailContent({ countId }: { countId: string }) {
     {
       key: "material",
       header: t("warehouse.common.material"),
-      render: (line) => <code>{shortId(line.material)}</code>,
+      render: (line) => materialName(line.material),
     },
     {
       key: "snapshot",
@@ -153,7 +167,7 @@ function StockCountDetailContent({ countId }: { countId: string }) {
           <input
             type="text"
             inputMode="decimal"
-            aria-label={`${t("warehouse.stock.count.countedQuantity")} — ${shortId(line.material)}`}
+            aria-label={`${t("warehouse.stock.count.countedQuantity")} — ${materialName(line.material)}`}
             style={{ ...controlStyle(false), maxWidth: 120 }}
             value={countedValue(line)}
             onChange={(event) =>
@@ -209,7 +223,7 @@ function StockCountDetailContent({ countId }: { countId: string }) {
         meta={
           <>
             <span>
-              {t("warehouse.stock.count.warehouse")}: <code>{shortId(count.warehouse)}</code>
+              {t("warehouse.stock.count.warehouse")}: {warehouseName(count.warehouse)}
             </span>
             <span>
               {t("warehouse.stock.count.snapshotTakenAt")}:{" "}

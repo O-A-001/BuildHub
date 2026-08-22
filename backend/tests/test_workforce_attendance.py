@@ -338,6 +338,43 @@ def test_bulk_schedule_is_idempotent_for_busy_slot(make_company, auth_client):
     assert WorkShift.objects.filter(worker=worker, date=DAY).count() == 1
 
 
+def test_bulk_schedule_skipped_rows_carry_worker_name(make_company, auth_client):
+    """Рӯйхати «гузаронидашуд» ба ЧАШМИ корбар меравад — бояд ном дошта бошад.
+
+    Бе ин, диалоги bulk рӯйхати UUID-и хонданашаванда нишон медод. Ном ҳеҷ
+    дархости иловагӣ намеорад: service аллакай ``select_related("worker")``
+    дорад (ниг. ``_skipped_row``).
+    """
+    company, owner, membership = make_company()
+    team = _team(company)
+    worker = _worker(company)
+    services_org.add_member(team, worker, membership=membership)
+    project = _project(company)
+    template = _template(company)
+    _shift(company, membership, worker=worker, project=project, template=template)
+
+    resp = auth_client(owner, company).post(
+        f"{SHIFTS_URL}bulk-schedule/",
+        {
+            "team": str(team.id),
+            "project": str(project.id),
+            "template": str(template.id),
+            "dates": [DAY.isoformat()],
+        },
+        format="json",
+    )
+
+    assert resp.status_code == 200, resp.json()
+    skipped = resp.json()["skipped"]
+    assert len(skipped) == 1
+    row = skipped[0]
+    # UUID нигоҳ дошта мешавад — дастгирӣ бояд ба сатр расида тавонад.
+    assert row["worker"] == str(worker.id)
+    assert row["worker_display"] == worker.display_name
+    assert row["worker_number"] == worker.worker_number
+    assert row["worker_display"] != ""
+
+
 def test_shift_patch_stale_version_409(make_company, auth_client):
     company, owner, membership = make_company()
     shift = _shift(
@@ -1090,3 +1127,64 @@ def test_records_mine_is_scoped_to_the_active_company(make_company, auth_client)
     assert resp.status_code == 200, resp.json()
     assert [row["id"] for row in resp.json()["results"]] == [str(record_b.id)]
     assert client.get(f"{RECORDS_URL}{record_a.id}/").status_code == 404
+
+
+# =============================================================================
+# Майдонҳои НОМ дар реестри бастҳо (P1-1)
+# =============================================================================
+# Баст ё ба worker, ё ба team вобаста аст (XOR-и база) — пас ҳарду FK
+# nullable-анд ва майдонҳои ном бояд намунаи nullable-и `worker_number`-ро
+# такрор кунанд, вагарна сатри NULL `AttributeError` медиҳад.
+def test_shift_list_carries_worker_and_team_names(make_company, auth_client):
+    company, owner, membership = make_company()
+    project = _project(company)
+    template = _template(company)
+    worker = _worker(company, first_name="Салим", last_name="Каримов")
+    team = _team(company)
+    _shift(company, membership, worker=worker, project=project, template=template)
+    _shift(company, membership, team=team, project=project, template=template)
+
+    rows = auth_client(owner, company).get(SHIFTS_URL).json()["results"]
+    by_worker = next(row for row in rows if row["worker"] is not None)
+    by_team = next(row for row in rows if row["team"] is not None)
+
+    assert by_worker["worker_display"] == "Салим Каримов"
+    assert by_worker["team_code"] is None
+    assert by_worker["team_name"] is None
+    assert by_team["team_code"] == team.code
+    assert by_team["team_name"] == team.name
+    assert by_team["worker_display"] is None
+
+
+def test_shift_names_do_not_add_queries(make_company, django_assert_num_queries):
+    from apps.workforce.serializers_attendance import WorkShiftSerializer
+    from apps.workforce.views_attendance import WorkShiftViewSet
+
+    company, _owner, membership = make_company()
+    project = _project(company)
+    template = _template(company)
+    for index in range(3):
+        _shift(
+            company,
+            membership,
+            worker=_worker(company),
+            project=project,
+            template=template,
+            day=DAY + dt.timedelta(days=index),
+        )
+    for index in range(3):
+        _shift(
+            company,
+            membership,
+            team=_team(company),
+            project=project,
+            template=template,
+            day=DAY + dt.timedelta(days=index),
+        )
+
+    queryset = WorkShiftViewSet.queryset.filter(company=company)
+    with django_assert_num_queries(1):
+        rows = WorkShiftSerializer(queryset, many=True).data
+    assert len(rows) == 6
+    assert sum(1 for row in rows if row["team_name"]) == 3
+    assert sum(1 for row in rows if row["worker_display"]) == 3

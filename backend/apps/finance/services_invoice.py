@@ -49,7 +49,7 @@ from apps.warehouse.models_receiving import GoodsReceiptLine
 
 from . import events as finance_events
 from . import notifications as finance_notifications
-from . import services_periods
+from . import services_commitment, services_cost, services_costcodes, services_periods
 from .models_contract import ProjectContract, ProjectContractLine
 from .models_foundation import CostCode, FinanceSettings
 from .models_invoice import (
@@ -64,6 +64,7 @@ __all__ = [
     "ENTITY_TYPE",
     "INVOICE_TRANSITIONS",
     "LINE_ENTITY",
+    "actual_cost_code",
     "add_attachment",
     "add_line",
     "approve_invoice",
@@ -717,6 +718,10 @@ def create_invoice(
     _duplicate_guard(
         company, supplier=supplier, counterparty_name=name, invoice_number=invoice_number
     )
+    # Асъор ҲАМИН ҶО баста мешавад, на ҳангоми тасдиқ: ҳисобномаи асъори бегона
+    # то тасдиқ таҳрир мешавад, вале пас аз он ledger онро қабул намекунад ва
+    # муҳосиб дар назди ҳуҷҷати ба ҳеҷ куҷо нарафта мемонад.
+    currency = services_cost.ensure_ledger_currency(project, fields.get("currency") or "TJS")
 
     number = services_sequences.allocate_number(company, DocumentType.VENDOR_INVOICE)
     try:
@@ -732,7 +737,7 @@ def create_invoice(
                 invoice_number=invoice_number,
                 invoice_date=invoice_date,
                 due_date=due_date,
-                currency=fields.get("currency") or "TJS",
+                currency=currency,
                 discount_amount=to_money(fields.get("discount_amount") or _ZERO),
                 status=_STATUS.DRAFT,
                 notes=fields.get("notes", ""),
@@ -1032,6 +1037,121 @@ def remove_attachment(
 # =============================================================================
 # Гузаришҳо
 # =============================================================================
+def actual_cost_code(invoice: VendorInvoice) -> CostCode | None:
+    """Коди хароҷоти САРЛАВҲА барои сатри ``actual``-и ledger.
+
+    ***ЧАРО ЯК КОД, НА ҲАР САТР***
+
+    ``ProjectCostTransaction`` барои ҳар манбаъ (``vendor_invoice``, ``pk``)
+    ТАНҲО ЯК сатр дорад — маҳдудияти ``uq_cost_txn_company_source_basis`` маҳз
+    ҳамин аст ва маҳз он ҳисоби дукаратаро мебандад. Тақсими нозук байни
+    кодҳо кори ``CostAllocation`` аст, на кори сатри ledger.
+
+    ***ЧАРО КОДИ БУЗУРГТАРИН САТР***
+
+    Қоида дар ``services_costcodes.dominant_cost_code`` аст ва ЯГОНА нусха
+    дорад: ҳамон қоида snapshot-и коди ӯҳдадории PO-ро низ месозад
+    (``services_commitment.purchase_order_cost_code``). Кӯтоҳ: код бо ҶАМЪИ
+    бузургтарини сатрҳо ғолиб мешавад, ҳангоми баробарӣ — коди алифбоӣ
+    хурдтар.
+    """
+    return services_costcodes.dominant_cost_code(
+        (line.cost_code, line.amount)
+        for line in (
+            VendorInvoiceLine.objects.for_company_id(invoice.company_id)
+            .filter(invoice=invoice)
+            .select_related("cost_code")
+        )
+    )
+
+
+def _consume_commitment(invoice: VendorInvoice, *, membership, request=None) -> Decimal:
+    """Ҳисобномаи ТАСДИҚШУДА ӯҳдадории манбаъро мисраф мекунад.
+
+    *** ЧАРО ИН ҶО — ҶОНИ ЗИДДИ ҲИСОБИ ДУКАРАТА ***
+
+    ``committed`` («ваъда додаем») ва ``actual`` («харҷ кардем») ду ченаки
+    ҷудоянд, вале онҳо як ҳаётро тақсим мекунанд: то омадани ҳисобнома пул дар
+    ваъда аст, пас аз он — дар хароҷот. То ин ислоҳ ваъда ТАНҲО ҳангоми
+    бекоркунии PO кушода мешуд, яъне фармоиши муқаррарии пурра ҳисобномашуда
+    ӯҳдадории худро абадӣ кушода нигоҳ медошт ва ҳар ҳисоботе, ки «ваъда +
+    харҷ»-ро мебинад, ҳамон як пулро ДУ БОР мешумурд.
+
+    *** СЕ ҚОИДАИ МАБЛАҒ ***
+
+    1. **Ҳадди боло — ӯҳдадории КУШОДА** (``current − released``). Ҳисобномаи
+       ЗИЁДАТӢ (аз фармоиш калонтар) набояд ӯҳдадориро ба МАНФӢ барад: он гоҳ
+       буҷет пули аз ҳеҷ пайдошударо ҳамчун захира нишон медод.
+    2. **Асъор бояд ЯКХЕЛА бошад.** Буридани 500 USD аз ӯҳдадории 500 TJS
+       муқоисаи ду рақами бемаъност — ниг. ``services_cost``, блоки «ЧАРО ЯК
+       АСЪОР ДАР v1».
+    3. **Қисман иҷозат аст.** Ду ҳисобномаи нисфӣ дар маҷмӯъ маҳз ҳамон қадар
+       озод мекунанд, ки як ҳисобномаи пурра — ҳеҷ гирдкунӣ ва ҳеҷ «боқимондаи
+       овезон».
+
+    Идемпотентӣ дар ``invoice.commitment_released_amount``: сатри ғайрисифр
+    маънои «аллакай мисраф шуд» ва даъвати такрорӣ no-op мешавад.
+    """
+    if to_money(invoice.commitment_released_amount) > _ZERO:
+        return _ZERO
+    commitment = services_commitment.commitment_for_invoice(invoice)
+    if commitment is None or commitment.currency != invoice.currency:
+        return _ZERO
+    if commitment.status == commitment.Status.CANCELLED:
+        return _ZERO
+    amount = min(to_money(invoice.total_amount), to_money(commitment.open_amount))
+    if amount <= _ZERO:
+        return _ZERO
+    services_commitment.release(
+        commitment,
+        amount,
+        f"vendor_invoice_approved:{invoice.number}",
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
+    invoice.commitment_released_amount = amount
+    invoice.save(update_fields=["commitment_released_amount", "updated_at"])
+    return amount
+
+
+def _restore_commitment(
+    invoice: VendorInvoice, *, membership, reason: str, request=None
+) -> Decimal:
+    """ҶУФТИ ҲАТМИИ ``_consume_commitment`` — сторнои ҳисобнома ваъдаро БОЗ мекунад.
+
+    Бе ин, бекоркунии ҳисобнома пулро аз буҷет БЕРУН мебаровард: ``actual``
+    сторно мешуд (``release_actual_for_invoice``), вале ӯҳдадорӣ пӯшида мемонд
+    — яъне мол ҳанӯз лозим аст, пулаш ваъда шуда буд, ва акнун лоиҳа онро дар
+    ҳеҷ як ченак намебинад.
+
+    Маблағ МАҲЗ ҳамонест, ки сабт шуда буд (``commitment_released_amount``), на
+    ҷамъи ҳисобнома: ҳисобномаи буришшуда камтар озод карда буд ва
+    баргардонидани ҷамъи пурра ба ӯҳдадорӣ пули аз ҳеҷ пайдошуда медод.
+    """
+    amount = to_money(invoice.commitment_released_amount)
+    if amount <= _ZERO:
+        return _ZERO
+    commitment = services_commitment.commitment_for_invoice(invoice)
+    if commitment is None or commitment.status == commitment.Status.CANCELLED:
+        # Ӯҳдадорӣ дигар нест (PO бекор шуд ва ҳама чиз аллакай кушода аст) —
+        # сабтро тоза мекунем, то он абадан «қарзи барқарорнашуда» намонад.
+        invoice.commitment_released_amount = _ZERO
+        invoice.save(update_fields=["commitment_released_amount", "updated_at"])
+        return _ZERO
+    services_commitment.restore(
+        commitment,
+        min(amount, to_money(commitment.released_amount)),
+        reason,
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
+    invoice.commitment_released_amount = _ZERO
+    invoice.save(update_fields=["commitment_released_amount", "updated_at"])
+    return amount
+
+
 def submit_invoice(
     invoice: VendorInvoice, *, membership, reason: str = "", request=None
 ) -> VendorInvoice:
@@ -1135,7 +1255,11 @@ def approve_invoice(
                 )
             return invoice
     else:
-        services_approvals.ensure_decision_guards(invoice, membership)
+        services_approvals.ensure_decision_guards(
+            invoice,
+            membership,
+            settings_row=finance_settings(invoice.company),
+        )
 
     old_status = _transition(invoice, _STATUS.APPROVED)
     saved = _save_status(
@@ -1146,6 +1270,35 @@ def approve_invoice(
         reason=reason,
         request=request,
     )
+    # *** ВАСЛ БА ДАФТАРИ ХАРОҶОТ — ниг. ``services_cost.actual_from_invoice`` ***
+    #
+    # Маҳз ин ду сатр «хароҷоти воқеӣ»-и лоиҳаро вуҷуд медиҳанд. Бе онҳо
+    # ``actual``, EAC, VAC ва ҳамаи KPI-и роҳбарият дар ҳар tenant-и воқеӣ
+    # АБАДАН сифр мемонанд: ledger-и хароҷот ба ҳеҷ ҳодиса васл набуд ва танҳо
+    # аз seed ва тестҳо пур мешуд.
+    #
+    # Дар ҲАМОН транзаксия, на ``on_commit``: агар ҳисобнома тасдиқ шавад ва
+    # процесс пеш аз сохтани сатри ledger биафтад, ҳуҷҷат «тасдиқшуда» мемонад,
+    # вале буҷет пулро ҳеҷ гоҳ намебинад — ва ҳеҷ чиз ин ҳолатро ислоҳ
+    # намекунад. ``actual_from_invoice`` ҳамзамон accrual-и GRN-ҳои ҳамин
+    # ҳисобномаро сторно мекунад (ҳимоя аз ҳисоби дукарата).
+    #
+    # Идемпотентӣ дар ЛЕДЖЕР аст (``uq_cost_txn_company_source_basis`` +
+    # ``for_source``): тасдиқи такрорӣ сатри дуюм намесозад.
+    services_cost.actual_from_invoice(
+        saved,
+        cost_code=actual_cost_code(saved),
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
+    # *** ВА ҲАМОН ЛАҲЗА ВАЪДА МИСРАФ МЕШАВАД — ниг. ``_consume_commitment`` ***
+    #
+    # ``actual`` бе озодкунии ӯҳдадорӣ маънои он дошт, ки ҳамон як пул ҳам дар
+    # «ваъда додаем» ҳам дар «харҷ кардем» мемонад. Дар ҲАМОН транзаксия ва
+    # маҳз ПАС аз сатри ledger: тартиб муҳим аст, зеро озодкунӣ бе сатри
+    # хароҷот пулро аз буҷет тамоман нест мекард.
+    _consume_commitment(saved, membership=membership, request=request)
     # 7.9: маҳз ин ҷо, на дар шохаи «занҷир ҳанӯз тамом нашуд» — ҳуҷҷат он ҷо
     # ҳанӯз тасдиқ НАШУДААСТ.
     finance_notifications.emit_invoice(
@@ -1208,7 +1361,7 @@ def cancel_invoice(
             },
         )
     old_status = _transition(invoice, _STATUS.CANCELLED)
-    return _save_status(
+    saved = _save_status(
         invoice,
         old_status,
         _STATUS.CANCELLED,
@@ -1216,6 +1369,25 @@ def cancel_invoice(
         reason=value,
         request=request,
     )
+    # СТОРНОИ ҲАТМӢ: ҳисобномаи бекоршуда набояд дар буҷет хароҷот монад.
+    # Идемпотентӣ дар ``release_actual_for_invoice`` аст — ҳисобномаи
+    # тасдиқнашуда ҳеҷ сатри ledger надорад ва даъват no-op мешавад.
+    services_cost.release_actual_for_invoice(
+        saved,
+        reason=f"invoice_cancelled:{saved.number}:{value}"[:512],
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
+    # ВА ваъдаро БОЗ мекунад: сторнои хароҷот бе баргардонидани ӯҳдадорӣ пулро
+    # аз ҳарду ченак нест мекард — ниг. ``_restore_commitment``.
+    _restore_commitment(
+        saved,
+        membership=membership,
+        reason=f"invoice_cancelled:{saved.number}:{value}"[:512],
+        request=request,
+    )
+    return saved
 
 
 def reopen_invoice(

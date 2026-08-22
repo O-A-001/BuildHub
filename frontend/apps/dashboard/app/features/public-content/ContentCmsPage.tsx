@@ -339,105 +339,107 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             <p>{t("publicContent.empty.text")}</p>
           </div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <caption className="sr-only">{t("publicContent.title")}</caption>
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: "start" }}>
-                  {t("publicContent.field.title")}
-                </th>
-                <th scope="col" style={{ textAlign: "start" }}>
-                  {t("publicContent.field.slug")}
-                </th>
-                <th scope="col" style={{ textAlign: "start" }}>
-                  {t("publicContent.status")}
-                </th>
-                <th scope="col" style={{ textAlign: "start" }}>
-                  {t("publicContent.blockers")}
-                </th>
-                <th scope="col" style={{ textAlign: "end" }}>
-                  {t("publicContent.action.edit")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pages.map((page) => (
-                <tr key={page.id}>
-                  <td>{page.translations[0]?.title || page.slug}</td>
-                  <td>
-                    <code>{page.slug}</code>
-                  </td>
-                  <td>{t(`publicContent.status.${page.status}`)}</td>
-                  <td>
-                    {page.publish_blockers.length === 0
-                      ? "—"
-                      : page.publish_blockers
-                          .map((code) => t(`publicContent.blocker.${code}`))
-                          .join("; ")}
-                  </td>
-                  <td style={{ textAlign: "end", whiteSpace: "nowrap" }}>
-                    <button
-                      type="button"
-                      disabled={!canManage || busy}
-                      onClick={() => setEditor(editorFrom(page, type))}
-                    >
-                      {t("publicContent.action.edit")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canManage || busy}
-                      onClick={() => void move(page, -1)}
-                      aria-label={`${t("publicContent.action.moveUp")}: ${page.slug}`}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canManage || busy}
-                      onClick={() => void move(page, 1)}
-                      aria-label={`${t("publicContent.action.moveDown")}: ${page.slug}`}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!canPreview || busy}
-                      onClick={() => void preview(page)}
-                    >
-                      {t("publicContent.action.preview")}
-                    </button>
-                    {page.status === "published" ? (
-                      <button
-                        type="button"
-                        disabled={!canPublish || busy}
-                        onClick={() =>
-                          void run(
-                            () => api!.pages.unpublish(page.id, page.row_version),
-                            t("publicContent.unpublished"),
-                          )
-                        }
-                      >
-                        {t("publicContent.action.unpublish")}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!canPublish || busy || page.publish_blockers.length > 0}
-                        onClick={() =>
-                          void run(
-                            () => api!.pages.publish(page.id, page.row_version),
-                            t("publicContent.published"),
-                          )
-                        }
-                      >
-                        {t("publicContent.action.publish")}
-                      </button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <caption className="sr-only">{t("publicContent.title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" style={{ textAlign: "start" }}>
+                    {t("publicContent.field.title")}
+                  </th>
+                  <th scope="col" style={{ textAlign: "start" }}>
+                    {t("publicContent.field.slug")}
+                  </th>
+                  <th scope="col" style={{ textAlign: "start" }}>
+                    {t("publicContent.status")}
+                  </th>
+                  <th scope="col" style={{ textAlign: "start" }}>
+                    {t("publicContent.blockers")}
+                  </th>
+                  <th scope="col" style={{ textAlign: "end" }}>
+                    {t("publicContent.action.edit")}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pages.map((page) => (
+                  <tr key={page.id}>
+                    <td>{page.translations[0]?.title || page.slug}</td>
+                    <td>
+                      <code>{page.slug}</code>
+                    </td>
+                    <td>{t(`publicContent.status.${page.status}`)}</td>
+                    <td>
+                      {page.publish_blockers.length === 0
+                        ? "—"
+                        : page.publish_blockers
+                            .map((code) => t(`publicContent.blocker.${code}`))
+                            .join("; ")}
+                    </td>
+                    <td style={{ textAlign: "end", whiteSpace: "nowrap" }}>
+                      <button
+                        type="button"
+                        disabled={!canManage || busy}
+                        onClick={() => setEditor(editorFrom(page, type))}
+                      >
+                        {t("publicContent.action.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canManage || busy}
+                        onClick={() => void move(page, -1)}
+                        aria-label={`${t("publicContent.action.moveUp")}: ${page.slug}`}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canManage || busy}
+                        onClick={() => void move(page, 1)}
+                        aria-label={`${t("publicContent.action.moveDown")}: ${page.slug}`}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canPreview || busy}
+                        onClick={() => void preview(page)}
+                      >
+                        {t("publicContent.action.preview")}
+                      </button>
+                      {page.status === "published" ? (
+                        <button
+                          type="button"
+                          disabled={!canPublish || busy}
+                          onClick={() =>
+                            void run(
+                              () => api!.pages.unpublish(page.id, page.row_version),
+                              t("publicContent.unpublished"),
+                            )
+                          }
+                        >
+                          {t("publicContent.action.unpublish")}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!canPublish || busy || page.publish_blockers.length > 0}
+                          onClick={() =>
+                            void run(
+                              () => api!.pages.publish(page.id, page.row_version),
+                              t("publicContent.published"),
+                            )
+                          }
+                        >
+                          {t("publicContent.action.publish")}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         <p style={{ marginTop: 16 }}>

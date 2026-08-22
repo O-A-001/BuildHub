@@ -61,6 +61,9 @@ export const leads: CrmNamespace = {
     // --- ҳолати холӣ ---
     "crm.leads.empty.title": "Ҳанӯз lead нест",
     "crm.leads.empty.hint": "Lead-и аввалро аз тамоси мавҷуда созед.",
+    "crm.leads.empty.filteredTitle": "Бо ин филтрҳо lead ёфт нашуд",
+    "crm.leads.empty.filteredHint":
+      "Ҳолат, сана ё ҷустуҷӯро тағйир диҳед — маълумот дар ҷояш аст.",
 
     // --- бахшҳои форма ---
     "crm.leads.section.contact": "Муштарӣ",
@@ -240,6 +243,9 @@ export const leads: CrmNamespace = {
 
     "crm.leads.empty.title": "Лидов пока нет",
     "crm.leads.empty.hint": "Создайте первый лид из существующего контакта.",
+    "crm.leads.empty.filteredTitle": "По этим фильтрам лидов нет",
+    "crm.leads.empty.filteredHint":
+      "Измените статус, даты или поиск — данные никуда не пропали.",
 
     "crm.leads.section.contact": "Клиент",
     "crm.leads.section.source": "Источник обращения",
@@ -410,6 +416,9 @@ export const leads: CrmNamespace = {
 
     "crm.leads.empty.title": "No leads yet",
     "crm.leads.empty.hint": "Create the first lead from an existing contact.",
+    "crm.leads.empty.filteredTitle": "No leads match these filters",
+    "crm.leads.empty.filteredHint":
+      "Change the status, the dates or the search — your data is still there.",
 
     "crm.leads.section.contact": "Client",
     "crm.leads.section.source": "Enquiry source",

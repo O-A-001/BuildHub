@@ -536,12 +536,29 @@ def notify_document_event(
     event: str,
     *,
     recipients: Iterable[Any] | None = None,
+    extra_recipient_ids: Iterable[Any] | None = None,
     actor: Any = None,
     marker: Any = None,
 ) -> list[Notification]:
+    """``extra_recipient_ids`` — гирандагони МАХСУСИ ҳамин гузариш.
+
+    Рӯйхати пешфарз (муаллиф, ревизор, тасдиқкунанда, назоратчии ҳуҷҷат) аз
+    майдонҳои ХУДИ ҳуҷҷат сохта мешавад, бинобар ин тасдиқкунандаи ДУЮМ ва
+    минбаъдаи ``submit_review`` ба он намеафтад: ҳуҷҷат ҳамагӣ як ``reviewer``
+    ва як ``approver`` дорад. Маҳз ҳамин холигӣ сабаби он буд, ки
+    ``services_document.submit_review`` ба ҷои қубур роҳи ДУЮМи мустақимро низ
+    медавонд — ва тасдиқкунандаи аввал ду огоҳинома бо ду мактуб мегирифт.
+
+    Идентификаторҳо қабул мешаванд, на объектҳо: дарвозаи узвият бояд ЯГОНА
+    бимонад (``resolve_users``), вагарна даъваткунанда метавонист огоҳиномаро
+    ба корбари ширкати БЕГОНА расонад.
+    """
     _require_event(event, events.DOCUMENT_EVENTS, "document")
     if recipients is None:
-        recipients = resolve_users(document.company, document_recipient_ids(document, actor=actor))
+        ids = document_recipient_ids(document, actor=actor)
+        if extra_recipient_ids:
+            ids |= _clean_ids(extra_recipient_ids, actor)
+        recipients = resolve_users(document.company, ids)
     return notify_construction(
         company=document.company,
         event=event,
@@ -623,19 +640,32 @@ def _emit(
     payload_builder: Callable[[Any], dict[str, Any]],
     notifier: Callable[..., Any],
     actor: Any,
+    notifier_kwargs: Mapping[str, Any] | None = None,
+    notify: bool = True,
 ) -> None:
     """Пахши realtime, огоҳинома ва webhook-и берунӣ — ҳамааш best-effort.
 
     Тартиб қасдан ҳамин аст: канали ДОХИЛӢ аввал. Агар қабати webhook сангин
     шавад, ҳамкори дохилӣ ҳамоно фавран мебинад, ки чӣ шуд.
+
+    ``notify=False`` ТАНҲО қабати огоҳиномаро хомӯш мекунад — пахши realtime ва
+    webhook мемонанд. Ин барои ҳолати ЯГОНА лозим аст: даъваткунанда барои
+    ҲАМИН гузариш аллакай огоҳиномаи МАХСУСИ худро мефиристад ва сатри дуюм
+    танҳо такрор мешуд (ниг. ``services_defect.notify_critical_defect``).
+    Хомӯш кардани ҳарду қабат ҳеҷ гоҳ дуруст нест: экрани кушода бояд ҳамеша
+    нав шавад.
     """
     payload = payload_builder(instance)
     events.broadcast_construction(instance.company_id, event, payload)
-    try:
-        notifier(instance, event, actor=actor)
-    except Exception:
-        # Огоҳинома best-effort аст — ниг. шарҳи боло.
-        log.debug("construction_notify_failed", extra={"construction_event": event})
+    if notify:
+        try:
+            # ``notifier_kwargs`` танҳо ба қабати ОГОҲИНОМА меравад: пахши
+            # realtime ба ГУРӮҲИ ширкат аст ва гирандаи шахсӣ надорад, webhook
+            # бошад умуман берун аз система кор мекунад.
+            notifier(instance, event, actor=actor, **(notifier_kwargs or {}))
+        except Exception:
+            # Огоҳинома best-effort аст — ниг. шарҳи боло.
+            log.debug("construction_notify_failed", extra={"construction_event": event})
     _publish_webhook(instance, event, payload)
 
 
@@ -697,23 +727,31 @@ def emit_inspection(inspection: Any, event: str, *, actor: Any = None) -> None:
     )
 
 
-def emit_defect(defect: Any, event: str, *, actor: Any = None) -> None:
+def emit_defect(defect: Any, event: str, *, actor: Any = None, notify: bool = True) -> None:
     _emit(
         defect,
         event,
         payload_builder=events.defect_payload,
         notifier=notify_defect_event,
         actor=actor,
+        notify=notify,
     )
 
 
-def emit_document(document: Any, event: str, *, actor: Any = None) -> None:
+def emit_document(
+    document: Any,
+    event: str,
+    *,
+    actor: Any = None,
+    extra_recipient_ids: Iterable[Any] | None = None,
+) -> None:
     _emit(
         document,
         event,
         payload_builder=events.document_payload,
         notifier=notify_document_event,
         actor=actor,
+        notifier_kwargs={"extra_recipient_ids": extra_recipient_ids},
     )
 
 

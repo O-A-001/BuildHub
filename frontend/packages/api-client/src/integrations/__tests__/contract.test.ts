@@ -165,7 +165,7 @@ describe("Phase 12 · реестри доираҳо", () => {
 });
 
 // =============================================================================
-// 2. Каталоги РӮЙДОДҲО (136)
+// 2. Каталоги РӮЙДОДҲО (144)
 // =============================================================================
 
 describe("Phase 12 · каталоги рӯйдодҳо", () => {
@@ -181,10 +181,11 @@ describe("Phase 12 · каталоги рӯйдодҳо", () => {
   });
 
   // 136 + 3-и Phase 13 (`apps/documents/events.py`) + 4-и Phase 14
-  // (`apps/notifications/events.py`) = 143.
-  it("143 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
+  // (`apps/notifications/events.py`) + 1-и `reservation.converted`
+  // (`apps/reservations/events.py:62`, P0-1: банд → шартнома) = 144.
+  it("144 код — маҳз онҳое, ки `apps/*/events.py` эълон мекунанд", () => {
     const fromBackend = EVENT_SOURCE_APPS.flatMap((app) => eventCodesOf(app)).sort();
-    expect(fromBackend).toHaveLength(143);
+    expect(fromBackend).toHaveLength(144);
     expect([...WEBHOOK_EVENT_CODES].sort()).toEqual(fromBackend);
   });
 

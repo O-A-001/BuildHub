@@ -72,6 +72,21 @@ describe("таъинот", () => {
     expect(screen.getByText("100")).toBeInTheDocument();
   });
 
+  // Реестр НОМи лоиҳаро нишон медиҳад, на UUID-и хом. `project_name` аллакай
+  // аз serializer меояд (`serializers_assignment.py`) — саҳифа онро танҳо
+  // истифода намебурд ва 24 сатри UUID-и хонданашаванда мебаровард.
+  it("сутуни лоиҳа НОМ нишон медиҳад, на UUID", async () => {
+    setup({});
+    renderWithLocale(<AssignmentsPage />);
+
+    // ҲАРДУ ҷадвал (таъиноти корманд ва даста) номро нишон медиҳанд, бинобар
+    // ин `findAllBy…` — `findBy…` дар ин ҷо аз сабаби дубора ёфтан меафтод.
+    const links = await screen.findAllByRole("link", { name: "Бинои Сомониён" });
+    expect(links.length).toBe(2);
+    // UUID-и хом набояд ба чашми корбар расад.
+    expect(screen.queryByText("prj-1")).not.toBeInTheDocument();
+  });
+
   it("бе workforce.assign на тугмаи сохтан ҳаст, на тугмаҳои гузариш", async () => {
     setup({ permissions: ["workforce.view"] });
     renderWithLocale(<AssignmentsPage />);

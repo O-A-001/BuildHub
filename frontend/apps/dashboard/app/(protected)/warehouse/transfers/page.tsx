@@ -22,12 +22,14 @@ import {
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import { TransferWizard } from "../../../features/warehouse/components/TransferWizard";
-import { useMovementList } from "../../../features/warehouse/hooks";
+import { useMovementList, useWarehouseOptions } from "../../../features/warehouse/hooks";
 import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -38,6 +40,9 @@ function TransfersContent() {
 
   // Пешфарзи филтр: танҳо ҳуҷҷатҳои transfer_out.
   const list = useMovementList({ movement_type: "transfer_out" });
+  const warehouses = useWarehouseOptions();
+
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
   const canTransfer = hasPermission(WAREHOUSE_PERMISSIONS.transfer);
 
   const columns: ReadonlyArray<WarehouseColumn<StockMovement>> = [
@@ -53,17 +58,15 @@ function TransfersContent() {
     {
       key: "source",
       header: t("warehouse.stock.transfer.source"),
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "destination",
       header: t("warehouse.stock.transfer.destination"),
       render: (row) =>
-        row.destination_warehouse === null ? (
-          t("warehouse.common.notSet")
-        ) : (
-          <code>{shortId(row.destination_warehouse)}</code>
-        ),
+        row.destination_warehouse === null
+          ? t("warehouse.common.notSet")
+          : warehouseName(row.destination_warehouse),
     },
     {
       key: "status",

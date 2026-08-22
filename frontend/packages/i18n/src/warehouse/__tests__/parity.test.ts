@@ -122,6 +122,12 @@ const ENUM_GROUPS: Record<string, string[]> = {
   returnStatus: ["draft", "approved", "received", "cancelled"],
   returnCondition: ["ok", "damaged"],
   wasteStatus: ["draft", "approved", "posted"],
+  // Се enum-и `models_stock.py`/`models_receiving.py`, ки то ин ҷо берун аз
+  // гейт монда буданд: `StockBatch.QualityStatus` (193), `StockSerial.Status`
+  // (231) ва `GoodsReceiptAttachment.Kind` (239).
+  batchQuality: ["ok", "quarantine", "rejected"],
+  serialStatus: ["in_stock", "issued", "retired"],
+  receiptAttachmentKind: ["goods", "damage", "document"],
 };
 
 /**

@@ -52,6 +52,27 @@ describe("UsageMeter", () => {
     expect(screen.getByTestId("saas-usage-fill")).toHaveStyle({ width: "0%" });
   });
 
+  /**
+   * *** ҲУДУДИ `0` — ҲОЛАТИ СЕЮМ, НА НУСХАИ «БЕМАҲДУДИЯТ» (P1-1) ***
+   * Плани `starter` `custom_domains: 0` дорад ва он маънои «тамоман манъ»
+   * дорад. То ин ислоҳ саҳифаи `/settings/usage` менавишт «Домейнҳои худӣ 3
+   * · Бемаҳдудият», дар ҳоле ки API `over_limit: true` медод — яъне UI ба
+   * корбар маҳз баръакси ҳақиқатро мегуфт.
+   */
+  it("`limit=0` -> «манъ», навори ПУР — на «бемаҳдудият»", () => {
+    renderWithLocale(<UsageMeter metric="custom_domains" used={3} limit={0} />);
+
+    const meter = screen.getByRole("progressbar");
+    expect(meter.getAttribute("aria-valuetext")).not.toContain(t("saas.usage.unlimited"));
+    expect(meter.getAttribute("aria-valuetext")).toContain(t("saas.usage.forbidden"));
+    // Ҳудуд ВОҚЕӢ аст (`0`) — бар хилофи бемаҳдудият, «то куҷо» ҷавоб дорад.
+    expect(meter).toHaveAttribute("aria-valuemax", "0");
+    expect(screen.getByText(new RegExp(t("saas.usage.forbidden")))).toBeInTheDocument();
+    // `usageTone(100) === "danger"` — ҳуқуқ нест ва ин бояд СУРХ бошад.
+    expect(meter.parentElement).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByTestId("saas-usage-fill")).toHaveStyle({ width: "100%" });
+  });
+
   it("оҳанг аз рӯи фоиз ҳисоб мешавад: <80% neutral, 80–99% warning, ≥100% danger", () => {
     const { unmount: unmountLow } = renderWithLocale(
       <UsageMeter metric="users" used={5} limit={10} />

@@ -27,9 +27,10 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models_foundation import CostCode
@@ -215,7 +216,11 @@ class FinanceAlertsSerializer(_EnvelopeSerializer):
 class _BaseFinanceAnalyticsView(APIView):
     """Асоси ҳамаи endpoint-ҳо: иҷозати ягона + ҳалли филтрҳо + даъвати ҳисоб."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ: нархнома `professional`-ро
+    # маҳз бо «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ» мефурӯшад, дар ҳоле ки
+    # `starter` модулҳои худро пурра мегирад. Сабаби пурра — docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.FINANCE
     required_permission = analytics.VIEW_PERMISSION
     #: Функсияи ҳисоб аз ``services_analytics`` — зерсинф ҳатман эълон мекунад.
@@ -232,6 +237,28 @@ class _BaseFinanceAnalyticsView(APIView):
             raise err.NotFound()
         return row
 
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат."""
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?project=`` дар доираи даъваткунанда; берун аз доира → **404**.
+
+        *** ЧАРО 404, НА 403 ***
+        Ҳамон қарордоди ҷудокунии tenant (06-api/errors.md §14): 403 тасдиқ
+        мекард, ки лоиҳаи бо ин ID ВУҶУД ДОРАД. Лоиҳаи ширкати бегона ва
+        лоиҳаи ҳамин ширкат, вале берун аз таъиноти корбар, бояд ЯК ҷавоб
+        диҳанд.
+
+        Далели зинда, ки ин банд мебандад: то ин ислоҳ
+        ``/finance/analytics/project/?project=<лоиҳаи бегона>`` барои мудири
+        лоиҳа **200** бо рақамҳои ҳамон лоиҳа медод.
+        """
+        project = self._resolve(Project, raw_id)
+        if project is not None and not authz.scope_contains(scope, project.pk):
+            raise err.NotFound()
+        return project
+
     def build_query(self, request: Request) -> analytics.AnalyticsQuery:
         params = FinanceAnalyticsQuerySerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
@@ -240,12 +267,14 @@ class _BaseFinanceAnalyticsView(APIView):
             raise err.ValidationError(
                 "Барои ин ҳисобот лоиҳа ҳатмист.", details={"field": "project"}
             )
+        scope = self.project_scope()
         return analytics.build_query(
             request.company,
             date_from=data.get("date_from"),
             date_to=data.get("date_to"),
-            project=self._resolve(Project, data.get("project")),
+            project=self._resolve_project(data.get("project"), scope),
             cost_code=self._resolve(CostCode, data.get("cost_code")),
+            project_scope=scope,
         )
 
     def _respond(self, request: Request) -> Response:

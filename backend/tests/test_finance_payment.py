@@ -56,6 +56,23 @@ def _member(company, user, role="accountant"):
     return membership
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ сатрро НАМЕБИНАД.
+
+    Пас аз ``ProjectScopedViewSetMixin`` (ниг.
+    ``tests/test_finance_project_scope.py``) хониши молия ду қабат дорад:
+    ширкат ВА лоиҳа. Муҳандиси бе ``ConstructionRoleAssignment`` дар доираи
+    худ СИФР лоиҳа дорад ва 404 мегирад — ин рафтори ДУРУСТ аст. Тестҳои
+    поён матритсаи ИҶОЗАТ-ро месанҷанд, на доираро, бинобар ин актёр бояд
+    ба лоиҳаи саҳна воқеан таъин шуда бошад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _project(company, code=None, name="Осмон Резиденс") -> Project:
     return Project.objects.create(company=company, name=name, code=code or f"PRJ{_tag()}")
 
@@ -505,6 +522,7 @@ def test_payment_reference_is_masked_without_view_sensitive(make_company, make_u
     _member(company, engineer, role="engineer")
     project = _project(company)
     code = _cost_code(company)
+    _assign_to_project(company, engineer, project)
     manager_client = auth_client(manager, company)
     invoice = _approved_invoice(manager_client, auth_client(director, company), project, code)
     paid = _pay(

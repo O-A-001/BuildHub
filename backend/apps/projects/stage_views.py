@@ -6,15 +6,16 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers, viewsets
 
 from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import ProjectScopedPrimaryKeyRelatedField
 
 from .models import ConstructionStage, Project
 from .serializers import ConstructionStageSerializer
 
 
 class ConstructionStageWriteSerializer(ConstructionStageSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     # Without an explicit queryset this is User.objects.all() — any user id in
     # the platform would validate (cross-tenant assignment + existence oracle).
     responsible_user = serializers.PrimaryKeyRelatedField(
@@ -41,7 +42,13 @@ class ConstructionStageWriteSerializer(ConstructionStageSerializer):
             )
 
 
-class ConstructionStageViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class ConstructionStageViewSet(
+    ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
+    #: Доираи лоиҳа. ``ConstructionStage.project`` FK-и ҲАТМист (``CASCADE``,
+    #: бе ``null=True``) — марҳилаи бе лоиҳа вуҷуд надорад, аз ин рӯ
+    #: ``nullable`` гузошта намешавад.
+    project_scope_field = "project_id"
     audit_entity = "construction_stage"
     queryset = ConstructionStage.objects.select_related("project").all()
     permission_classes = [HasPermission]

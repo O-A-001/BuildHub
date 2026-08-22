@@ -87,95 +87,99 @@ function HistoryInner() {
         </button>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       {loading ? (
         <div>{t("common.loading")}</div>
       ) : isStatus ? (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.createdAt")}</th>
-              <th>{t("units.history.from")}</th>
-              <th>{t("units.history.to")}</th>
-              <th>{t("field.reason")}</th>
-              <th>{t("units.history.source")}</th>
-              <th>{t("units.history.actor")}</th>
-              <th>{t("units.history.versionBefore")}</th>
-              <th>{t("units.history.versionAfter")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {statusRows.map((row) => (
-              <tr key={row.id}>
-                <td>{formatDateTime(locale, row.created_at)}</td>
-                <td>{row.from_status ? statusLabel(locale, row.from_status) : dash}</td>
-                <td>{statusLabel(locale, row.to_status)}</td>
-                <td>{row.reason || dash}</td>
-                <td>{t(`source.${row.source}`)}</td>
-                <td>{row.actor_role || row.changed_by || dash}</td>
-                <td>{row.version_before ?? dash}</td>
-                <td>{row.version_after ?? dash}</td>
-              </tr>
-            ))}
-            {statusRows.length === 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={8} className="muted">
-                  {t("common.empty")}
-                </td>
+                <th>{t("field.createdAt")}</th>
+                <th>{t("units.history.from")}</th>
+                <th>{t("units.history.to")}</th>
+                <th>{t("field.reason")}</th>
+                <th>{t("units.history.source")}</th>
+                <th>{t("units.history.actor")}</th>
+                <th>{t("units.history.versionBefore")}</th>
+                <th>{t("units.history.versionAfter")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {statusRows.map((row) => (
+                <tr key={row.id}>
+                  <td>{formatDateTime(locale, row.created_at)}</td>
+                  <td>{row.from_status ? statusLabel(locale, row.from_status) : dash}</td>
+                  <td>{statusLabel(locale, row.to_status)}</td>
+                  <td>{row.reason || dash}</td>
+                  <td>{t(`source.${row.source}`)}</td>
+                  <td>{row.actor_role || row.changed_by || dash}</td>
+                  <td>{row.version_before ?? dash}</td>
+                  <td>{row.version_after ?? dash}</td>
+                </tr>
+              ))}
+              {statusRows.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="muted">
+                    {t("common.empty")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.createdAt")}</th>
-              <th>{t("field.basePrice")}</th>
-              <th>{t("field.discountType")}</th>
-              <th>{t("field.discountAmount")}</th>
-              <th>{t("field.finalPrice")}</th>
-              <th>{t("field.reason")}</th>
-              <th>{t("units.history.source")}</th>
-              <th>{t("units.history.actor")}</th>
-              <th>{t("units.history.versionBefore")}</th>
-              <th>{t("units.history.versionAfter")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {priceRows.map((row) => (
-              <tr key={row.id}>
-                <td>{formatDateTime(locale, row.created_at)}</td>
-                <td>
-                  {money(row.old_base_price)} → {money(row.new_base_price)}
-                </td>
-                <td>
-                  {t(`discount.${row.old_discount_type || "none"}`)} →{" "}
-                  {t(`discount.${row.new_discount_type || "none"}`)}
-                </td>
-                <td>
-                  {money(row.old_discount_amount)} → {money(row.new_discount_amount)}
-                </td>
-                <td>
-                  {money(row.old_final_price)} → {money(row.new_final_price)}
-                </td>
-                <td>{row.reason || dash}</td>
-                <td>{t(`source.${row.source}`)}</td>
-                <td>{row.actor_role || row.changed_by || dash}</td>
-                <td>{row.version_before ?? dash}</td>
-                <td>{row.version_after ?? dash}</td>
-              </tr>
-            ))}
-            {priceRows.length === 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={10} className="muted">
-                  {t("common.empty")}
-                </td>
+                <th>{t("field.createdAt")}</th>
+                <th>{t("field.basePrice")}</th>
+                <th>{t("field.discountType")}</th>
+                <th>{t("field.discountAmount")}</th>
+                <th>{t("field.finalPrice")}</th>
+                <th>{t("field.reason")}</th>
+                <th>{t("units.history.source")}</th>
+                <th>{t("units.history.actor")}</th>
+                <th>{t("units.history.versionBefore")}</th>
+                <th>{t("units.history.versionAfter")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {priceRows.map((row) => (
+                <tr key={row.id}>
+                  <td>{formatDateTime(locale, row.created_at)}</td>
+                  <td>
+                    {money(row.old_base_price)} → {money(row.new_base_price)}
+                  </td>
+                  <td>
+                    {t(`discount.${row.old_discount_type || "none"}`)} →{" "}
+                    {t(`discount.${row.new_discount_type || "none"}`)}
+                  </td>
+                  <td>
+                    {money(row.old_discount_amount)} → {money(row.new_discount_amount)}
+                  </td>
+                  <td>
+                    {money(row.old_final_price)} → {money(row.new_final_price)}
+                  </td>
+                  <td>{row.reason || dash}</td>
+                  <td>{t(`source.${row.source}`)}</td>
+                  <td>{row.actor_role || row.changed_by || dash}</td>
+                  <td>{row.version_before ?? dash}</td>
+                  <td>{row.version_after ?? dash}</td>
+                </tr>
+              ))}
+              {priceRows.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="muted">
+                    {t("common.empty")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination

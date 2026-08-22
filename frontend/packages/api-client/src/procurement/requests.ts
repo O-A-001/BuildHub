@@ -65,14 +65,19 @@ export function createMaterialRequirementsApi(http: ProcurementHttp) {
 }
 
 export function createPurchaseRequestsApi(http: ProcurementHttp) {
+  // Калид аз ҳамин ҷо мегузарад: `submit`/`approve` дар backend
+  // `@idempotent(..., required=False)` доранд, `reject`/`cancel`/`close` — не,
+  // ва онҳо `undefined` мемонанд (рафторашон бетағйир).
   const transition = (id: UUID, action: string) => {
     return (
       body: ProcurementTransitionBody,
-      expectedVersion: number
+      expectedVersion: number,
+      idempotencyKey?: string
     ): Promise<PurchaseRequest> =>
       http.post<PurchaseRequest>(
         `${REQUESTS}${id}/${action}/`,
-        http.withVersion(body, expectedVersion)
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
       );
   };
 
@@ -85,9 +90,15 @@ export function createPurchaseRequestsApi(http: ProcurementHttp) {
       return http.get<PurchaseRequest>(`${REQUESTS}${id}/`);
     },
 
-    /** Create бо сатрҳои nested; number/status/total аз сервер. */
-    create(body: PurchaseRequestCreateBody): Promise<PurchaseRequest> {
-      return http.post<PurchaseRequest>(REQUESTS, body);
+    /**
+     * Create бо сатрҳои nested; number/status/total аз сервер.
+     *
+     * `idempotencyKey` ихтиёрист — `purchase_request_create` дар backend
+     * `@idempotent(..., required=False)` дорад. Маҳз ин ҷо такрори шабакавӣ
+     * ду дархости харид месохт (PR-2026-000059 ва PR-2026-000060).
+     */
+    create(body: PurchaseRequestCreateBody, idempotencyKey?: string): Promise<PurchaseRequest> {
+      return http.post<PurchaseRequest>(REQUESTS, body, idempotencyKey);
     },
 
     /** Header танҳо дар draft/rejected — вагарна 422. */
@@ -108,11 +119,21 @@ export function createPurchaseRequestsApi(http: ProcurementHttp) {
     },
 
     // --- lifecycle -----------------------------------------------------------
-    submit(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
-      return transition(id, "submit")(body, expectedVersion);
+    submit(
+      id: UUID,
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ) {
+      return transition(id, "submit")(body, expectedVersion, idempotencyKey);
     },
-    approve(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
-      return transition(id, "approve")(body, expectedVersion);
+    approve(
+      id: UUID,
+      body: ProcurementTransitionBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ) {
+      return transition(id, "approve")(body, expectedVersion, idempotencyKey);
     },
     reject(id: UUID, body: ProcurementTransitionBody, expectedVersion: number) {
       return transition(id, "reject")(body, expectedVersion);
@@ -175,8 +196,12 @@ export function createRfqsApi(http: ProcurementHttp) {
     },
 
     /** draft -> issued — даъватҳо ба таъминкунандагон мераванд. */
-    issue(id: UUID, expectedVersion: number): Promise<Rfq> {
-      return http.post<Rfq>(`${RFQS}${id}/issue/`, http.withVersion({}, expectedVersion));
+    issue(id: UUID, expectedVersion: number, idempotencyKey?: string): Promise<Rfq> {
+      return http.post<Rfq>(
+        `${RFQS}${id}/issue/`,
+        http.withVersion({}, expectedVersion),
+        idempotencyKey
+      );
     },
 
     /** Сабти ҷавоби таъминкунанда (бо нархномаи ихтиёрӣ). */
@@ -191,8 +216,19 @@ export function createRfqsApi(http: ProcurementHttp) {
      * Award — интихоби ОДАМ: сатрҳои нархнома + анбори PO.
      * Ҷавоб RFQ ва ҷамъбасти фармоишҳои навро дорад.
      */
-    award(id: UUID, body: RfqAwardBody, expectedVersion: number): Promise<RfqAwardResult> {
-      return http.post<RfqAwardResult>(`${RFQS}${id}/award/`, http.withVersion(body, expectedVersion));
+    award(
+      id: UUID,
+      body: RfqAwardBody,
+      expectedVersion: number,
+      idempotencyKey?: string
+    ): Promise<RfqAwardResult> {
+      // Award фармоишҳои ХАРИД месозад — такрори бе калид ҳамон молро ду бор
+      // мефармуд. Аз ҳамаи амалҳои ин файл маҳз ин аз ҳама гаронтар аст.
+      return http.post<RfqAwardResult>(
+        `${RFQS}${id}/award/`,
+        http.withVersion(body, expectedVersion),
+        idempotencyKey
+      );
     },
 
     /** Ҷадвали муқоиса — read-only, score-и шаффоф, ҳеҷ auto-award. */

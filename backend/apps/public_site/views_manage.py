@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, viewsets
@@ -27,7 +28,9 @@ from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import WriteScopedRateThrottle
 from apps.common.versioning import VERSION_KEYS, LockedVersionMixin
+from apps.subscriptions import services_entitlements as entitlements
 from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.limit_registry import Limit
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import landing_services, services
@@ -125,6 +128,23 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         """GET — сатри танзимот (lazy сохта мешавад, ҳамеша draft оғоз)."""
         return self._render(self.get_object())
 
+    # *** ЧАРО `request=` ОШКОР АСТ ***
+    #
+    # Ин се амал `expected_version`-и ҲАТМӢ мехоҳанд — онро
+    # `LockedVersionMixin.get_expected_version()` мустақиман аз `request.data`
+    # мехонад, на аз serializer. Аз ин рӯ spectacular ҳеҷ баданро намедид ва
+    # дар `openapi.yaml` барои ҳар се `requestBody` УМУМАН набуд.
+    #
+    # 【ЧЕНИ ВОҚЕӢ】`POST /public-site/settings/publish/ {}` ->
+    # `400 expected_version_required`, дар ҳоле ки схема мегуфт бадан лозим
+    # нест. Ҳар мизоҷи аз схема ТАВЛИДШУДА маҳз дар ин се ҷо мешикаст.
+    #
+    # `LandingMutationVersionSerializer` ҳамон қарордодро дар ҳамин файл
+    # аллакай дуруст эълон мекунад (`LandingPageViewSet.publish`).
+    @extend_schema(
+        request=PublicSiteSettingsUpdateSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def partial_update(self, request, *args, **kwargs) -> Response:
         """PATCH бо ``expected_version`` — қулфи сатр + навсозӣ дар service."""
         payload = PublicSiteSettingsUpdateSerializer(data=request.data, partial=True)
@@ -136,6 +156,10 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         )
         return self._render(updated)
 
+    @extend_schema(
+        request=LandingMutationVersionSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def publish(self, request, *args, **kwargs) -> Response:
         """POST settings/publish/ — transactional, бо валидатсияи пурраи §25."""
         updated = self.atomic_locked(
@@ -143,6 +167,10 @@ class PublicSiteSettingsViewSet(AuditContextMixin, LockedVersionMixin, viewsets.
         )
         return self._render(updated)
 
+    @extend_schema(
+        request=LandingMutationVersionSerializer,
+        responses=PublicSiteSettingsSerializer,
+    )
     def unpublish(self, request, *args, **kwargs) -> Response:
         """POST settings/unpublish/ — сайтро аз омма мегирад."""
         updated = self.atomic_locked(
@@ -182,14 +210,41 @@ class CompanyDomainViewSet(
         return Response(serializer.data, status=status_code)
 
     def create(self, request, *args, **kwargs) -> Response:
+        """Домени нав. Барои ``custom`` — дарвозаи имконият ва ҳудуди план.
+
+        *** ЧАРО ДАРВОЗА ИН ҶОСТ, НА ДАР ``required_feature``-и синф ***
+
+        ``RequiresFeature`` як коди феҳристро барои тамоми action месанҷад ва
+        то хондани БАДАН кор мекунад. Вале қарор ин ҷо аз ``domain_type``
+        вобаста аст: зердомени платформа (``acme.buildhub.tj``) на фурӯхта
+        мешавад ва на ба ҳудуди ``custom_domains`` дохил аст
+        (``_resolve_custom_domains`` танҳо ``domain_type=custom``-ро
+        мешуморад). Бастани он ҳар ширкатро аз сайти оммавии худ маҳрум
+        мекард — яъне як дарвозаи умумӣ хеле зиёд мебаст.
+
+        *** ЧАРО ``consume_slot``, НА ``require_capacity`` ***
+
+        ``require_capacity`` қулф намегирад ва ду дархости ҳамзамон ҳарду аз
+        он мегузаштанд — ширкати плани ``business`` чор домен мегирифт.
+        ``consume_slot`` сатри обунаро ``select_for_update`` мекунад ва
+        қулфро то охири ҳамон транзаксия нигоҳ медорад, бинобар ин ``INSERT``
+        бояд ДАР ҲАМОН транзаксия бошад — ҳамон қарори
+        ``apps/projects/views.py::perform_create``.
+        """
         payload = CompanyDomainCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        row = services.add_domain(
-            _company_of(request),
-            actor=request.user,
-            request=request,
-            **dict(payload.validated_data),
-        )
+        data = dict(payload.validated_data)
+        company = _company_of(request)
+
+        if data.get("domain_type", CompanyDomain.DomainType.CUSTOM) == (
+            CompanyDomain.DomainType.CUSTOM
+        ):
+            entitlements.gate_feature(company, Feature.CUSTOM_DOMAIN)
+            with transaction.atomic():
+                entitlements.consume_slot(company, Limit.CUSTOM_DOMAINS)
+                row = services.add_domain(company, actor=request.user, request=request, **data)
+        else:
+            row = services.add_domain(company, actor=request.user, request=request, **data)
         return self._render(row, status_code=201)
 
     def partial_update(self, request, *args, **kwargs) -> Response:
@@ -223,6 +278,11 @@ class CompanyDomainViewSet(
         то исботи моликият ҳеҷ пайвасти TCP ба номи бегона кушода намешавад.
         """
         row = self.get_object()
+        if row.domain_type == CompanyDomain.DomainType.CUSTOM:
+            # Тасдиқ қадамест, ки доменро ЗИНДА мекунад. Бе ин санҷиш ширкате,
+            # ки планро паст кард, доменро бо ҳамон роҳ фаъол мекард — яъне
+            # дарвозаи ``create`` як дархост дуртар давр зада мешуд.
+            entitlements.gate_feature(row.company, Feature.CUSTOM_DOMAIN)
         row = services.verify_domain(row, actor=request.user, request=request)
         return self._render(row)
 

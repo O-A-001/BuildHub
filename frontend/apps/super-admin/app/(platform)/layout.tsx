@@ -25,8 +25,9 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LOCALES, platformRoleLabel, type Locale } from "@buildhub/i18n";
+import { platformRoleLabel } from "@buildhub/i18n";
 import { usePlatformAuth } from "../auth";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 import { visiblePlatformNavItems } from "./navigation";
 
@@ -39,7 +40,7 @@ import { visiblePlatformNavItems } from "./navigation";
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, logout, hasPlatformPermission } = usePlatformAuth();
-  const { locale, setLocale, t } = useLocale();
+  const { locale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -81,18 +82,9 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
               ? t("platform.auth.role.unknown")
               : platformRoleLabel(locale, me.role)}
           </span>
-          <label htmlFor="platform-locale">{t("platform.common.language.label")}</label>
-          <select
-            id="platform-locale"
-            value={locale}
-            onChange={(event) => setLocale(event.target.value as Locale)}
-          >
-            {LOCALES.map((code) => (
-              <option key={code} value={code}>
-                {t(`platform.common.language.${code}`)}
-              </option>
-            ))}
-          </select>
+          {/* Ҳамон интихобкунанда, ки акнун дар `/login` низ меистад
+              (`app/LocaleSwitcher.tsx`) — як разметка, ду экран. */}
+          <LocaleSwitcher />
           <button type="button" onClick={() => void logout()}>
             {t("platform.auth.logout.action")}
           </button>

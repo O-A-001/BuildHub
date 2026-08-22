@@ -509,7 +509,7 @@ export function HoldForm({
             data-testid="crm-hold-deposit_required"
             checked={depositRequired}
             disabled={busy}
-            style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+            style={{ padding: 0, margin: 0 }}
             onChange={(event) => setDepositRequired(event.target.checked)}
           />
           <span>{t("crm.reservations.form.depositRequired")}</span>

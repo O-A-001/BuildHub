@@ -6,6 +6,7 @@ import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { fieldErrorMessage } from "@buildhub/i18n";
 
+import { LocaleSwitcher } from "../../../LocaleSwitcher";
 import { useLocale } from "../../../locale";
 import {
   FieldBanner,
@@ -156,6 +157,54 @@ export default function FieldLoginPage() {
         <button type="submit" className="bhfl-btn bhfl-btn-primary" disabled={busy}>
           {busy ? t("field.login.submitting") : t("field.login.submit")}
         </button>
+
+        {/* *** ЧАРО ИН ҶО `<a>`, НА `<Link>` ***
+            `/reset-password` берун аз доираи PWA (`/field/`) мезияд ва дар
+            режими `standalone` ҳар навигатсияи берун аз доира барномаро тарк
+            мекунад. `next/link` инро пинҳон мекард — корбар «дар барнома»
+            мемонд, вале service worker дигар ба он даст намерасонд. Гузариши
+            ОШКОРИ ҳуҷҷат ростқавлонатар аст, ва ин ҷараён нодир мебошад.
+            Саҳифаи ҷудои барқарорсозӣ дар доираи `/field/` ин мавҷ сохта
+            намешавад: он нусхаи сеюми ҳамон ду форма мебуд. */}
+        {/*
+          `bhfl-touch` ин ҷо на ороиш, балки ислоҳи камбудии ЧЕНШУДА аст: дар
+          390px ин истинод 358×20px буд, яъне баландии ҳадафи ламс 20px — камтар
+          аз ду карат назар ба `FIELD_TOUCH_TARGET_MIN` (48px, WCAG 2.2 §2.5.8).
+          Истиснои «истиноди дохили ҷумла»-и ҳамон меъёр ба ин ҷо ТААЛЛУҚ
+          НАДОРАД: он унсури мустақили сатҳи блок аст, на калимаи дохили матн.
+          Дар майдон корбар бо дасткаш ва бо як даст кор мекунад — маҳз ин
+          ҳисоб дар `shared/constants.ts` навишта шудааст.
+        */}
+        <a
+          href="/reset-password"
+          data-testid="field-login-forgot-password"
+          className="bhfl-touch"
+          style={{
+            fontSize: 15,
+            color: "#2563eb",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {t("auth.forgotPassword")}
+        </a>
+
+        {/*
+          *** ЧАРО ЗАБОН ИН ҶО, ДАР ЭКРАНИ ВУРУД ***
+          Корманди майдонӣ барномаро дар телефон бори аввал мекушояд ва то
+          вуруд ҳеҷ профиле надорад, ки забонашро эълон кунад. Ин ягона экрани
+          то-вуруди PWA аст — бе интихобкунанда корбари русзабон «Воридшавӣ»-ро
+          бо забони пешфарз мехонд ва ҳеҷ роҳи ивазкунӣ надошт.
+          `bhfl-touch` на ороиш аст: ҳадафи ламс дар барномаи майдонӣ ҳатман
+          ≥48px мешавад (`features/field/shared/constants.ts`,
+          WCAG 2.2 §2.5.8) — корбар бо дасткаш ва бо як даст кор мекунад.
+        */}
+        <LocaleSwitcher
+          testId="field-login-locale-switcher"
+          buttonClassName="bhfl-touch bhfl-btn"
+          style={{ display: "flex", gap: 8, justifyContent: "center" }}
+        />
       </form>
     </div>
   );

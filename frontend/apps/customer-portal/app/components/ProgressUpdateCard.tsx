@@ -38,6 +38,26 @@ export function ProgressUpdateCard({
   t: Translate;
   item: CustomerProgressPublicationListItem;
 }): React.ReactElement {
+  // *** ЧАРО АКС FALLBACK ДОРАД ***
+  //
+  // Сарчашмаи ҳар акс URL-и ИМЗОШУДАИ S3 аст ва он МӮҲЛАТ дорад
+  // (`FILE_SIGNED_URL_TTL`). Саҳифае, ки корбар кушода мондааст, пас аз он
+  // мӯҳлат аксҳои ШИКАСТА нишон медиҳад — иконкаи хокистарии браузер бо матни
+  // `alt`. Дар кабинети муштарӣ ин ба «ширкат чизе пинҳон мекунад» монанд аст,
+  // дар ҳоле ки маълумот солим аст.
+  //
+  // `onError` дар ТАМОМИ `frontend/apps` то ин ҷо ЯГОН БОР истифода нашуда буд.
+  // Ҳалли қабулшуда содда аст: акси нобор аз рӯйхат бароварда мешавад. Агар
+  // ҳамаи аксҳо биафтанд, ҳамон паёми `photos.empty`-и мавҷуда намоён мешавад —
+  // яъне ҳеҷ калиди нави i18n лозим нест ва матн аллакай тарҷумашуда аст.
+  const [brokenPhotoIds, setBrokenPhotoIds] = React.useState<readonly string[]>([]);
+  const markBroken = React.useCallback((id: string) => {
+    setBrokenPhotoIds((current) => (current.includes(id) ? current : [...current, id]));
+  }, []);
+  const visiblePhotos = item.photos.filter(
+    (photo) => photo.url !== null && !brokenPhotoIds.includes(photo.id)
+  );
+
   return (
     <li className="card">
       <div className="card-head">
@@ -121,29 +141,26 @@ export function ProgressUpdateCard({
 
       <section>
         <h3>{t("customerPortal.progress.photos.title")}</h3>
-        {item.photos.length === 0 ? (
+        {visiblePhotos.length === 0 ? (
           <p className="k">{t("customerPortal.progress.photos.empty")}</p>
         ) : (
           <ul className="gallery">
-            {item.photos.map((photo) =>
-              photo.url === null ? null : (
-                <li key={photo.id}>
-                  {/* `next/image` ҚАСДАН нест: сарчашма аз S3-и tenant меояд ва
-                      домени он дар `next.config.js` пешакӣ маълум нест. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.url}
-                    alt={
-                      photo.caption === ""
-                        ? t("customerPortal.progress.photos.alt")
-                        : photo.caption
-                    }
-                    loading="lazy"
-                  />
-                  {photo.caption === "" ? null : <span className="k">{photo.caption}</span>}
-                </li>
-              )
-            )}
+            {visiblePhotos.map((photo) => (
+              <li key={photo.id}>
+                {/* `next/image` ҚАСДАН нест: сарчашма аз S3-и tenant меояд ва
+                    домени он дар `next.config.js` пешакӣ маълум нест. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo.url ?? ""}
+                  alt={
+                    photo.caption === "" ? t("customerPortal.progress.photos.alt") : photo.caption
+                  }
+                  loading="lazy"
+                  onError={() => markBroken(photo.id)}
+                />
+                {photo.caption === "" ? null : <span className="k">{photo.caption}</span>}
+              </li>
+            ))}
           </ul>
         )}
       </section>

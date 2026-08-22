@@ -54,7 +54,7 @@ function ChessboardInner() {
         <Link href="/units">{t("units.common.backToList")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <div className="row" style={{ alignItems: "flex-start" }}>
         <LabeledField label={t("field.project")} htmlFor="bh-cb-project">

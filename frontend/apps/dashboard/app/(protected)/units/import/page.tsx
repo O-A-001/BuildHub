@@ -154,7 +154,7 @@ function ImportInner() {
         <Link href="/units">{t("units.common.backToList")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       <Section title={t("units.import.pickBuilding")}>
         <div className="row" style={{ alignItems: "flex-start" }}>
@@ -267,26 +267,28 @@ function ImportInner() {
           {invalidRows.length > 0 && (
             <>
               <h3 style={{ fontSize: 14, margin: 0 }}>{t("units.import.rowErrors")}</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t("units.common.row")}</th>
-                    <th>{t("field.number")}</th>
-                    <th>{t("units.common.errors")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invalidRows.slice(0, 100).map((row) => (
-                    <tr key={row.row}>
-                      <td>{row.row}</td>
-                      <td>{row.number ?? t("units.common.notSet")}</td>
-                      <td>
-                        <ErrorCell errors={row.errors} />
-                      </td>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("units.common.row")}</th>
+                      <th>{t("field.number")}</th>
+                      <th>{t("units.common.errors")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {invalidRows.slice(0, 100).map((row) => (
+                      <tr key={row.row}>
+                        <td>{row.row}</td>
+                        <td>{row.number ?? t("units.common.notSet")}</td>
+                        <td>
+                          <ErrorCell errors={row.errors} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </>
           )}
         </Section>

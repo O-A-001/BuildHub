@@ -15,6 +15,7 @@ import type {
   LoginResponse,
   MeResponse,
   Membership,
+  AuditActionOption,
   AuditEvent,
   Paginated,
   Project,
@@ -42,6 +43,8 @@ import type {
   UnitStatusHistory,
   UnitPriceHistory,
   AllowedActions,
+  AuthDetailResponse,
+  LogoutAllResponse,
   UnitFeatureDefinition,
   UnitFeatureDefinitionWriteBody,
   UnitFeatureValue,
@@ -64,6 +67,8 @@ import type {
   InventoryStats,
   ImportJob,
   UUID,
+  TotpConfirmResponse,
+  TotpSetupResponse,
 } from "@buildhub/types";
 import { createCrmApi, type CrmApi } from "./crm";
 import { createPublicSiteApi, type PublicSiteApi } from "./public-site";
@@ -73,6 +78,7 @@ import { createConstructionApi, type ConstructionApi } from "./construction";
 import { createProcurementApi, type ProcurementApi } from "./procurement";
 import { createWarehouseApi, type WarehouseApi } from "./warehouse";
 import { createEquipmentApi, type EquipmentApi } from "./equipment";
+import { createFieldApi, type FieldApi } from "./field";
 import { createFinanceApi, type FinanceApi } from "./finance";
 import { createWorkforceApi, type WorkforceApi } from "./workforce";
 import { createCustomerPortalApi, type CustomerPortalApi } from "./customerPortal";
@@ -215,6 +221,16 @@ export class ApiClient {
   readonly procurement: ProcurementApi;
   readonly warehouse: WarehouseApi;
   readonly equipment: EquipmentApi;
+
+  /**
+   * Phase 15 — BuildHub Field (`./field.ts`).
+   *
+   * ЯК сарҳади хониш (`/field/today/`), ки ҷамъбасти рӯзи корбарро аз ҳашт
+   * домен дар ЯК ҷавоб медиҳад. Ҷои он маҳз ин ҷост, на дар `construction`:
+   * бахшҳои он аз кадр, анбор, таҷҳизот, огоҳинома ва сабади тасдиқ низ
+   * меоянд — вобаста кардани он ба ЯК домен номи дурӯғ мебуд.
+   */
+  readonly field: FieldApi;
 
   /**
    * Phase 7 — молияи лоиҳа (`./finance/`).
@@ -428,7 +444,14 @@ export class ApiClient {
     this.procurement = createProcurementApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      post: (p, b) => this.post(p, b),
+      // `postWithKey`, на `post` — ҳамон сабаби `construction` дар боло, вале
+      // барои се домени Phase 6 он то ҳол гум буд: ҳар view-и навишти
+      // `apps/{procurement,warehouse,equipment}` `@idempotent(...,
+      // required=False)` дорад, вале калид ба `fetch` НАМЕРАСИД. Такрори
+      // шабакавии як POST ду ҳуҷҷати ҷудо месохт (PR-2026-000059 ва
+      // PR-2026-000060 — исботи зинда). `PATCH` ин ҷо қасдан оддӣ мемонад:
+      // дар ин се app ягон `PATCH` бо `@idempotent` пӯшида нашудааст.
+      post: (p, b, k) => this.postWithKey(p, b, k),
       patch: (p, b) => this.patch(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
@@ -436,7 +459,7 @@ export class ApiClient {
     this.warehouse = createWarehouseApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      post: (p, b) => this.post(p, b),
+      post: (p, b, k) => this.postWithKey(p, b, k),
       patch: (p, b) => this.patch(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
@@ -444,10 +467,16 @@ export class ApiClient {
     this.equipment = createEquipmentApi({
       getList: (p, q) => this.getList(p, q),
       get: (p, q) => this.getOne(p, q),
-      post: (p, b) => this.post(p, b),
+      post: (p, b, k) => this.postWithKey(p, b, k),
       patch: (p, b) => this.patch(p, b),
       del: (p, b) => this.remove(p, b),
       withVersion: (b, v) => this.withVersion(b, v),
+    });
+    // Танҳо `get`: модули майдонӣ ҳеҷ навишт надорад ва seam-и он ҳамон
+    // тангиро инъикос мекунад — рӯзе, ки касе хоҳад `POST`-и «майдонӣ» илова
+    // кунад, ӯ маҷбур мешавад ин ҷо ошкоро иҷозат диҳад.
+    this.field = createFieldApi({
+      get: (p, q) => this.getOne(p, q),
     });
     this.finance = createFinanceApi({
       getList: (p, q) => this.getList(p, q),
@@ -949,6 +978,30 @@ export class ApiClient {
   me(): Promise<MeResponse> {
     return this.json("/auth/me/");
   }
+
+  /**
+   * `PATCH /api/v1/auth/me/preferences/` — афзалиятҳои ШАХСИИ корбари ҷорӣ.
+   *
+   * *** ЧАРО ИН МЕТОД ЛОЗИМ ШУД ***
+   * Интихобкунаки забони dashboard танҳо `localStorage["bh.locale"]`-ро
+   * менавишт, яъне сервер интихоби корбарро ҲЕҶ ГОҲ намедид. Занҷири
+   * `apps.common.locale.resolve_locale` зинаи 2-и худро аз
+   * `user.preferred_language` мегирад — ва он танҳо ҳангоми сабти ном
+   * гузошта мешуд. Натиҷа: ҳар канали БЕРУН аз ҳамон браузер (почта, SMS,
+   * PDF, огоҳинома) забони лаҳзаи сабти номро истифода мебурд, ҳарчанд корбар
+   * забонро дар интерфейс кайҳо иваз карда буд.
+   *
+   * *** ЧАРО ФАҚАТ ЯК МАЙДОН ***
+   * Сарҳади сервер рӯйхати САФЕД дорад ва ҳар калиди дигар (`email`,
+   * `is_staff`, `password`) ба модел УМУМАН намерасад. Имзои ин ҷо ҳамон
+   * маҳдудиятро такрор мекунад, то мизоҷ баданеро насозад, ки сервер хомӯшона
+   * як қисмашро мепартояд.
+   */
+  updateMyPreferences(preferences: {
+    preferred_language: MeResponse["user"]["preferred_language"];
+  }): Promise<{ user: MeResponse["user"] }> {
+    return this.patch("/auth/me/preferences/", preferences);
+  }
   selectCompany(
     company_id: string
   ): Promise<{ access: string; company: { id: string; name: string } }> {
@@ -961,6 +1014,122 @@ export class ApiClient {
     return this.json("/auth/logout/", { method: "POST" });
   }
 
+  /**
+   * `POST /api/v1/auth/logout-all/` — ҳамаи сессияҳои корбар.
+   *
+   * То Phase 19 сарҳад СИФР даъваткунанда дошт. Он маҳз он тугмаест, ки пас
+   * аз «ноутбукамро дуздиданд» лозим мешавад, ва набудани он корбарро бе
+   * ҳеҷ роҳи худидоракунӣ мемонд.
+   */
+  logoutAll(): Promise<LogoutAllResponse> {
+    return this.json("/auth/logout-all/", { method: "POST" });
+  }
+
+  /**
+   * `POST /api/v1/auth/password/change/` — иваз кардани пароли ХУД.
+   *
+   * Сарҳад аз Phase 1 кор мекунад ва СИФР даъваткунанда дошт: корманд
+   * паролашро иваз карда наметавонист ва маҷбур мешуд ҷараёни
+   * «фаромӯш кардам»-ро аз почта гузарад.
+   *
+   * Сервер пас аз муваффақият ҳамаи сессияҳоро мебандад — саҳифа бояд инро
+   * ошкоро эълон кунад ва корбарро ба вуруд барад.
+   */
+  changePassword(oldPassword: string, newPassword: string): Promise<AuthDetailResponse> {
+    return this.json("/auth/password/change/", {
+      method: "POST",
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword }),
+    });
+  }
+
+  // --- барқарорсозии парол (сарҳади ОММАВӢ) ---------------------------------
+  //
+  // *** ЧАРО `postPublicJson`, НА `json` ***
+  // Ҳарду view `authentication_classes = []` доранд ва корбар ин ҷо МЕҲМОН
+  // аст. Роҳи муқаррарӣ се коре мекард, ки ин ҷо зарароваранд: токени ҷориро
+  // мефиристод, `X-Company-ID`-и tenant-и пешинаро мечаспонд ва дар 401
+  // (истиноди нодуруст — ҳолати ОДДИИ ин экран) занҷири refresh-ро оғоз
+  // мекард, ки `setTokens({access: null})`-и он сессияи корбари ДИГАРРО дар
+  // ҳамон браузер мекушт.
+
+  /**
+   * `POST /api/v1/auth/password/reset/` — ҷавоб ҲАМЕША якхела.
+   *
+   * Сервер барои почтаи мавҷуда ва мавҷуднабуда як `detail` медиҳад; саҳифа
+   * набояд аз натиҷа хулосаи «ин почта ҳаст» барорад.
+   */
+  requestPasswordReset(email: string): Promise<AuthDetailResponse> {
+    return this.postPublicJson("/auth/password/reset/", { email });
+  }
+
+  /** `POST /api/v1/auth/password/reset/confirm/` — `cid`+`token`-и истиноди почта. */
+  confirmPasswordReset(
+    challengeId: string,
+    token: string,
+    newPassword: string
+  ): Promise<AuthDetailResponse> {
+    return this.postPublicJson("/auth/password/reset/confirm/", {
+      challenge_id: challengeId,
+      token,
+      new_password: newPassword,
+    });
+  }
+
+  // --- 2FA (TOTP) -----------------------------------------------------------
+  //
+  // *** ЧАРО ИН СЕ МЕТОД ДАР РЕША ЗИНДАГӢ МЕКУНАНД, НА ДАР ДОМЕН ***
+  //
+  // Онҳо ба ҳамон `/auth/**` тааллуқ доранд, ки `login`/`me`/`logout` —
+  // сарҳади ХУДИ КОРБАР, на сарҳади ширкат ва на сарҳади консол. Гузоштани
+  // онҳо ба `saas` ё `platform` маънои онро дошт, ки ду барномаи гуногун ду
+  // роҳи гуногуни ҳамон endpoint-ро месозанд.
+  //
+  // *** ЧАРО НАБУДАНИ ОНҲО КАМБУДИИ P0 БУД ***
+  //
+  // `apps/super-admin` барои ҲАР дархости `/platform/**` дастгоҳи TOTP-и
+  // ТАСДИҚШУДАРО талаб мекунад (`IsPlatformStaff`), вале ҳеҷ саҳифаи UI сирри
+  // TOTP-ро гирифта наметавонист. Яъне админи НАВи платформа ҳеҷ гоҳ ворид
+  // шуда наметавонист — сабт танҳо аз `manage.py shell` мумкин буд.
+
+  /**
+   * `POST /api/v1/auth/2fa/setup/` — сирри НАВи ТАСДИҚНАШУДА.
+   *
+   * `password` танҳо он вақт лозим аст, ки корбар аллакай дастгоҳи
+   * ТАСДИҚШУДА дорад (`services.setup_totp`): иваз кардани он ҳамон
+   * эътимодномаро мехоҳад, ки хомӯш кардан. Барои насби АВВАЛИН аргумент
+   * партофта мешавад.
+   *
+   * Сирр ба `pending_secret_encrypted` меравад ва дастгоҳи ФАЪОЛ то
+   * `confirmTotp`-и муваффақ даст нарасида мемонад.
+   */
+  setupTotp(password?: string): Promise<TotpSetupResponse> {
+    return this.json("/auth/2fa/setup/", {
+      method: "POST",
+      body: JSON.stringify(password === undefined ? {} : { password }),
+    });
+  }
+
+  /**
+   * `POST /api/v1/auth/2fa/confirm/` — рамзро месанҷад ва сиррро ФАЪОЛ мекунад.
+   *
+   * Ҳашт рамзи барқарорсозӣ ЯК МАРОТИБА бармегарданд: дар база танҳо hash-и
+   * онҳо мемонад. Саҳифа бояд инро ошкоро гӯяд.
+   */
+  confirmTotp(code: string): Promise<TotpConfirmResponse> {
+    return this.json("/auth/2fa/confirm/", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+  }
+
+  /** `POST /api/v1/auth/2fa/disable/` — парол ҲАТМӢ (`TOTPDisableSerializer`). */
+  disableTotp(password: string): Promise<AuthDetailResponse> {
+    return this.json("/auth/2fa/disable/", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+  }
+
   // --- resources ---
   branches(params?: QueryParams): Promise<Paginated<Branch>> {
     return this.getList<Branch>("/branches/", params);
@@ -970,6 +1139,17 @@ export class ApiClient {
   }
   auditEvents(params?: QueryParams): Promise<Paginated<AuditEvent>> {
     return this.getList<AuditEvent>("/audit-events/", params);
+  }
+  /**
+   * Каталоги филтри «Амал».
+   *
+   * ҶАВОБ САҲИФАБАНДӢ НАДОРАД ва `getList` истифода НАМЕШАВАД: сарҳад рӯйхати
+   * ҳамворро медиҳад. `<select>` «саҳифаи дуюм»-ро бор карда наметавонад, ва
+   * интихобкунандаи нопурра маҳз ҳамон камбудиеро бармегардонд, ки барои
+   * бартараф кардани он сохта шудааст.
+   */
+  auditActions(): Promise<AuditActionOption[]> {
+    return this.getOne<AuditActionOption[]>("/audit-events/actions/");
   }
 
   // --- projects -------------------------------------------------------------
@@ -1402,6 +1582,7 @@ export * from "./construction";
 export * from "./procurement";
 export * from "./warehouse";
 export * from "./equipment";
+export * from "./field";
 export * from "./finance";
 export * from "./workforce";
 export * from "./customerPortal";

@@ -7,46 +7,43 @@
 // *** ИН ДОМЕН ОГОҲИНОМАИ ПОРТАЛРО ИВАЗ НАМЕКУНАД ***
 // `client.customerPortal.notifications` сарҳади МУШТАРИИ берунист
 // (`/api/v1/portal/notifications/`) ва он `unread-count/` ва `read-all/`-и
-// ХУДРО дорад. Ин ҷо сарҳади КОРМАНДи дохилист (`/api/v1/notifications/`) ва
-// он ду сарҳадро НАДОРАД — фарқ дар docstring-и ҳар метод ошкоро навишта
-// шудааст, то касе онҳоро як хел нашуморад.
+// ХУДРО дорад. Ин ҷо сарҳади КОРМАНДи дохилист (`/api/v1/notifications/`) —
+// ва он ҳамон ду сарҳадро низ дорад, бо ҳамон калидҳои ҷавоб (`count`,
+// `updated`). Нусхаи пешинаи ҳамин эзоҳ хилофи онро мегуфт ва мизоҷ ҳалқаи
+// беҳударо аз ҳамон ҷумла мерос гирифт.
 
 import type {
   Notification,
   NotificationChannelRegistry,
-  NotificationFilterCapability,
   NotificationListFilters,
   NotificationPreference,
   NotificationPreferenceUpsertBody,
+  NotificationReadAllResponse,
+  NotificationUnreadCountResponse,
   Paginated,
 } from "@buildhub/types";
 import type { QueryParams } from "../index";
 import { createMessageBulkApi } from "./bulk";
-import {
-  fallbackChannelRegistry,
-  probeParams,
-  readChannelRegistry,
-  readProbe,
-  readProbeError,
-} from "./capability";
+import { fallbackChannelRegistry, readChannelRegistry } from "./capability";
 import {
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
   NOTIFICATION_PREFERENCES_ROOT,
+  NOTIFICATION_READ_ALL_PATH,
+  NOTIFICATION_UNREAD_COUNT_PATH,
   notificationDetailPath,
   notificationReadPath,
   type NotificationsHttp,
 } from "./http";
 
 /**
- * Ҳадди ЯК даъвати «ҳамаро хондан».
+ * Ҳадди ЯК даъвати `markAllRead(ids)` — ҲАЛҚАИ рӯйхати МУШАХХАС.
  *
- * *** ЧАРО ҲАД ЛОЗИМ АСТ ***
- * Backend сарҳади `read-all/` НАДОРАД (ниг. `markAllRead`), бинобар ин мизоҷ
- * ҳар сатрро ҷудогона мехонад. Бе ҳад корбари сесадсатра сесад дархости
- * баробар мефиристод ва throttle-и ширкатро барои ҳамаи ҳамкорон мебаст.
- * Ҳадди 100 як саҳифаи калон аст ва такрори тугма боқимондаро мегирад — тугма
- * ҳамон рақами боқимондаро низ нишон медиҳад.
+ * *** ЧАРО ҲАД ҲАМОНО ЛОЗИМ АСТ ***
+ * `markAllRead` акнун ягона роҳи «ҳамаро хондан» НЕСТ — барои он `readAll()`
+ * ҳаст ва он ЯК дархост мезанад. Вале ҳалқа боқӣ мемонад барои ҳолати
+ * «маҳз ҳамин сатрҳо» (масалан танҳо саҳифаи ҷорӣ дар барномаи майдонӣ), ва
+ * он ҳамоно бе ҳад корбари сесадсатраро ба сесад дархости баробар мебурд.
  */
 export const NOTIFICATIONS_MARK_ALL_LIMIT = 100;
 
@@ -59,25 +56,9 @@ export interface NotificationsMarkAllResult {
 }
 
 export function createNotificationsApi(http: NotificationsHttp) {
-  /**
-   * Ҷавоби санҷиши қобилият — як бор дар як instance ҳисоб мешавад.
-   *
-   * КЭШИ INSTANCE, на модул: кэши модулӣ байни ду тест зинда мемонд ва тести
-   * дуюм ҳолати тести якумро мерос мегирифт. `ApiClient` як instance дар як
-   * барнома дорад, бинобар ин фарқи амалӣ нест.
-   */
-  let capability: Promise<NotificationFilterCapability> | null = null;
-
-  const filterCapability = (): Promise<NotificationFilterCapability> => {
-    if (capability === null) {
-      capability = http
-        .getList<Notification>(NOTIFICATIONS_ROOT, probeParams())
-        .then(readProbe, readProbeError);
-    }
-    return capability;
-  };
-
-  const list = (params?: NotificationListFilters): Promise<Paginated<Notification>> =>
+  const list = (
+    params?: NotificationListFilters,
+  ): Promise<Paginated<Notification>> =>
     http.getList<Notification>(NOTIFICATIONS_ROOT, params as QueryParams);
 
   return {
@@ -87,10 +68,10 @@ export function createNotificationsApi(http: NotificationsHttp) {
      * Сарҳад `filter(recipient=request.user)` мекунад, яъне ҳатто соҳиби
      * ширкат огоҳиномаи каси дигарро намебинад. Иҷозат `notification.view`.
      *
-     * *** ФИЛТРҲО МЕТАВОНАНД НАДИДА ГИРИФТА ШАВАНД ***
-     * `status` ва `type` ба сарҳад фиристода мешаванд, вале `views.py` ҳоло
-     * `filterset_fields` надорад ва DRF параметри ношиносро хомӯшона мепартояд.
-     * Пеш аз ваъда додани филтр ҳатман `filterCapability()` даъват шавад.
+     * `status` ва `type` ба сарҳад мераванд ва он ВОҚЕАН онҳоро мехонад
+     * (`NotificationFilterSet`). Қарордод бо тести backend баста аст:
+     * `tests/test_notifications_api.py` талаб мекунад, ки бо 2 нохонда аз 5
+     * сатр `count` маҳз 2 шавад.
      */
     list,
 
@@ -106,15 +87,41 @@ export function createNotificationsApi(http: NotificationsHttp) {
      * сохта мешавад ва такрори шабакавии он даҳҳо дархости беҳударо медод.
      */
     read: (id: string, idempotencyKey?: string): Promise<Notification> =>
-      http.post<Notification>(notificationReadPath(id), undefined, idempotencyKey),
+      http.post<Notification>(
+        notificationReadPath(id),
+        undefined,
+        idempotencyKey,
+      ),
 
     /**
-     * «Ҳамаро хондан» — ҲАЛҚАИ МИЗОҶ, на як сарҳад.
+     * `POST /api/v1/notifications/read-all/` — ЯК дархост барои ҲАМАИ нохондаҳо.
      *
-     * *** ҚАРЗИ ОШКОР ***
-     * `NotificationViewSet` ягона амали `read`-и ЯК сатрро дорад; сарҳади
-     * `read-all/` дар `urls.py` НЕСТ (портал онро дорад, кабинети корманд —
-     * не). То он рӯз мизоҷ сатрҳоро худаш мехонад.
+     * *** ЧАРО ИН МЕТОД ПАЙДО ШУД ***
+     * Тугмаи «ҳамаро хондан» ҳалқаи `markAllRead(ids)`-ро мезад: як клик =
+     * даҳҳо `POST` (дар санҷиши зинда 27 дархости ҷудогона), ва ҳалқа танҳо
+     * САҲИФАИ ҶОРИРО мегирифт — корбари 400-сатра тугмаро чор бор мезад.
+     * Сарҳад дар `NotificationViewSet.read_all` аз рӯзи аввал буд ва як
+     * `UPDATE`-и SQL мезанад.
+     *
+     * ИДЕМПОТЕНТ: даъвати дуюм `updated: 0` медиҳад — бе хато ва бе ивази
+     * `read_at`-и қаблӣ.
+     */
+    readAll: (idempotencyKey?: string): Promise<NotificationReadAllResponse> =>
+      http.post<NotificationReadAllResponse>(
+        NOTIFICATION_READ_ALL_PATH,
+        undefined,
+        idempotencyKey,
+      ),
+
+    /**
+     * Хондани рӯйхати МУШАХХАСИ сатрҳо — ҳалқаи мизоҷ.
+     *
+     * *** ЧАРО ИН ҲАЛҚА БОҚӢ МОНД ***
+     * `readAll()` «ҳамаи нохондаҳои ман»-ро мехонад ва маҳз ҳамон чизест, ки
+     * тугмаи «ҳамаро хондан» ваъда медиҳад. Вале ҳолати «маҳз ҳамин сатрҳо»
+     * (саҳифаи ҷорӣ дар барномаи майдонӣ) қарордоди ДИГАР аст ва набояд
+     * хомӯшона ба «ҳама» табдил ёбад — вагарна корбар сатрҳои надидаашро
+     * гум мекард.
      *
      * *** ЧАРО ID-ҳо АЗ ДАЪВАТКУНАНДА МЕОЯНД ***
      * Ҳалқа набояд худаш қарор гирад, ки «ҳама» чист: саҳифа аллакай медонад,
@@ -127,9 +134,10 @@ export function createNotificationsApi(http: NotificationsHttp) {
      */
     markAllRead: async (
       ids: readonly string[],
-      limit: number = NOTIFICATIONS_MARK_ALL_LIMIT
+      limit: number = NOTIFICATIONS_MARK_ALL_LIMIT,
     ): Promise<NotificationsMarkAllResult> => {
-      const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
+      const safeLimit =
+        Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
       const batch = ids.slice(0, safeLimit);
       let marked = 0;
       for (const id of batch) {
@@ -144,25 +152,28 @@ export function createNotificationsApi(http: NotificationsHttp) {
     },
 
     /**
-     * Оё сарҳад филтри `status`-ро воқеан мехонад?
+     * `GET /api/v1/notifications/unread-count/` — ЯК рақам аз СЕРВЕР.
      *
-     * Натиҷа кэш мешавад — ҳолати сервер дар давоми як сессия тағйир намеёбад.
-     * Ниг. `capability.ts` барои сабаби пурра.
-     */
-    filterCapability,
-
-    /**
-     * Шумораи огоҳиномаҳои НОХОНДА — ҲАМЕША аз сервер.
+     * *** ЧАРО ДИГАР АЗ РӮЙХАТ ҲИСОБ НАМЕШАВАД ***
+     * Нусхаи пешина `list({status:"unread", page_size:1}).count`-ро мегирифт
+     * ва пеш аз он санҷиши қобилиятро мепурсид — яъне ду дархост барои
+     * як рақам, ва дар ҳолати «филтр кор намекунад» умуман `null`. Сарҳади
+     * `unread-count/` ҳамон рақамро бо ЯК `COUNT` медиҳад ва аз филтри
+     * `?type=`-и тасодуфан дар URL монда вобаста НЕСТ.
      *
-     * `null` маънои «сервер ҷавоб дода наметавонад»-ро дорад ва зангӯла дар он
-     * ҳолат ҲЕҶ рақам нишон намедиҳад. Ин қасдан аст: шумориши маҳаллии
-     * сатрҳои саҳифаи аввал рақами дурӯғ медод (§42) — саҳифаи дуюм ва сеюм
-     * дар он ҳисоб намешуданд.
+     * `null` ҳамоно маънои «сервер ҷавоб надод»-ро дорад ва зангӯла дар он
+     * ҳолат ҳеҷ рақам нишон намедиҳад — шумориши маҳаллии саҳифаи аввал
+     * рақами дурӯғ медод.
      */
     unreadCount: async (): Promise<number | null> => {
-      if ((await filterCapability()) !== "supported") return null;
-      const page = await list({ status: "unread", page: 1, page_size: 1 });
-      return Number.isFinite(page.count) ? page.count : null;
+      try {
+        const payload = await http.get<NotificationUnreadCountResponse>(
+          NOTIFICATION_UNREAD_COUNT_PATH,
+        );
+        return Number.isFinite(payload.count) ? payload.count : null;
+      } catch {
+        return null;
+      }
     },
 
     preferences: {
@@ -174,7 +185,7 @@ export function createNotificationsApi(http: NotificationsHttp) {
        */
       list: async (): Promise<NotificationPreference[]> => {
         const payload = await http.get<{ results?: NotificationPreference[] }>(
-          NOTIFICATION_PREFERENCES_ROOT
+          NOTIFICATION_PREFERENCES_ROOT,
         );
         return Array.isArray(payload.results) ? payload.results : [];
       },
@@ -185,7 +196,9 @@ export function createNotificationsApi(http: NotificationsHttp) {
        * Иҷозати ҶУДО: `notification.manage_preferences` (хондан бо
        * `notification.view` мешавад).
        */
-      upsert: (body: NotificationPreferenceUpsertBody): Promise<NotificationPreference> =>
+      upsert: (
+        body: NotificationPreferenceUpsertBody,
+      ): Promise<NotificationPreference> =>
         http.patch<NotificationPreference>(NOTIFICATION_PREFERENCES_ROOT, body),
     },
 
@@ -201,7 +214,9 @@ export function createNotificationsApi(http: NotificationsHttp) {
      */
     channels: async (): Promise<NotificationChannelRegistry> => {
       try {
-        return readChannelRegistry(await http.get<unknown>(NOTIFICATION_CHANNELS_ROOT));
+        return readChannelRegistry(
+          await http.get<unknown>(NOTIFICATION_CHANNELS_ROOT),
+        );
       } catch {
         return fallbackChannelRegistry();
       }
@@ -228,16 +243,21 @@ export {
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
   NOTIFICATION_PREFERENCES_ROOT,
+  NOTIFICATION_READ_ALL_PATH,
+  NOTIFICATION_UNREAD_COUNT_PATH,
+  NOTIFICATION_UNSUBSCRIBE_PATH,
   notificationDetailPath,
   notificationReadPath,
 } from "./http";
 export {
+  confirmMarketingUnsubscribe,
+  marketingUnsubscribe,
+  unsubscribeApiBase,
+} from "./public";
+export {
   FALLBACK_CHANNELS,
   fallbackChannelRegistry,
-  probeParams,
   readChannelRegistry,
-  readProbe,
-  readProbeError,
 } from "./capability";
 export type { MessageBulkApi } from "./bulk";
 export {

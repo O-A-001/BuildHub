@@ -172,6 +172,9 @@ export default function PropertyDetailPage() {
   const [progressErrorKey, setProgressErrorKey] = useState<string | null>(null);
   const [handover, setHandover] = useState<CustomerHandoverListItem | null>(null);
   const [handoverErrorKey, setHandoverErrorKey] = useState<string | null>(null);
+  //: Нақшаи ошёна бор нашуд (URL-и имзошуда мӯҳлаташ гузашт) — ниг. шарҳи
+  //: шохаи намоиш дар поён.
+  const [planBroken, setPlanBroken] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     if (propertyId === "") return;
@@ -332,7 +335,15 @@ export default function PropertyDetailPage() {
 
       <section className="card">
         <h2>{t("customerPortal.properties.plan.title")}</h2>
-        {item.floor_plan_url === null ? (
+        {item.floor_plan_url === null || planBroken ? (
+          // *** ЧАРО `planBroken` ДАР ҲАМИН ШОХА АСТ ***
+          //
+          // URL-и нақшаи ошёна ИМЗОШУДА ва КӮТОҲМУДДАТ аст. Пас аз мӯҳлат
+          // сурат бор намешавад ва браузер иконкаи шикастаро бо матни `alt`
+          // мегузорад — корбар «нақша хароб шуд» мефаҳмад. Ҳолати ҳақиқӣ бошад
+          // ҳамон «ҳозир дида наметавонам» аст, ва барои он аллакай ҷумлаи
+          // ТАРҶУМАШУДА ҳаст (`plan.missing`). Аз ин рӯ хатои боркунӣ ба ҲАМОН
+          // шоха мебарад, на ба матни нав.
           <p className="k">{t("customerPortal.properties.plan.missing")}</p>
         ) : (
           // `next/image` ҚАСДАН нест: сарчашма аз S3-и tenant меояд ва домени
@@ -343,6 +354,7 @@ export default function PropertyDetailPage() {
             className="plan"
             src={item.floor_plan_url}
             alt={t("customerPortal.properties.plan.alt")}
+            onError={() => setPlanBroken(true)}
           />
         )}
       </section>

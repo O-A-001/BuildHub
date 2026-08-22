@@ -37,13 +37,14 @@ from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_commitment, services_contract
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_contract import (
     Commitment,
     ContractMilestone,
@@ -87,9 +88,13 @@ _CONTRACT_CRUD_PERMISSIONS: dict[str, str] = {
 }
 
 
-class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectContractViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Шартномаи лоиҳа: CRUD-и draft + lifecycle + revision."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectContract.objects.select_related(
             "project", "counterparty_supplier", "file", "source_supplier_contract"
@@ -103,6 +108,10 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "contract_type", "counterparty_supplier", "currency"]
     search_fields = ["number", "contract_number", "title", "counterparty_name"]
     ordering_fields = ["number", "start_date", "current_value", "status", "created_at"]
@@ -159,7 +168,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(contract))
+        rendered = json_safe(self._render(contract))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -181,7 +190,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(contract)))
+        return Response(json_safe(self._render(contract)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -206,7 +215,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             if with_reason:
                 kwargs["reason"] = payload.validated_data.get("reason", "")
             service(contract, **kwargs)
-        return Response(safe_json(self._render(contract)))
+        return Response(json_safe(self._render(contract)))
 
     @extend_schema(
         tags=["finance-contracts"],
@@ -295,7 +304,7 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 request=request,
             )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "revision": ContractRevisionSerializer(revision).data,
                     "contract": self._render(contract),
@@ -308,12 +317,16 @@ class ProjectContractViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: ҷамъи сатрҳо/марҳилаҳо ва ӯҳдадории кушода."""
-        return Response(safe_json(services_contract.contract_summary(self.get_object())))
+        return Response(json_safe(services_contract.contract_summary(self.get_object())))
 
 
-class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectContractLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои шартнома: mutation танҳо дар ``draft``; ``amount`` СЕРВЕР-ҳисоб."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ProjectContractLine.objects.select_related("contract", "cost_code", "wbs_node").all()
     serializer_class = ProjectContractLineSerializer
     detail_serializer_class = ProjectContractLineSerializer
@@ -322,6 +335,10 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "cost_code", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -355,7 +372,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -376,7 +393,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -391,6 +408,7 @@ class ProjectContractLineViewSet(AuditContextMixin, InventoryViewSetMixin, views
 
 class ContractRevisionViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
@@ -404,6 +422,8 @@ class ContractRevisionViewSet(
     ҳикояи дилхоҳ табдил меёфт.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ContractRevision.objects.select_related("contract", "approved_by").all()
     serializer_class = ContractRevisionSerializer
     detail_serializer_class = ContractRevisionSerializer
@@ -417,6 +437,10 @@ class ContractRevisionViewSet(
         "create": APPROVE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "applied"]
     ordering_fields = ["sequence", "created_at"]
     ordering = ["contract", "sequence"]
@@ -447,13 +471,17 @@ class ContractRevisionViewSet(
                 value_delta=data["value_delta"],
                 request=request,
             )
-        rendered = safe_json(ContractRevisionSerializer(revision).data)
+        rendered = json_safe(ContractRevisionSerializer(revision).data)
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
 
-class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class ContractMilestoneViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Ҷадвали марҳилаҳои пардохт; ``status`` аз матритсаи гузариш мегузарад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "contract__project_id"
     queryset = ContractMilestone.objects.select_related("contract").all()
     serializer_class = ContractMilestoneSerializer
     detail_serializer_class = ContractMilestoneSerializer
@@ -462,6 +490,10 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _CONTRACT_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["contract", "status"]
     search_fields = ["name"]
     ordering_fields = ["due_date", "amount", "status", "created_at"]
@@ -492,7 +524,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(milestone))
+        rendered = json_safe(self._render(milestone))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -515,7 +547,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        return Response(safe_json(self._render(milestone)))
+        return Response(json_safe(self._render(milestone)))
 
     @extend_schema(tags=["finance-contracts"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -529,6 +561,7 @@ class ContractMilestoneViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
 
 class CommitmentViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -536,6 +569,8 @@ class CommitmentViewSet(
 ):
     """Ledger-и ӯҳдадорӣ — хондан + ``release`` (ниг. шарҳи модул)."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = Commitment.objects.select_related("project", "cost_code").all()
     serializer_class = CommitmentSerializer
     detail_serializer_class = CommitmentSerializer
@@ -549,6 +584,10 @@ class CommitmentViewSet(
         "release": MANAGE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["project", "cost_code", "source_type", "status", "currency"]
     ordering_fields = ["committed_at", "current_amount", "status", "created_at"]
     ordering = ["-committed_at", "created_at"]
@@ -577,4 +616,4 @@ class CommitmentViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))

@@ -25,7 +25,11 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
-from apps.common.mixins import AuditContextMixin, TenantScopedViewSetMixin
+from apps.common.mixins import (
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    TenantScopedViewSetMixin,
+)
 from apps.common.permissions_drf import HasPermission
 from apps.common.versioning import LockedVersionMixin
 from apps.subscriptions.feature_registry import Feature
@@ -88,6 +92,10 @@ class InspectionTemplateViewSet(
     """Шаблонҳои санҷиш — рӯйхати бандҳои такроршаванда."""
 
     audit_entity = services.ENTITY_TEMPLATE
+    # *** ЧАРО ИН ҶО ДОИРАИ ЛОИҲА НЕСТ ***
+    # Шаблони санҷиш (чек-листи ҚАБУЛИ бетон, гидроизолятсия ва ғ.) стандарти
+    # УМУМИШИРКАТӢ аст ва майдони ``project`` надорад. Худи САНҶИШ
+    # (``InspectionViewSet``) доира мегирад.
     queryset = InspectionTemplate.objects.prefetch_related("items").all()
     serializer_class = InspectionTemplateSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -187,6 +195,7 @@ class InspectionTemplateViewSet(
 class InspectionViewSet(
     AuditContextMixin,
     LockedVersionMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -195,6 +204,8 @@ class InspectionViewSet(
     """Санҷишҳо: нақша, оғоз, натиҷа, тасдиқ, бозкушоӣ ва далелҳо."""
 
     audit_entity = services.ENTITY_INSPECTION
+    #: САНҶИШИ СИФАТ дар объекти лоиҳа гузаронида мешавад.
+    project_scope_field = "project_id"
     queryset = Inspection.objects.select_related("project", "location", "template").all()
     serializer_class = InspectionSerializer
     permission_classes = [HasPermission, RequiresFeature]
@@ -588,6 +599,7 @@ class InspectionViewSet(
 class QualityCertificateViewSet(
     AuditContextMixin,
     LockedVersionMixin,
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -604,6 +616,8 @@ class QualityCertificateViewSet(
     """
 
     audit_entity = services.ENTITY_CERTIFICATE
+    #: Сертификати сифат ба лоиҳа дода мешавад (``project`` ҳатмист).
+    project_scope_field = "project_id"
     queryset = QualityCertificate.objects.select_related("project", "inspection", "file").all()
     serializer_class = QualityCertificateSerializer
     permission_classes = [HasPermission, RequiresFeature]

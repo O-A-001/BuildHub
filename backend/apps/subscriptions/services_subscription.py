@@ -129,6 +129,7 @@ __all__ = [
     "start_grace",
     "start_trial",
     "suspend",
+    "sync_over_limit_state",
     "unpaid_invoice_numbers",
 ]
 
@@ -258,6 +259,75 @@ def over_limit_report(company, plan: Plan) -> list[dict[str, Any]]:
     return report
 
 
+@transaction.atomic
+def sync_over_limit_state(company) -> list[str]:
+    """Парчами «аз ҳад болотар»-ро бо истифодаи ВОҚЕӢ ҳамоҳанг мекунад.
+
+    Рӯйхати захираҳои вайроншударо бармегардонад (холӣ = ҳама чиз хуб).
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ ШУД (P1-3) ***
+
+    То ин мавҷ ``over_limit_since`` ЯГОНА нависанда дошт — ``change_plan`` дар
+    роҳи ``?force=true``. Ҳар ширкате, ки бо роҳи ДИГАР аз ҳад мебаромад
+    (ҳудуди план дастӣ иваз шуд, ҳисобкунии нави ҳаҷм омад, маълумот аз роҳи
+    бе ``consume_slot`` ворид шуд) абадӣ ``NULL`` мемонд. Баннери огоҳии
+    ``/settings/usage`` сахт ба ``over_limit_since !== null`` баста аст —
+    яъне вай ҲЕҶ ГОҲ намебаромад, дар ҳоле ки ҳисобкунакҳо сурх буданд.
+
+    Ва баръакс: ҳеҷ чиз парчамро ПОК ҳам намекард. Ширкате, ки пас аз
+    пасткунии маҷбурӣ маълумоти зиёдатиро ҳазф кард, баннери сурхро то абад
+    мебурд. Ҳарду ним ҳамон як камбудӣ мебошанд ва ҳарду ин ҷо баста мешаванд.
+
+    *** ЧАРО ``entitlements.get_limit``, НА ``over_limit_report`` ***
+
+    ``over_limit_report`` ҳудудро аз ``plan.limits``-и як плани НОМЗАД мехонад
+    — вай ба саволи «агар ба ин план гузарам, чӣ мешавад» ҷавоб медиҳад ва
+    ``Subscription.limits``-и худи ширкатро (override) НОДИДА мегирад. Ин ҷо
+    савол дигар аст: «ҳоло, бо ҳудудҳои ВОҚЕИИ ин ширкат, оё вай аз ҳад
+    болотар аст?» ва ҷавоби он бояд бо ``UsageView`` СӮЗАН БА СӮЗАН рост ояд,
+    вагарна ҷавоби API боз ҳам ба худ зид мешуд: ``over_limit: true`` дар
+    метрика ва ``over_limit_since: null`` дар сатҳи боло.
+
+    *** ЧАРО СОАТ АЗ НАВ ОҒОЗ НАМЕШАВАД ***
+
+    ``over_limit_since`` ба саволи «АЗ КАЙ» ҷавоб медиҳад ва баннер маҳз ҳамон
+    санаро нишон медиҳад. Гузоштани ``timezone.now()`` дар ҳар давр санаро
+    ҳар рӯз «имрӯз» мекард — ҳам барои муштарӣ ва ҳам барои ҳисоботи
+    платформа маънои худро гум мекард.
+    """
+    subscription = (
+        Subscription.objects.select_for_update().order_by().filter(company=company).first()
+    )
+    if subscription is None:
+        return []
+
+    breached: list[str] = []
+    for key in LIMIT_CODES:
+        limit = entitlements.get_limit(company, key)
+        if limit is None:
+            # Бемаҳдудият — ҳеҷ гоҳ вайрон намешавад.
+            continue
+        if entitlements.get_usage(company, key) > limit:
+            breached.append(key)
+
+    # Санаи мавҷуда нигоҳ дошта мешавад; танҳо гузариши НАВ соатро оғоз мекунад.
+    since = (subscription.over_limit_since or timezone.now()) if breached else None
+
+    # *** ЧАРО ``UPDATE`` ШАРТӢ АСТ ***
+    # Ин функсия аз задачаи ШАБОНА барои ҲАР ширкат даъват мешавад ва
+    # аксарияти мутлақи онҳо дар ҳудуди худ мебошанд. Навиштани бешарт ҳар
+    # шаб тамоми ҷадвали ``Subscription``-ро ба WAL мебурд ва — чизи
+    # бадтарин — ``updated_at``-и ҳамаро ба «имшаб» иваз мекард, яъне савол
+    # «ин обуна кай охирин бор тағйир ёфт?» абадӣ ҷавоби бемаъно мегирифт.
+    if subscription.over_limit_since == since and subscription.over_limit_resources == breached:
+        return breached
+
+    subscription.over_limit_since = since
+    subscription.over_limit_resources = breached
+    subscription.save(update_fields=["over_limit_since", "over_limit_resources", "updated_at"])
+    return breached
+
+
 def preview_plan_change(subscription: Subscription, new_plan: Plan) -> dict[str, Any]:
     """Ҷавоби «агар ба ин план гузарам, чӣ мешавад» — БЕ ҳеҷ тағйир.
 
@@ -362,12 +432,12 @@ def _transition(
     return subscription
 
 
-def _period_end(plan: Plan | None, start) -> Any:
+def _period_end(plan: Plan | None, start) -> dt.datetime:
     days = PERIOD_DAYS.get(str(getattr(plan, "billing_period", "monthly")), 30)
     return start + dt.timedelta(days=days)
 
 
-def _access_until(subscription: Subscription, now) -> Any:
+def _access_until(subscription: Subscription, now) -> dt.datetime:
     """То кай обунаи «дар охири давра бекоршуда» ҳанӯз кор мекунад.
 
     *** ЧАРО ЗАНҶИРИ БОЗГАШТ, НА ЯК МАЙДОН ***
@@ -607,10 +677,12 @@ def suspend(subscription: Subscription, *, reason: str = "unpaid", actor=None) -
         data={"subscription_id": str(subscription.pk)},
         dedupe_key=f"{saas_notify.COMPANY_SUSPENDED}:{subscription.pk}:{result.row_version}",
     )
+    suspend_to = _billing_email(subscription.company)
     emails.send_email_after_commit(
         template_code=emails.EmailTemplate.COMPANY_SUSPENDED,
-        to=_billing_email(subscription.company),
+        to=suspend_to,
         context={"company_name": subscription.company.name},
+        locale=_billing_locale(subscription.company, suspend_to),
     )
     return result
 
@@ -698,7 +770,11 @@ def cancel(
         _provider_for(locked).cancel_subscription(locked, at_period_end=True)
         locked.cancel_at_period_end = True
         locked.cancelled_at = now
-        locked.ends_at = _access_until(locked, now)
+        # Дар тағйирёбандаи маҳаллӣ нигоҳ дошта мешавад, на аз `locked.ends_at`
+        # хонда: майдони модел `null=True` аст ва хондани дубораи он назариявӣ
+        # `None` медиҳад, дар ҳоле ки `_access_until` ҳамеша сана бармегардонад.
+        access_until = _access_until(locked, now)
+        locked.ends_at = access_until
         locked.bump_version()
         locked.save(
             update_fields=[
@@ -717,7 +793,7 @@ def cancel(
             to_plan_code=locked.plan_code,
             reason=reason or "cancel_at_period_end",
             actor=actor,
-            metadata={"at_period_end": True, "ends_at": locked.ends_at.isoformat()},
+            metadata={"at_period_end": True, "ends_at": access_until.isoformat()},
         )
     elif locked.status != S.CANCELLED:
         _provider_for(locked).cancel_subscription(locked, at_period_end=False)
@@ -743,9 +819,10 @@ def cancel(
             },
         )
 
+    cancel_to = _billing_email(locked.company)
     emails.send_email_after_commit(
         template_code=emails.EmailTemplate.SUBSCRIPTION_CANCELLED,
-        to=_billing_email(locked.company),
+        to=cancel_to,
         context={
             "company_name": locked.company.name,
             "access_until": (
@@ -754,6 +831,7 @@ def cancel(
                 else now.date().isoformat()
             ),
         },
+        locale=_billing_locale(locked.company, cancel_to),
     )
     return locked
 
@@ -1058,3 +1136,18 @@ def _billing_email(company) -> str:
 
     profile = get_profile(company)
     return (profile.billing_email if profile else "") or ""
+
+
+def _billing_locale(company, email: str) -> str:
+    """Забони гирандаи мактуби биллинг — вогузор ба ``services_billing``.
+
+    Занҷир ин ҷо ТАКРОР карда намешавад: ``billing_locale`` ягона ҷои қарор аст
+    ва ҳар чор роҳи мактуби биллинг маҳз онро мехонад. Нусхаи дуюми занҷир
+    маънои онро дошт, ки тағйири тартиби зинаҳо дар як файл ва фаромӯш шудани
+    он дар дигаре ду ширкатро ба ду забони гуногун мебурд.
+
+    Ҳамон import-и дохилӣ бо ҳамон далели ``_billing_email``: даври import.
+    """
+    from .services_billing import billing_locale
+
+    return billing_locale(company, email)

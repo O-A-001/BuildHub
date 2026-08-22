@@ -92,22 +92,36 @@ function windowOf(params: URLSearchParams): number {
  * ҷудо мешуд.
  */
 function contextText(context: Record<string, unknown>): string {
-  const parts = Object.entries(context).map(([key, value]) => `${key}=${String(value)}`);
+  const parts = Object.entries(context).map(
+    ([key, value]) => `${key}=${String(value)}`,
+  );
   return parts.length === 0 ? "—" : parts.join(", ");
 }
 
 export function OperationsView(): React.ReactElement {
   const { locale, t } = useLocale();
-  const { client } = usePlatformAuth();
+  const { client, hasPlatformPermission } = usePlatformAuth();
   const { params, setParam, reset } = useUrlFilters("/operations");
+
+  /*
+    Хониши саҳифа ба ҳар се нақш кушода аст, вале қайди «ҳал шуд» коди ҶУДО
+    (`platform.operations_manage`) талаб мекунад — `billing` онро надорад.
+    Дарвозаи ҲАҚИҚӢ сервер аст; ин ҷо танҳо тугмае пинҳон мешавад, ки ҳатман
+    403 медод.
+  */
+  const canManage = hasPlatformPermission("platform.operations_manage");
 
   const hours = windowOf(params);
 
-  const [summary, setSummary] = useState<PlatformOperationsSummary | null>(null);
+  const [summary, setSummary] = useState<PlatformOperationsSummary | null>(
+    null,
+  );
   const [feed, setFeed] = useState<PlatformAttentionFeed | null>(null);
   const [webhooks, setWebhooks] = useState<PlatformWebhookDeliveryRow[]>([]);
   const [webhookCount, setWebhookCount] = useState(0);
-  const [notifications, setNotifications] = useState<PlatformNotificationDeliveryRow[]>([]);
+  const [notifications, setNotifications] = useState<
+    PlatformNotificationDeliveryRow[]
+  >([]);
   const [notificationCount, setNotificationCount] = useState(0);
   const [tasks, setTasks] = useState<PlatformTaskFailureRow[]>([]);
   const [taskCount, setTaskCount] = useState(0);
@@ -116,9 +130,13 @@ export function OperationsView(): React.ReactElement {
 
   const [health, setHealth] = useState<PlatformHealth | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
-  const [healthError, setHealthError] = useState<PlatformErrorState | null>(null);
+  const [healthError, setHealthError] = useState<PlatformErrorState | null>(
+    null,
+  );
 
-  const [resolving, setResolving] = useState<PlatformTaskFailureRow | null>(null);
+  const [resolving, setResolving] = useState<PlatformTaskFailureRow | null>(
+    null,
+  );
   const [resolveNote, setResolveNote] = useState("");
   const mutation = usePlatformMutation(locale, "platform.common.error");
 
@@ -220,7 +238,9 @@ export function OperationsView(): React.ReactElement {
       setHealth(await client.platform.operations.health());
     } catch (caught) {
       setHealth(null);
-      setHealthError(describePlatformError(locale, caught, "platform.common.error"));
+      setHealthError(
+        describePlatformError(locale, caught, "platform.common.error"),
+      );
     } finally {
       setHealthLoading(false);
     }
@@ -242,8 +262,11 @@ export function OperationsView(): React.ReactElement {
   const truncated = useMemo(() => {
     if (feed === null) return false;
     const perCode = new Map<string, number>();
-    for (const row of feed.items) perCode.set(row.code, (perCode.get(row.code) ?? 0) + 1);
-    return Array.from(perCode.values()).some((total) => total >= feed.row_limit_per_code);
+    for (const row of feed.items)
+      perCode.set(row.code, (perCode.get(row.code) ?? 0) + 1);
+    return Array.from(perCode.values()).some(
+      (total) => total >= feed.row_limit_per_code,
+    );
   }, [feed]);
 
   const submitResolve = useCallback(async () => {
@@ -253,7 +276,7 @@ export function OperationsView(): React.ReactElement {
         client.platform.operations.resolveTaskFailure(resolving.id, {
           note: resolveNote.trim(),
         }),
-      "platform.operations.tasks.done"
+      "platform.operations.tasks.done",
     );
     if (ok) {
       setResolving(null);
@@ -265,9 +288,11 @@ export function OperationsView(): React.ReactElement {
     if (health === null) return [];
     // Тартиби СОБИТ аввал, баъд ҳар ченкунии НАВи backend — то он хомӯшона
     // гум нашавад.
-    const known = PLATFORM_HEALTH_CHECKS.filter((name) => name in health.checks);
+    const known = PLATFORM_HEALTH_CHECKS.filter(
+      (name) => name in health.checks,
+    );
     const extra = Object.keys(health.checks).filter(
-      (name) => !(PLATFORM_HEALTH_CHECKS as readonly string[]).includes(name)
+      (name) => !(PLATFORM_HEALTH_CHECKS as readonly string[]).includes(name),
     );
     return [...known, ...extra];
   }, [health]);
@@ -320,7 +345,9 @@ export function OperationsView(): React.ReactElement {
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.endpointsDisabled")}</span>
-              <span className="value">{summary.webhook_endpoints_disabled}</span>
+              <span className="value">
+                {summary.webhook_endpoints_disabled}
+              </span>
               <span className="muted">
                 {t("platform.operations.summary.endpointsDisabledHint")}
               </span>
@@ -334,37 +361,59 @@ export function OperationsView(): React.ReactElement {
               <span className="value">{summary.webhook_deliveries_total}</span>
             </div>
             <div className="card">
-              <span>{t("platform.operations.summary.deliveriesSucceeded")}</span>
-              <span className="value">{summary.webhook_deliveries_succeeded}</span>
+              <span>
+                {t("platform.operations.summary.deliveriesSucceeded")}
+              </span>
+              <span className="value">
+                {summary.webhook_deliveries_succeeded}
+              </span>
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.deliveriesFailed")}</span>
               <span className="value">{summary.webhook_deliveries_failed}</span>
             </div>
             <div className="card">
-              <span>{t("platform.operations.summary.deliveriesExhausted")}</span>
-              <span className="value">{summary.webhook_deliveries_exhausted}</span>
+              <span>
+                {t("platform.operations.summary.deliveriesExhausted")}
+              </span>
+              <span className="value">
+                {summary.webhook_deliveries_exhausted}
+              </span>
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.notificationsTotal")}</span>
-              <span className="value">{summary.notification_attempts_total}</span>
+              <span className="value">
+                {summary.notification_attempts_total}
+              </span>
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.notificationsSent")}</span>
-              <span className="value">{summary.notification_attempts_sent}</span>
+              <span className="value">
+                {summary.notification_attempts_sent}
+              </span>
             </div>
             <div className="card">
-              <span>{t("platform.operations.summary.notificationsFailed")}</span>
-              <span className="value">{summary.notification_attempts_failed}</span>
+              <span>
+                {t("platform.operations.summary.notificationsFailed")}
+              </span>
+              <span className="value">
+                {summary.notification_attempts_failed}
+              </span>
             </div>
             <div className="card">
-              <span>{t("platform.operations.summary.notificationsDeferred")}</span>
-              <span className="value">{summary.notification_attempts_deferred}</span>
+              <span>
+                {t("platform.operations.summary.notificationsDeferred")}
+              </span>
+              <span className="value">
+                {summary.notification_attempts_deferred}
+              </span>
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.tasksOpen")}</span>
               <span className="value">{summary.task_failures_open}</span>
-              <span className="muted">{t("platform.operations.summary.tasksHint")}</span>
+              <span className="muted">
+                {t("platform.operations.summary.tasksHint")}
+              </span>
             </div>
             <div className="card">
               <span>{t("platform.operations.summary.tasksResolved")}</span>
@@ -406,7 +455,9 @@ export function OperationsView(): React.ReactElement {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="ops-code">{t("platform.operations.attention.filter.code")}</label>
+            <label htmlFor="ops-code">
+              {t("platform.operations.attention.filter.code")}
+            </label>
             <select
               id="ops-code"
               value={code}
@@ -426,45 +477,78 @@ export function OperationsView(): React.ReactElement {
           <>
             <p className="muted">
               {t("platform.operations.attention.total")}: {feed.total} ·{" "}
-              {t("platform.operations.attention.rowLimit")}: {feed.row_limit_per_code}
+              {t("platform.operations.attention.rowLimit")}:{" "}
+              {feed.row_limit_per_code}
             </p>
             {/*
               Огоҳии буриш — `.warning`, на `.error`: ин носозӣ нест, балки
               маълумоти қарорсоз (ниг. docstring-и модул).
             */}
             {truncated ? (
-              <p className="warning">{t("platform.operations.attention.truncated")}</p>
+              <p className="warning">
+                {t("platform.operations.attention.truncated")}
+              </p>
             ) : null}
             {feed.items.length === 0 ? (
-              <p className="muted">{t("platform.operations.attention.empty")}</p>
+              <p className="muted">
+                {t("platform.operations.attention.empty")}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>{t("platform.operations.attention.column.severity")}</th>
+                      <th>
+                        {t("platform.operations.attention.column.severity")}
+                      </th>
                       <th>{t("platform.operations.attention.column.code")}</th>
-                      <th>{t("platform.operations.attention.column.company")}</th>
-                      <th>{t("platform.operations.attention.column.object")}</th>
-                      <th>{t("platform.operations.attention.column.context")}</th>
+                      <th>
+                        {t("platform.operations.attention.column.company")}
+                      </th>
+                      <th>
+                        {t("platform.operations.attention.column.object")}
+                      </th>
+                      <th>
+                        {t("platform.operations.attention.column.context")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {feed.items.map((row) => (
                       <tr key={`${row.code}-${row.object_id}`}>
-                        <td data-label={t("platform.operations.attention.column.severity")}>
+                        <td
+                          data-label={t(
+                            "platform.operations.attention.column.severity",
+                          )}
+                        >
                           {/*
                             Дараҷа МАТН аст, на танҳо ранг: чопи сиёҳу сафед
                             ва скринридер ҳамон огоҳиро мегиранд.
                           */}
                           <span className={`bhop-sev bhop-sev-${row.severity}`}>
-                            {platformStatusLabel(locale, "attentionSeverity", row.severity)}
+                            {platformStatusLabel(
+                              locale,
+                              "attentionSeverity",
+                              row.severity,
+                            )}
                           </span>
                         </td>
-                        <td data-label={t("platform.operations.attention.column.code")}>
-                          {platformStatusLabel(locale, "attentionCode", row.code)}
+                        <td
+                          data-label={t(
+                            "platform.operations.attention.column.code",
+                          )}
+                        >
+                          {platformStatusLabel(
+                            locale,
+                            "attentionCode",
+                            row.code,
+                          )}
                         </td>
-                        <td data-label={t("platform.operations.attention.column.company")}>
+                        <td
+                          data-label={t(
+                            "platform.operations.attention.column.company",
+                          )}
+                        >
                           {row.company_id === "" ? (
                             "—"
                           ) : (
@@ -473,11 +557,19 @@ export function OperationsView(): React.ReactElement {
                             </Link>
                           )}
                         </td>
-                        <td data-label={t("platform.operations.attention.column.object")}>
+                        <td
+                          data-label={t(
+                            "platform.operations.attention.column.object",
+                          )}
+                        >
                           {orDash(row.object_label)}
                           <span className="badge">{row.object_type}</span>
                         </td>
-                        <td data-label={t("platform.operations.attention.column.context")}>
+                        <td
+                          data-label={t(
+                            "platform.operations.attention.column.context",
+                          )}
+                        >
                           {contextText(row.context)}
                         </td>
                       </tr>
@@ -493,7 +585,9 @@ export function OperationsView(): React.ReactElement {
       {/* ================ 3. Таҳвили webhook ================== */}
       <div className="bhop-section">
         <h2>{t("platform.operations.webhooks.title")}</h2>
-        <p className="muted">{t("platform.operations.webhooks.defaultFilter")}</p>
+        <p className="muted">
+          {t("platform.operations.webhooks.defaultFilter")}
+        </p>
         <p className="muted">{t("platform.operations.webhooks.noPayload")}</p>
 
         <div className="filters">
@@ -523,7 +617,9 @@ export function OperationsView(): React.ReactElement {
               type="text"
               defaultValue={eventCode}
               key={`event-${eventCode}`}
-              onBlur={(event) => setParam("event_code", event.target.value.trim())}
+              onBlur={(event) =>
+                setParam("event_code", event.target.value.trim())
+              }
             />
           </div>
         </div>
@@ -540,31 +636,59 @@ export function OperationsView(): React.ReactElement {
                   <th>{t("platform.operations.webhooks.column.event")}</th>
                   <th>{t("platform.operations.webhooks.column.status")}</th>
                   <th>{t("platform.operations.webhooks.column.attempts")}</th>
-                  <th>{t("platform.operations.webhooks.column.responseStatus")}</th>
+                  <th>
+                    {t("platform.operations.webhooks.column.responseStatus")}
+                  </th>
                   <th>{t("platform.operations.webhooks.column.error")}</th>
                   <th>{t("platform.operations.webhooks.column.duration")}</th>
-                  <th>{t("platform.operations.webhooks.column.nextAttempt")}</th>
+                  <th>
+                    {t("platform.operations.webhooks.column.nextAttempt")}
+                  </th>
                   <th>{t("platform.operations.webhooks.column.createdAt")}</th>
                 </tr>
               </thead>
               <tbody>
                 {webhooks.map((row) => (
                   <tr key={row.id}>
-                    <td data-label={t("platform.operations.webhooks.column.company")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.company",
+                      )}
+                    >
                       <Link href={`/companies/${row.company_id}`}>
                         {orDash(row.company_name)}
                       </Link>
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.endpoint")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.endpoint",
+                      )}
+                    >
                       {orDash(row.endpoint_name)}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.event")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.event",
+                      )}
+                    >
                       {row.event_code}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.status")}>
-                      {platformStatusLabel(locale, "webhookDeliveryStatus", row.status)}
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.status",
+                      )}
+                    >
+                      {platformStatusLabel(
+                        locale,
+                        "webhookDeliveryStatus",
+                        row.status,
+                      )}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.attempts")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.attempts",
+                      )}
+                    >
                       {row.attempt_count}
                     </td>
                     {/*
@@ -572,21 +696,41 @@ export function OperationsView(): React.ReactElement {
                       DNS, SSRF-и рад шуда) — ин аз «коди 0» комилан фарқ
                       мекунад ва матни ҷудо мегирад.
                     */}
-                    <td data-label={t("platform.operations.webhooks.column.responseStatus")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.responseStatus",
+                      )}
+                    >
                       {row.response_status === null
                         ? t("platform.operations.webhooks.noResponse")
                         : row.response_status}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.error")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.error",
+                      )}
+                    >
                       {orDash(row.error_message)}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.duration")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.duration",
+                      )}
+                    >
                       {row.duration_ms === null ? "—" : row.duration_ms}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.nextAttempt")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.nextAttempt",
+                      )}
+                    >
                       {orDash(formatDateTime(locale, row.next_attempt_at))}
                     </td>
-                    <td data-label={t("platform.operations.webhooks.column.createdAt")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.webhooks.column.createdAt",
+                      )}
+                    >
                       {formatDateTime(locale, row.created_at)}
                     </td>
                   </tr>
@@ -607,8 +751,12 @@ export function OperationsView(): React.ReactElement {
       {/* ============== 4. Таҳвили огоҳинома ================= */}
       <div className="bhop-section">
         <h2>{t("platform.operations.notifications.title")}</h2>
-        <p className="muted">{t("platform.operations.notifications.defaultFilter")}</p>
-        <p className="muted">{t("platform.operations.notifications.noContent")}</p>
+        <p className="muted">
+          {t("platform.operations.notifications.defaultFilter")}
+        </p>
+        <p className="muted">
+          {t("platform.operations.notifications.noContent")}
+        </p>
 
         <div className="filters">
           <div className="field">
@@ -623,7 +771,11 @@ export function OperationsView(): React.ReactElement {
               <option value="">{t("platform.common.all")}</option>
               {PLATFORM_NOTIFICATION_ATTEMPT_STATUSES.map((item) => (
                 <option key={item} value={item}>
-                  {platformStatusLabel(locale, "notificationAttemptStatus", item)}
+                  {platformStatusLabel(
+                    locale,
+                    "notificationAttemptStatus",
+                    item,
+                  )}
                 </option>
               ))}
             </select>
@@ -654,7 +806,9 @@ export function OperationsView(): React.ReactElement {
               type="text"
               defaultValue={errorCode}
               key={`ecode-${errorCode}`}
-              onBlur={(event) => setParam("error_code", event.target.value.trim())}
+              onBlur={(event) =>
+                setParam("error_code", event.target.value.trim())
+              }
             />
           </div>
         </div>
@@ -666,21 +820,41 @@ export function OperationsView(): React.ReactElement {
             <table>
               <thead>
                 <tr>
-                  <th>{t("platform.operations.notifications.column.company")}</th>
+                  <th>
+                    {t("platform.operations.notifications.column.company")}
+                  </th>
                   <th>{t("platform.operations.notifications.column.type")}</th>
-                  <th>{t("platform.operations.notifications.column.channel")}</th>
-                  <th>{t("platform.operations.notifications.column.provider")}</th>
-                  <th>{t("platform.operations.notifications.column.status")}</th>
-                  <th>{t("platform.operations.notifications.column.attempt")}</th>
-                  <th>{t("platform.operations.notifications.column.errorCode")}</th>
-                  <th>{t("platform.operations.notifications.column.scheduledFor")}</th>
-                  <th>{t("platform.operations.notifications.column.createdAt")}</th>
+                  <th>
+                    {t("platform.operations.notifications.column.channel")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.provider")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.status")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.attempt")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.errorCode")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.scheduledFor")}
+                  </th>
+                  <th>
+                    {t("platform.operations.notifications.column.createdAt")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {notifications.map((row) => (
                   <tr key={row.id}>
-                    <td data-label={t("platform.operations.notifications.column.company")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.company",
+                      )}
+                    >
                       {row.company_id === null ? (
                         "—"
                       ) : (
@@ -689,28 +863,68 @@ export function OperationsView(): React.ReactElement {
                         </Link>
                       )}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.type")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.type",
+                      )}
+                    >
                       {orDash(row.notification_type)}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.channel")}>
-                      {platformStatusLabel(locale, "notificationChannel", row.channel)}
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.channel",
+                      )}
+                    >
+                      {platformStatusLabel(
+                        locale,
+                        "notificationChannel",
+                        row.channel,
+                      )}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.provider")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.provider",
+                      )}
+                    >
                       {orDash(row.provider)}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.status")}>
-                      {platformStatusLabel(locale, "notificationAttemptStatus", row.status)}
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.status",
+                      )}
+                    >
+                      {platformStatusLabel(
+                        locale,
+                        "notificationAttemptStatus",
+                        row.status,
+                      )}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.attempt")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.attempt",
+                      )}
+                    >
                       {row.attempt}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.errorCode")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.errorCode",
+                      )}
+                    >
                       {orDash(row.error_code)}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.scheduledFor")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.scheduledFor",
+                      )}
+                    >
                       {orDash(formatDateTime(locale, row.scheduled_for))}
                     </td>
-                    <td data-label={t("platform.operations.notifications.column.createdAt")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.notifications.column.createdAt",
+                      )}
+                    >
                       {formatDateTime(locale, row.created_at)}
                     </td>
                   </tr>
@@ -735,7 +949,9 @@ export function OperationsView(): React.ReactElement {
 
         <div className="filters">
           <div className="field">
-            <label htmlFor="ops-tq">{t("platform.operations.tasks.filter.search")}</label>
+            <label htmlFor="ops-tq">
+              {t("platform.operations.tasks.filter.search")}
+            </label>
             <input
               id="ops-tq"
               type="search"
@@ -758,7 +974,9 @@ export function OperationsView(): React.ReactElement {
               id="ops-resolved"
               type="checkbox"
               checked={showResolved}
-              onChange={(event) => setParam("resolved", event.target.checked ? "true" : "")}
+              onChange={(event) =>
+                setParam("resolved", event.target.checked ? "true" : "")
+              }
             />
           </div>
         </div>
@@ -791,7 +1009,9 @@ export function OperationsView(): React.ReactElement {
             <p className="muted">
               {resolving.task_name} · {resolving.exception_class}
             </p>
-            <p className="muted">{t("platform.operations.tasks.resolveHint")}</p>
+            <p className="muted">
+              {t("platform.operations.tasks.resolveHint")}
+            </p>
             <div className="field">
               <label htmlFor="ops-resolve-note">
                 {t("platform.operations.tasks.resolveNote")}
@@ -803,7 +1023,9 @@ export function OperationsView(): React.ReactElement {
                 onChange={(event) => setResolveNote(event.target.value)}
               />
             </div>
-            {mutation.error !== null ? <PlatformErrorView state={mutation.error} t={t} /> : null}
+            {mutation.error !== null ? (
+              <PlatformErrorView state={mutation.error} t={t} />
+            ) : null}
           </PlatformDialog>
         ) : null}
 
@@ -836,32 +1058,58 @@ export function OperationsView(): React.ReactElement {
                     <td data-label={t("platform.operations.tasks.column.task")}>
                       {row.task_name}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.queue")}>
+                    <td
+                      data-label={t("platform.operations.tasks.column.queue")}
+                    >
                       {orDash(row.queue)}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.exception")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.tasks.column.exception",
+                      )}
+                    >
                       {row.exception_class}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.message")}>
+                    <td
+                      data-label={t("platform.operations.tasks.column.message")}
+                    >
                       {orDash(row.exception_message)}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.occurrences")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.tasks.column.occurrences",
+                      )}
+                    >
                       {row.occurrences}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.firstSeen")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.tasks.column.firstSeen",
+                      )}
+                    >
                       {formatDateTime(locale, row.first_seen_at)}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.lastSeen")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.tasks.column.lastSeen",
+                      )}
+                    >
                       {formatDateTime(locale, row.last_seen_at)}
                     </td>
                     {/* ID пурра дар `title` мемонад — ҷадвал онро кӯтоҳ мекунад. */}
                     <td
-                      data-label={t("platform.operations.tasks.column.lastTaskId")}
+                      data-label={t(
+                        "platform.operations.tasks.column.lastTaskId",
+                      )}
                       title={row.last_task_id}
                     >
                       {shortId(row.last_task_id)}
                     </td>
-                    <td data-label={t("platform.operations.tasks.column.resolved")}>
+                    <td
+                      data-label={t(
+                        "platform.operations.tasks.column.resolved",
+                      )}
+                    >
                       {orDash(formatDateTime(locale, row.resolved_at))}
                     </td>
                     <td data-label={t("platform.common.actions")}>
@@ -869,19 +1117,27 @@ export function OperationsView(): React.ReactElement {
                         Тугма барои сатри аллакай ҳалшуда низ дида мешавад:
                         `resolve_task_failure` ИДЕМПОТЕНТ аст ва сатри
                         ҳалшударо бетағйир бармегардонад — пинҳон кардани он
-                        матритсаи маҳаллии иҷозат месохт.
+                        матритсаи маҳаллии иҷозат месохт. Вале НАҚШИ бе
+                        `operations_manage` тугмаро умуман намебинад: он ҷо
+                        матритса на маҳаллӣ, балки ҳамон реестри сервер аст.
                       */}
-                      <button
-                        type="button"
-                        disabled={mutation.busy}
-                        onClick={() => {
-                          mutation.reset();
-                          setResolveNote("");
-                          setResolving(row);
-                        }}
-                      >
-                        {t("platform.operations.tasks.action.resolve")}
-                      </button>
+                      {canManage ? (
+                        <button
+                          type="button"
+                          disabled={mutation.busy}
+                          onClick={() => {
+                            mutation.reset();
+                            setResolveNote("");
+                            setResolving(row);
+                          }}
+                        >
+                          {t("platform.operations.tasks.action.resolve")}
+                        </button>
+                      ) : (
+                        <span className="muted">
+                          {t("platform.operations.tasks.resolveDenied")}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -903,12 +1159,20 @@ export function OperationsView(): React.ReactElement {
         <h2>{t("platform.operations.health.title")}</h2>
         <p className="notice">{t("platform.operations.health.notice")}</p>
         <p className="muted">{t("platform.operations.health.detailMatters")}</p>
-        <button type="button" onClick={() => void loadHealth()} disabled={healthLoading}>
+        <button
+          type="button"
+          onClick={() => void loadHealth()}
+          disabled={healthLoading}
+        >
           {t("platform.operations.health.recheck")}
         </button>
 
-        {healthError !== null ? <PlatformErrorView state={healthError} t={t} /> : null}
-        {healthLoading ? <p className="muted">{t("platform.common.loading")}</p> : null}
+        {healthError !== null ? (
+          <PlatformErrorView state={healthError} t={t} />
+        ) : null}
+        {healthLoading ? (
+          <p className="muted">{t("platform.common.loading")}</p>
+        ) : null}
 
         {health !== null ? (
           <>
@@ -916,9 +1180,11 @@ export function OperationsView(): React.ReactElement {
               {health.degraded.length === 0
                 ? t("platform.operations.health.statusHealthy")
                 : `${t("platform.operations.health.statusDegraded")} · ${t(
-                    "platform.operations.health.degradedList"
+                    "platform.operations.health.degradedList",
                   )}: ${health.degraded
-                    .map((name) => platformStatusLabel(locale, "healthCheck", name))
+                    .map((name) =>
+                      platformStatusLabel(locale, "healthCheck", name),
+                    )
                     .join(", ")}`}
             </p>
             <p className="muted">
@@ -958,8 +1224,9 @@ export function OperationsView(): React.ReactElement {
                           {check.worker_count !== undefined ? (
                             <>
                               <br />
-                              {t("platform.operations.health.workerCount")}:{" "}
-                              {check.worker_count}
+                              {t(
+                                "platform.operations.health.workerCount",
+                              )}: {check.worker_count}
                               {check.timeout_seconds !== undefined
                                 ? ` · ${t("platform.operations.health.workerTimeout")}: ${
                                     check.timeout_seconds
@@ -978,7 +1245,9 @@ export function OperationsView(): React.ReactElement {
                             </>
                           ) : null}
                         </td>
-                        <td data-label={t("platform.operations.health.latency")}>
+                        <td
+                          data-label={t("platform.operations.health.latency")}
+                        >
                           {check.latency_ms}
                         </td>
                       </tr>

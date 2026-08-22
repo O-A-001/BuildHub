@@ -120,6 +120,8 @@ export interface TimesheetEntry extends WorkforceAuditFields {
   timesheet: UUID;
   date: ISODate;
   project: UUID;
+  /** `project.name` — ҷадвали сатрҳо номи лоиҳаро нишон медиҳад, на UUID. */
+  project_name: string;
   task: UUID | null;
   regular_minutes: number;
   overtime_minutes: number;

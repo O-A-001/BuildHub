@@ -27,8 +27,9 @@ import {
   type PlatformSuspensionAction,
 } from "@buildhub/types";
 import { usePlatformAuth } from "../../../auth";
-import { formatBytes, orDash, shortId } from "../../../components/platformValue";
+import { formatBytes, orDash } from "../../../components/platformValue";
 import { platformErrorKey } from "../../../errors";
+import { PlatformTechnicalId } from "../../../features/pageStates";
 import { useLocale } from "../../../locale";
 
 const TABS = [
@@ -228,16 +229,36 @@ export default function CompanyDetailPage() {
                   <th>{t("platform.company.users.memberType")}</th>
                   <th>{t("platform.company.users.jobTitle")}</th>
                   <th>{t("platform.company.users.joinedAt")}</th>
+                  <th>{t("platform.common.technicalId")}</th>
                 </tr>
               </thead>
               <tbody>
                 {detail.users.map((user) => (
                   <tr key={user.id}>
-                    <td>{orDash(user.email)}</td>
-                    <td>{orDash(user.status)}</td>
-                    <td>{orDash(user.member_type)}</td>
-                    <td>{orDash(user.job_title)}</td>
-                    <td>{orDash(formatDateTime(locale, user.joined_at))}</td>
+                    <td data-label={t("platform.company.users.email")}>{orDash(user.email)}</td>
+                    <td data-label={t("platform.company.users.status")}>{orDash(user.status)}</td>
+                    <td data-label={t("platform.company.users.memberType")}>
+                      {orDash(user.member_type)}
+                    </td>
+                    <td data-label={t("platform.company.users.jobTitle")}>
+                      {orDash(user.job_title)}
+                    </td>
+                    <td data-label={t("platform.company.users.joinedAt")}>
+                      {orDash(formatDateTime(locale, user.joined_at))}
+                    </td>
+                    {/*
+                      Рамзи корбар — ЯГОНА ҷои система, ки онро дода метавонад.
+                      Саҳифаи «Дастаи платформа» маҳз ҳамин қиматро талаб
+                      мекунад ва ҳеҷ ҷустуҷӯи глобалии корбар дар backend нест
+                      (ниг. сарлавҳаи `members/page.tsx`). Бе ин сутун роҳи
+                      гирифтани он танҳо DevTools мебуд.
+                    */}
+                    <td data-label={t("platform.common.technicalId")}>
+                      <PlatformTechnicalId
+                        value={user.id}
+                        label={t("platform.common.technicalId")}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -279,9 +300,13 @@ export default function CompanyDetailPage() {
                 <tbody>
                   {detail.security.suspension_history.map((row, index) => (
                     <tr key={`${row.created_at}-${index}`}>
-                      <td>{formatDateTime(locale, row.created_at)}</td>
-                      <td>{platformStatusLabel(locale, "suspensionAction", row.action)}</td>
-                      <td>{orDash(row.reason)}</td>
+                      <td data-label={t("platform.company.audit.occurredAt")}>
+                        {formatDateTime(locale, row.created_at)}
+                      </td>
+                      <td data-label={t("platform.company.audit.action")}>
+                        {platformStatusLabel(locale, "suspensionAction", row.action)}
+                      </td>
+                      <td data-label={t("platform.common.reason")}>{orDash(row.reason)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -307,10 +332,16 @@ export default function CompanyDetailPage() {
               <tbody>
                 {detail.audit.map((row, index) => (
                   <tr key={`${row.occurred_at}-${index}`}>
-                    <td>{formatDateTime(locale, row.occurred_at)}</td>
-                    <td>{row.action}</td>
-                    <td>{platformStatusLabel(locale, "auditSeverity", row.severity)}</td>
-                    <td title={row.entity_type}>{orDash(row.entity_type)}</td>
+                    <td data-label={t("platform.company.audit.occurredAt")}>
+                      {formatDateTime(locale, row.occurred_at)}
+                    </td>
+                    <td data-label={t("platform.company.audit.action")}>{row.action}</td>
+                    <td data-label={t("platform.company.audit.severity")}>
+                      {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                    </td>
+                    <td data-label={t("platform.company.audit.entity")}>
+                      {orDash(row.entity_type)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -414,7 +445,20 @@ export default function CompanyDetailPage() {
             </form>
           ) : null}
 
-          <p className="muted">ID: {shortId(detail.overview.id)}</p>
+          {/*
+            *** ЧАРО РАМЗ ПУРРА ШУД ***
+            `shortId()` «391e1015…» медод — қимате, ки на ном аст ва на қобили
+            истифода. Ин сатр маҳз БАРОИ нусхабардорӣ вуҷуд дорад (масалан ба
+            дархости дастгирӣ ё ба тикет), пас буридани он вазифаи ягонаи онро
+            нест мекард.
+          */}
+          <p className="muted">
+            {t("platform.common.technicalId")}:{" "}
+            <PlatformTechnicalId
+              value={detail.overview.id}
+              label={t("platform.common.technicalId")}
+            />
+          </p>
         </>
       ) : null}
     </section>

@@ -43,7 +43,7 @@ export const PLATFORM_ROLES = ["super_admin", "support", "billing"] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];
 
 /**
- * Ёздаҳ коди иҷозати платформа бо namespace-и `platform.*`.
+ * Дувоздаҳ коди иҷозати платформа бо namespace-и `platform.*`.
  *
  * Тартиб АЙНАН ҳамон тартиби `PLATFORM_PERMISSION_CODES`-и Python аст —
  * тести қарордод маҳз тартибро низ месанҷад, то ҷойивазкунӣ дар реестри
@@ -55,6 +55,13 @@ export type PlatformRole = (typeof PLATFORM_ROLES)[number];
  * ҳозир ба ҳар СЕ нақш дода мешаванд, вале омехтани онҳо маънои коди
  * иҷозатро гум мекард: рӯзе, ки хондани ҳолати амалиётӣ маҳдуд шавад, ҷудо
  * кардани он аз ҳисоботи истифода дигар мумкин намебуд.
+ *
+ * *** ЧАРО `operations_manage` АЗ `operations_view` ҶУДОСТ ***
+ * `operations_view` ҶАВОБ ба саволи «чӣ шикастааст?» медиҳад ва ба ҳар СЕ
+ * нақш дода мешавад. `operations_manage` бошад қайди «нокомии вазифа ҳал
+ * шуд»-ро мепӯшонад: пас аз он сатр аз рӯйхати пешфарз мебарояд ва рақами
+ * панел паст мешавад, яъне як click метавонад мушкили ҲАНӮЗ зиндаро аз
+ * чашми ҳамаи операторон пинҳон кунад. `billing` онро НАДОРАД.
  */
 export const PLATFORM_PERMISSION_CODES = [
   "platform.access",
@@ -68,6 +75,7 @@ export const PLATFORM_PERMISSION_CODES = [
   "platform.audit_view",
   "platform.usage_view",
   "platform.operations_view",
+  "platform.operations_manage",
 ] as const;
 
 export type PlatformPermissionCode = (typeof PLATFORM_PERMISSION_CODES)[number];
@@ -100,6 +108,7 @@ export const PLATFORM_ROLE_PERMISSIONS: Readonly<
     "platform.audit_view",
     "platform.usage_view",
     "platform.operations_view",
+    "platform.operations_manage",
   ],
   billing: [
     "platform.access",

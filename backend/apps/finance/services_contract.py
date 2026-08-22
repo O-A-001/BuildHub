@@ -54,6 +54,7 @@ from .models_contract import (
     ProjectContractLine,
 )
 from .models_foundation import CostCode
+from .services_invoice import finance_settings
 
 __all__ = [
     "CONTRACT_TRANSITIONS",
@@ -760,7 +761,11 @@ def approve_contract(
             # Имзои қадам сабт шуд; шартнома то имзои охирин submitted мемонад.
             return contract
     else:
-        services_approvals.ensure_decision_guards(contract, membership)
+        services_approvals.ensure_decision_guards(
+            contract,
+            membership,
+            settings_row=finance_settings(contract.company),
+        )
 
     saved = _save_status(
         contract,
@@ -772,6 +777,20 @@ def approve_contract(
         extra_fields=["current_value"],
     )
     recalc_retention(saved, actor=membership.user)
+    # *** ТАРТИБ МУҲИМ АСТ: АВВАЛ ОЗОДКУНӢ, БАЪД СОХТАН ***
+    #
+    # PO-ҳои ҳамин (лоиҳа + таъминкунанда), ки ПЕШ аз шартнома тасдиқ шудаанд,
+    # аллакай ӯҳдадории худро доранд. Агар мо танҳо ӯҳдадории шартномаро
+    # месохтем, ҳамон пул ДУ БОР захира мешуд (ниг.
+    # ``release_orders_covered_by_contract`` — дар маълумоти зинда 588 000 ->
+    # 705 600). Озодкунӣ ПЕШ меравад, то дар ҳеҷ лаҳза, ҳатто дар дохили
+    # транзаксия, ҳарду ӯҳдадорӣ ҳамзамон кушода набошанд.
+    services_commitment.release_orders_covered_by_contract(
+        saved,
+        actor=membership.user,
+        membership=membership,
+        request=request,
+    )
     services_commitment.create_for_source(
         saved.company,
         project=saved.project,

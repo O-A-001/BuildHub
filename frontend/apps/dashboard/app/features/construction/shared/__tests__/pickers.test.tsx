@@ -14,7 +14,11 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { translate } from "@buildhub/i18n";
 import { renderWithLocale } from "../../../../components/__tests__/_harness/render";
-import { ConstructionAssigneePicker, parseManualIds } from "../components/ConstructionAssigneePicker";
+import {
+  ConstructionAssigneePicker,
+  assigneeRoleLabel,
+  parseManualIds,
+} from "../components/ConstructionAssigneePicker";
 import { ConstructionLocationPicker } from "../components/ConstructionLocationPicker";
 import type { ConstructionLocationOption, ConstructionUserOption } from "../contracts";
 
@@ -144,6 +148,28 @@ describe("ConstructionLocationPicker", () => {
   });
 });
 
+describe("assigneeRoleLabel", () => {
+  /*
+    РЕГРЕССИЯ (QA §20). `useUserOptions` ба `role` матни ОЗОДИ `job_title`-ро
+    мегузорад («Owner»), на рамзи `ConstructionProjectRole.Role`. `t()` барои
+    калиди номавҷуд ХУДИ калидро бармегардонад, бинобар ин дар
+    `/construction/tasks/new` сатри «… — construction.role.Owner» ба экран
+    мебаромад (дар ҳар се паҳноӣ: 390/768/1440).
+  */
+  it("рамзи маълумро тарҷума мекунад", () => {
+    expect(assigneeRoleLabel(t, "foreman")).toBe(t("construction.role.foreman"));
+  });
+
+  it("матни озоди `job_title`-ро БЕ тағйир бармегардонад — на калиди хом", () => {
+    expect(assigneeRoleLabel(t, "Owner")).toBe("Owner");
+    expect(assigneeRoleLabel(t, "Owner")).not.toContain("construction.role.");
+  });
+
+  it("сатри холӣ сатри холӣ мемонад", () => {
+    expect(assigneeRoleLabel(t, "")).toBe("");
+  });
+});
+
 describe("ConstructionAssigneePicker — реҷаи як-корбара", () => {
   it("нақшро дар матни варианти интихоб илова мекунад", () => {
     renderWithLocale(
@@ -156,6 +182,20 @@ describe("ConstructionAssigneePicker — реҷаи як-корбара", () => 
     ).toBeInTheDocument();
     // Бе нақш — танҳо ном, бе тире.
     expect(screen.getByRole("option", { name: "Салим Салимов" })).toBeInTheDocument();
+  });
+
+  it("`job_title`-и озодро ҳамчун матн нишон медиҳад, на калиди хом", () => {
+    renderWithLocale(
+      <ConstructionAssigneePicker
+        value=""
+        onChange={vi.fn()}
+        options={[{ id: "u-9", name: "Demo Owner", role: "Owner" }]}
+      />
+    );
+    expect(
+      screen.getByRole("option", { name: "Demo Owner — Owner" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/construction\.role\./)).not.toBeInTheDocument();
   });
 
   it("ID-и КОРБАРро ба волид мефиристад", async () => {

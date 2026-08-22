@@ -40,9 +40,9 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.common.versioning import lock_and_check
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -59,6 +59,7 @@ from .models_time import (
     TimesheetStatus,
 )
 from .models_worker import WorkerProfile
+from .scope import DistinctProjectScopedViewSetMixin
 from .serializers_time import (
     LeaveRequestSerializer,
     LeaveRequestWriteSerializer,
@@ -83,9 +84,34 @@ APPROVE_LEAVE_PERMISSION = "workforce.approve_leave"
 # =============================================================================
 # Timesheet
 # =============================================================================
-class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TimesheetViewSet(
+    AuditContextMixin,
+    DistinctProjectScopedViewSetMixin,
+    InventoryViewSetMixin,
+    viewsets.ModelViewSet,
+):
     """Varaqaи корвақт: CRUD + generate + гузаришҳо (матритса дар service)."""
 
+    #: *** ТАБЕЛ — ЧАРО РОҲ АЗ ``entries`` МЕГУЗАРАД, НА АЗ ``worker`` ***
+    #: Худи ``Timesheet`` майдони ``project`` надорад: он давраи як корманд
+    #: аст ва метавонад кори чанд объектро дар бар гирад. Ду роҳ буд:
+    #: ``worker__assignments__project_id`` (кӣ корманди ман аст) ва
+    #: ``entries__project_id`` (кори кадом объект дар ин табел ҳисоб шудааст).
+    #: Дуюм интихоб шуд, зеро он ДАЛЕЛИ мустақим аст: мудир маҳз ҳамон
+    #: табелеро мебинад, ки соатҳои объекти ӯ дар он навишта шудаанд.
+    project_scope_field = "entries__project_id"
+    #: *** ТАБЕЛИ ХОЛӢ ЛОИҲА НАДОРАД — ВА ОН ҲОЛАТИ СЕВВУМ АСТ ***
+    #: Табел аввал ҲОЛӢ сохта мешавад (``generate``/сохтани даврӣ) ва танҳо
+    #: баъдтар сатр мегирад. То он лаҳза вай ба ҳеҷ объект тааллуқ надорад:
+    #: ин на «маълумоти лоиҳаи бегона», балки варақаи давраи корманд аст —
+    #: ҳамон қоидаи ``WorkTeam``-и бе лоиҳа. Бе ин парчам чунин табел на танҳо
+    #: аз мудири лоиҳа, балки аз ШӮЪБАИ КАДРҲО низ пинҳон мешуд ва раванди
+    #: «сохтан → пур кардан → супоридан» дар ҳамон қадами аввал мешикаст.
+    #:
+    #: ``__isnull`` маҳз ба худи алоқа зада мешавад
+    #: (``entries__project__isnull=True``), яъне LEFT JOIN-и БЕ сатр — табеле,
+    #: ки сатраш дар лоиҳаи БЕГОНА аст, ба ин шарт НАМЕАФТАД.
+    project_scope_nullable = True
     queryset = Timesheet.objects.select_related("worker", "approved_by").all()
     serializer_class = TimesheetSerializer
     detail_serializer_class = TimesheetSerializer
@@ -133,7 +159,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(timesheet))
+        rendered = json_safe(self._render(timesheet))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -169,7 +195,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
                     details={"field": "period_start", "reason": "entries_out_of_period"},
                 )
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -199,7 +225,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             services_time.generate_from_attendance(
                 timesheet, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(timesheet)))
+        return Response(json_safe(self._render(timesheet)))
 
     def _transition(self, request, new_status: str):
         payload = TimeTransitionSerializer(data=request.data)
@@ -215,7 +241,7 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(timesheet)))
+        return Response(json_safe(self._render(timesheet)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=TimesheetSerializer
@@ -253,9 +279,13 @@ class TimesheetViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
         return self._transition(request, TimesheetStatus.LOCKED)
 
 
-class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class TimesheetEntryViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои varaqa; падар ҳамеша аввал қулф мешавад (ниг. шарҳи модул)."""
 
+    #: Сатри табел ``project``-и ХУДРО дорад (ҳатмист) — доира бевосита.
+    project_scope_field = "project_id"
     queryset = TimesheetEntry.objects.select_related("timesheet", "project", "task").all()
     serializer_class = TimesheetEntrySerializer
     detail_serializer_class = TimesheetEntrySerializer
@@ -316,7 +346,7 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             )
             services_time.recompute_timesheet_totals(timesheet)
             self._record("created", entry, new={"date": entry.date.isoformat()}, severity="notice")
-            rendered = safe_json(self._render(entry))
+            rendered = json_safe(self._render(entry))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -356,7 +386,7 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             updated = write.save(**kwargs_save)
             services_time.recompute_timesheet_totals(timesheet)
             self._record("updated", updated, new={"fields": sorted(data.keys())})
-            rendered = safe_json(self._render(updated))
+            rendered = json_safe(self._render(updated))
         return Response(rendered)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -382,6 +412,8 @@ class TimesheetEntryViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
 # =============================================================================
 # Изофакорӣ
 # =============================================================================
+# Дархости изофакорӣ ва рухсатӣ ҷузъи парвандаи КАДРианд (``project``
+# надоранд) — доира намегиранд; ниг. ``views_worker.py``.
 class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Дархости изофакорӣ: CRUD (танҳо draft) + submit/approve/reject/cancel."""
 
@@ -437,7 +469,7 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
             kwargs_save["row_version"] = instance.row_version + 1
             updated = write.save(**kwargs_save)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -464,7 +496,7 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(overtime)))
+        return Response(json_safe(self._render(overtime)))
 
     @extend_schema(
         tags=["workforce-time"],
@@ -506,6 +538,9 @@ class OvertimeRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
 # =============================================================================
 # Рухсатӣ
 # =============================================================================
+# *** ЧАРО ``LeaveType`` ДОИРА НАМЕГИРАД ***
+# Навъи рухсатӣ («меҳнатӣ», «беруз», «беморӣ») сиёсати КАДРИИ ширкат аст ва
+# майдони ``project`` надорад. Худи ДАРХОСТИ рухсатӣ доира мегирад.
 class LeaveTypeViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Луғати навъҳои рухсатӣ — CRUD-и оддӣ бо version-lock."""
 
@@ -588,7 +623,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(leave))
+        rendered = json_safe(self._render(leave))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -609,7 +644,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                     details={"field": "end_date"},
                 )
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-time"], responses={204: None})
@@ -642,7 +677,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -653,7 +688,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
         with transaction.atomic():
             leave = self.locked_instance(expected_version=data["expected_version"])
             services_time.approve_leave(leave, membership=request.membership, request=request)
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -670,7 +705,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
     @extend_schema(
         tags=["workforce-time"], request=TimeTransitionSerializer, responses=LeaveRequestSerializer
@@ -686,7 +721,7 @@ class LeaveRequestViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
                 reason=data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(leave)))
+        return Response(json_safe(self._render(leave)))
 
 
 # =============================================================================
@@ -718,6 +753,8 @@ class WorkerAvailabilityView(APIView):
         else:
             on_date = timezone.localdate()
 
+        # ``availability/`` феҳристи КАДРист (кӣ имрӯз озод аст) — ҳамон
+        # қоидаи ``WorkerViewSet``: доира намегирад.
         workers = (
             WorkerProfile.objects.for_company(request.company)
             .select_related("primary_trade")
@@ -737,4 +774,4 @@ class WorkerAvailabilityView(APIView):
                 # Tenant isolation: ID-и бегона 404, на рӯйхати холии гумроҳкунанда.
                 raise err.NotFound("Корманд ёфт нашуд.", details={"worker_id": raw_worker})
         results = [services_time.worker_availability(worker, on_date) for worker in workers]
-        return Response(safe_json({"date": on_date.isoformat(), "results": results}))
+        return Response(json_safe({"date": on_date.isoformat(), "results": results}))

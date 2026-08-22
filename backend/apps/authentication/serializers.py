@@ -181,6 +181,18 @@ class MeResponseSerializer(serializers.Serializer):
     companies = AuthCompanyBriefSerializer(many=True, help_text="Ширкатҳои дастраси корбар")
 
 
+class MePreferencesResponseSerializer(serializers.Serializer):
+    """Профили корбар пас аз навсозии афзалиятҳо.
+
+    Ҷавоб маҳз ҳамон ``UserSerializer``-и ХОНИШ аст, на инъикоси баданиe, ки
+    мизоҷ фиристод. Ин қасдан аст: мизоҷ ҳолати ВОҚЕИИ сабтро мебинад, бинобар
+    ин майдони нодидагирифташуда (масалан ``email``, ки ин сарҳад ҳеҷ гоҳ
+    наменависад) дар ҷавоб бетағйир пайдо мешавад ва «гӯё иваз шуд» намемонад.
+    """
+
+    user = UserSerializer(help_text="Профили нави корбар")
+
+
 class CompanyListResponseSerializer(serializers.Serializer):
     """Рӯйхати ширкатҳое, ки корбар ба онҳо дастрасӣ дорад."""
 

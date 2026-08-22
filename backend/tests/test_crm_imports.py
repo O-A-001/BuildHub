@@ -26,6 +26,7 @@ from apps.crm.tasks_imports import expire_stale_import_jobs
 from apps.files.models import FileObject
 from apps.memberships.models import Membership
 from apps.permissions.services import assign_role, create_default_scope
+from tests.test_saas_subscription import grant
 
 pytestmark = [pytest.mark.django_db]
 
@@ -917,3 +918,62 @@ def test_http_full_flow(make_company, auth_client):
     assert body["status"] == "completed"
     assert body["created"] == 1
     assert CRMContact.objects.for_company(company).filter(primary_phone="992900000001").exists()
+
+
+#: Матни CSV бо як тамос — маҳз ҳамон навъи маълумоте, ки набояд ба корбари
+#: дигар расад (`CRMImportJob.source_rows` онро дар сатр нигоҳ медорад).
+CSV_SECRET = "primary_phone,first_name\n900000111,Маҳфӣ\n"
+
+
+@pytest.mark.django_db
+def test_an_import_job_belongs_to_the_person_who_uploaded_it(make_company, make_user, auth_client):
+    """【ХАТОИ ВОҚЕӢ】Job-и воридот марзи ЭГАДОРӢ надошт.
+
+    `CRMImportJob` файли боркардашударо ДАРУНИ худ нигоҳ медорад
+    (`source_rows`), яъне сатр маълумоти хоми шахсиро дар бар мегирад.
+
+    Дар стеки зинда чунин чен шуд: ду директори ҲАМОН ширкат, ҳарду бо
+    `crm_contact.import`. Директори ДУЮМ job-и якумро мехонд, `preview`
+    мекард ва маълумоти боркардаи ӯро («SECRET Alice Corp / alice@…»)
+    мегирифт, ва метавонист онро `confirm` ё `cancel` кунад.
+
+    Актёри бе иҷозати `import` аллакай `404` мегирифт — яъне дарвозаи ИҶОЗАТ
+    кор мекард, вале марзи ЭГАДОРӢ умуман набуд. `CRMExportJobViewSet` дар
+    ҳамин домен `created_by`-ро аллакай филтр мекунад.
+    """
+    from apps.memberships.models import Membership, MemberType
+
+    company, owner, _ = make_company("Acme", slug="acme")
+    other = make_user()
+    other_membership = Membership.objects.create(
+        company=company,
+        user=other,
+        status=Membership.Status.ACTIVE,
+        member_type=MemberType.STAFF,
+    )
+    grant(other_membership, "crm_contact.import", "crm_contact.view", "crm_contact.manage")
+
+    mine = auth_client(owner, company)
+    upload = mine.post(
+        URL,
+        {
+            "target": "contacts",
+            "file": _csv_upload(CSV_SECRET),
+        },
+        format="multipart",
+    )
+    assert upload.status_code == 201, upload.content
+    job_id = upload.json()["id"]
+
+    theirs = auth_client(other, company)
+
+    # Хондан, дидан ва ҳолат иваз кардан — ҳамааш барои каси дигар «нест».
+    assert theirs.get(f"{URL}{job_id}/").status_code == 404
+    assert theirs.post(f"{URL}{job_id}/preview/", {}, format="json").status_code == 404
+    assert theirs.post(f"{URL}{job_id}/cancel/", {}, format="json").status_code == 404
+    assert job_id not in {row["id"] for row in theirs.get(URL).json()["results"]}
+
+    # КОНТРОЛИ МУСБАТ: соҳиби job то ҳол ҳама чизро мебинад — филтр танҳо
+    # марзи эгадориро мегузорад, на кори худи корбарро мебандад.
+    assert mine.get(f"{URL}{job_id}/").status_code == 200
+    assert job_id in {row["id"] for row in mine.get(URL).json()["results"]}

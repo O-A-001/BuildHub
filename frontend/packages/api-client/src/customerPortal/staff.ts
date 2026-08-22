@@ -37,7 +37,11 @@ import {
   createStaffPaymentProofsApi,
   createStaffPaymentsApi,
 } from "./staffBilling";
-import { createStaffHandoversApi } from "./staffHandover";
+import {
+  createStaffHandoverPolicyApi,
+  createStaffHandoverTemplatesApi,
+  createStaffHandoversApi,
+} from "./staffHandover";
 import { createStaffProgressPublicationsApi } from "./staffProgress";
 import { createStaffRequestsApi } from "./staffRequests";
 import {
@@ -170,6 +174,18 @@ export function createStaffCustomerPortalApi(http: CustomerPortalHttp) {
 
     // --- 9.8: супоридан ва кафолат (боз ҳам роҳҳои СОБИТ) ------------------
     handovers: createStaffHandoversApi(http),
+    /**
+     * Сиёсати супоридани ШИРКАТ — singleton, аз саҳифаи ТАНЗИМОТ даъват
+     * мешавад, на аз кортаи муштарӣ.
+     */
+    handoverPolicy: createStaffHandoverPolicyApi(http),
+    /**
+     * ШАБЛОНи рӯйхати санҷиш — низ аз саҳифаи ТАНЗИМОТ идора мешавад.
+     *
+     * Бе ин API шаблон танҳо аз `seed_portal` пайдо мешуд ва ҳар ширкати
+     * ВОҚЕӢ рӯйхати санҷиши ХОЛӢ мегирифт.
+     */
+    handoverTemplates: createStaffHandoverTemplatesApi(http),
     warrantyPeriods: createStaffWarrantyPeriodsApi(http),
     warrantyRequests: createStaffWarrantyRequestsApi(http),
 

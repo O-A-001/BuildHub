@@ -139,6 +139,9 @@ KNOWN_PREFIX_EXCEPTIONS: dict[str, str] = {
     "reservation.released": "reservations",
     "reservation.extended": "reservations",
     "reservation.expired": "reservations",
+    # P0-1 — банд ба шартнома гузашт. Дар ``LIFECYCLE`` аст: объект озод
+    # НАМЕШАВАД, вай ``booked`` мемонад.
+    "reservation.converted": "reservations",
     # Phase 13 — домени ``documents``, префикси ``approval``. Ҳамон ҳолати
     # ``project.health.changed``: префикс номи ОБЪЕКТ аст, на номи апп. Мавзӯи
     # ҳар се рӯйдод худи тасдиқ/делегатсия мебошад, ва муҳаррики тасдиқ дар

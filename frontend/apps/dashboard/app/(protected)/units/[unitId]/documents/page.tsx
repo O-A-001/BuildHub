@@ -120,7 +120,7 @@ function DocumentsInner() {
         <Link href={`/units/${unitId}`}>{t("common.back")}</Link>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
 
       {canUpload && (
         <Section title={t("units.documents.attach")}>
@@ -173,48 +173,50 @@ function DocumentsInner() {
       {loading ? (
         <div>{t("common.loading")}</div>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.type")}</th>
-              <th>{t("field.title")}</th>
-              <th>{t("field.file")}</th>
-              <th>{t("units.documents.confidential")}</th>
-              <th>{t("field.createdAt")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{t(`docType.${row.doc_type}`)}</td>
-                <td>{row.title || dash}</td>
-                <td>{row.original_filename}</td>
-                <td>{row.is_confidential ? t("common.yes") : t("common.no")}</td>
-                <td>{formatDateTime(locale, row.created_at)}</td>
-                <td>
-                  <div className="row">
-                    <button type="button" onClick={() => void open(row.id)}>
-                      {t("common.download")}
-                    </button>
-                    {canDelete && (
-                      <button type="button" onClick={() => void remove(row.id)} disabled={busy}>
-                        {t("common.delete")}
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td colSpan={6} className="muted">
-                  {t("common.empty")}
-                </td>
+                <th>{t("field.type")}</th>
+                <th>{t("field.title")}</th>
+                <th>{t("field.file")}</th>
+                <th>{t("units.documents.confidential")}</th>
+                <th>{t("field.createdAt")}</th>
+                <th />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{t(`docType.${row.doc_type}`)}</td>
+                  <td>{row.title || dash}</td>
+                  <td>{row.original_filename}</td>
+                  <td>{row.is_confidential ? t("common.yes") : t("common.no")}</td>
+                  <td>{formatDateTime(locale, row.created_at)}</td>
+                  <td>
+                    <div className="row">
+                      <button type="button" onClick={() => void open(row.id)}>
+                        {t("common.download")}
+                      </button>
+                      {canDelete && (
+                        <button type="button" onClick={() => void remove(row.id)} disabled={busy}>
+                          {t("common.delete")}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    {t("common.empty")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination

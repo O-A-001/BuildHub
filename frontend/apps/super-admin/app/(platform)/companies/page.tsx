@@ -33,6 +33,8 @@ import {
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
+import { PlatformEmptyView, PlatformPager } from "../../features/pageStates";
+import { hasActiveFilters } from "../../features/urlFilters";
 import { useLocale } from "../../locale";
 
 /** Андозаи саҳифа — ҳамон пешфарзи `DefaultPageNumberPagination`. */
@@ -56,7 +58,9 @@ function CompaniesTable() {
   const query = params.toString();
 
   const [rows, setRows] = useState<PlatformCompanyRow[]>([]);
-  const [count, setCount] = useState(0);
+  // `null` = сервер ҷавоб надод. Ниг. `PlatformPager`: «0» ҳангоми хато
+  // ДАЪВО буд, дар ҳоле ки ҳақиқат «намедонам» аст.
+  const [count, setCount] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
@@ -99,7 +103,7 @@ function CompaniesTable() {
       } catch (error) {
         if (cancelled) return;
         setRows([]);
-        setCount(0);
+        setCount(null);
         setErrorKey(platformErrorKey(locale, error, "platform.common.error"));
       } finally {
         if (!cancelled) setLoading(false);
@@ -134,8 +138,6 @@ function CompaniesTable() {
     },
     [query, router]
   );
-
-  const lastPage = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
   return (
     <section>
@@ -252,7 +254,7 @@ function CompaniesTable() {
       {loading ? <p className="muted">{t("platform.common.loading")}</p> : null}
 
       {!loading && errorKey === null && rows.length === 0 ? (
-        <p className="muted">{t("platform.common.noResults")}</p>
+        <PlatformEmptyView filtered={hasActiveFilters(new URLSearchParams(query))} t={t} />
       ) : null}
 
       {rows.length > 0 ? (
@@ -275,18 +277,20 @@ function CompaniesTable() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>
+                  <td data-label={t("platform.companies.column.name")}>
                     <Link href={`/companies/${row.id}`}>{row.name}</Link>
                   </td>
-                  <td>{row.slug}</td>
-                  <td>{platformStatusLabel(locale, "companyStatus", row.status)}</td>
-                  <td>
+                  <td data-label={t("platform.companies.column.slug")}>{row.slug}</td>
+                  <td data-label={t("platform.companies.column.status")}>
+                    {platformStatusLabel(locale, "companyStatus", row.status)}
+                  </td>
+                  <td data-label={t("platform.companies.column.owner")}>
                     {row.owner_email === ""
                       ? t("platform.companies.noOwner")
                       : row.owner_email}
                   </td>
-                  <td>{orDash(row.plan_code)}</td>
-                  <td>
+                  <td data-label={t("platform.companies.column.plan")}>{orDash(row.plan_code)}</td>
+                  <td data-label={t("platform.companies.column.subscription")}>
                     {row.subscription_status === ""
                       ? t("platform.companies.noSubscription")
                       : platformStatusLabel(
@@ -295,10 +299,14 @@ function CompaniesTable() {
                           row.subscription_status
                         )}
                   </td>
-                  <td>{row.user_count}</td>
-                  <td>{row.project_count}</td>
-                  <td>{formatDateTime(locale, row.created_at)}</td>
-                  <td>{orDash(formatDateTime(locale, row.last_activity_at))}</td>
+                  <td data-label={t("platform.companies.column.users")}>{row.user_count}</td>
+                  <td data-label={t("platform.companies.column.projects")}>{row.project_count}</td>
+                  <td data-label={t("platform.companies.column.createdAt")}>
+                    {formatDateTime(locale, row.created_at)}
+                  </td>
+                  <td data-label={t("platform.companies.column.lastActivity")}>
+                    {orDash(formatDateTime(locale, row.last_activity_at))}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -306,18 +314,12 @@ function CompaniesTable() {
         </div>
       ) : null}
 
-      <div className="pager">
-        <button type="button" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
-          {t("platform.common.previous")}
-        </button>
-        <span className="muted">
-          {t("platform.common.page")} {page} {t("platform.common.of")} {lastPage} ·{" "}
-          {t("platform.common.total")}: {count}
-        </span>
-        <button type="button" disabled={page >= lastPage} onClick={() => goToPage(page + 1)}>
-          {t("platform.common.next")}
-        </button>
-      </div>
+      {/*
+        Ин ҷо нусхаи ДАСТИИ ҳамон pager буд — маҳз барои ҳамин ислоҳи
+        «ҳангоми хато 0 нанавис» онро аз ёд мебаровард. Компоненти муштарак
+        ягона ҷои ин мантиқ мешавад.
+      */}
+      <PlatformPager page={page} count={count} pageSize={PAGE_SIZE} onGo={goToPage} t={t} />
     </section>
   );
 }

@@ -39,6 +39,15 @@ import {
 // ЯК корт бо гейти ХУДИ он гузошта мешавад — ҳамон намунаи `WEBSITE_LINKS`.
 import { showNotificationSettings } from "../../features/notifications/navigation";
 import { notificationRoutes } from "../../features/notifications/shared/constants";
+// Сиёсати супоридани объект (Phase 9.8). Он низ ба реестри `features/saas`
+// дохил НАМЕШАВАД ва набояд шавад — он қарордоди модули SaaS аст, супоридан
+// бошад ба домени муштариён тааллуқ дорад. Ҳамон намунаи `WEBSITE_LINKS`:
+// ЯК корт бо гейти ХУДИ он.
+import {
+  CUSTOMERS_PERMISSIONS,
+  customersRoutes,
+  useCustomersText,
+} from "../../features/customers";
 
 /**
  * Роҳҳое, ки backend ҳанӯз НАДОРАД.
@@ -77,6 +86,9 @@ export default function SettingsHomePage() {
   const { hasPermission } = useAuth();
   const { hasFeature } = useEntitlements();
   const { t } = useLocale();
+  // Калидҳои `customers.*` дар луғати МАҲАЛЛИИ модул зиндагӣ мекунанд, на дар
+  // `@buildhub/i18n` — `t`-и глобалӣ барои онҳо калиди ХОМ бармегардонад.
+  const { ct } = useCustomersText();
   useSaasSharedStyles();
 
   // *** ДУ ШАРТ: ИҶОЗАТ ва ПЛАН ***
@@ -85,6 +97,14 @@ export default function SettingsHomePage() {
   // мегирад. Худи `/settings` ба план вобаста НЕСТ (вагарна ширкат ба саҳифаи
   // ивази план расида наметавонист) — танҳо ҳамин ду корт.
   const canSeeWebsite = hasPermission("public_site.view") && hasFeature("public_website");
+
+  // *** ЧАРО ИН КОРТ УМУМАН ЛОЗИМ БУД ***
+  // `PortalHandoverPolicy` танзими сатҳи ШИРКАТ аст ва ба ҳеҷ кортаи муштарӣ
+  // тааллуқ надорад. Бе ин ҷо саҳифа ягон дари навигатсионӣ надошт — яъне
+  // маҳз ҳамон нуқсони «модел ҳаст, роҳи расидан нест», ки ин мавҷ мебандад,
+  // як зина болотар такрор мешуд.
+  const canSeeHandoverPolicy =
+    hasPermission(CUSTOMERS_PERMISSIONS.view) && hasFeature("customer_portal");
 
   // Дари вуруд: ҳамон савол, ки `(protected)/layout.tsx` барои банди меню
   // медиҳад — ду ҷавоби гуногун наметавонанд бошанд.
@@ -151,6 +171,33 @@ export default function SettingsHomePage() {
                 <strong>{t("notifications.nav.settings")}</strong>
                 <span className="muted" style={{ fontSize: 12 }}>
                   {notificationRoutes.settings}
+                </span>
+              </span>
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {canSeeHandoverPolicy ? (
+        <section className="stack" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0, fontSize: 15 }}>{ct("customers.common.moduleName")}</h2>
+          <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+            <Link
+              data-nav={customersRoutes.handoverPolicy}
+              href={customersRoutes.handoverPolicy}
+              style={{
+                display: "block",
+                minWidth: 220,
+                flex: "1 1 220px",
+                border: "1px solid #e5e7eb",
+                borderRadius: 10,
+                padding: 12,
+              }}
+            >
+              <span className="stack" style={{ gap: 4 }}>
+                <strong>{ct("customers.handoverPolicy.title")}</strong>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {customersRoutes.handoverPolicy}
                 </span>
               </span>
             </Link>

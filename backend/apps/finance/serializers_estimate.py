@@ -13,7 +13,10 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.construction.models import WorkBreakdownNode
 from apps.projects.models import Project
 from apps.properties.models import Building
@@ -49,7 +52,7 @@ class EstimateSectionSerializer(serializers.ModelSerializer):
     валид мешуд.
     """
 
-    estimate = TenantPrimaryKeyRelatedField(Estimate)
+    estimate = ProjectScopedPrimaryKeyRelatedField(Estimate, project_field="project_id")
 
     class Meta:
         model = EstimateSection
@@ -82,8 +85,10 @@ class EstimateItemSerializer(serializers.ModelSerializer):
 class EstimateItemWriteSerializer(serializers.Serializer):
     """Воридоти сатри смета. ``amount`` танҳо барои САНҶИШ қабул мешавад."""
 
-    estimate = TenantPrimaryKeyRelatedField(Estimate)
-    section = TenantPrimaryKeyRelatedField(EstimateSection, required=False, allow_null=True)
+    estimate = ProjectScopedPrimaryKeyRelatedField(Estimate, project_field="project_id")
+    section = ProjectScopedPrimaryKeyRelatedField(
+        EstimateSection, project_field="estimate__project_id", required=False, allow_null=True
+    )
     cost_code = TenantPrimaryKeyRelatedField(CostCode)
     description = serializers.CharField(
         max_length=500, required=False, allow_blank=True, default=""
@@ -97,15 +102,21 @@ class EstimateItemWriteSerializer(serializers.Serializer):
     amount = serializers.DecimalField(
         max_digits=16, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
     )
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     sort_order = serializers.IntegerField(required=False, min_value=0, default=0)
 
 
 class EstimateItemUpdateSerializer(serializers.Serializer):
     """Навсозии қисмӣ — ``estimate`` иваз намешавад."""
 
-    section = TenantPrimaryKeyRelatedField(EstimateSection, required=False, allow_null=True)
+    section = ProjectScopedPrimaryKeyRelatedField(
+        EstimateSection, project_field="estimate__project_id", required=False, allow_null=True
+    )
     cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False)
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     quantity = serializers.DecimalField(required=False, **_QUANTITY_KWARGS)
@@ -115,8 +126,12 @@ class EstimateItemUpdateSerializer(serializers.Serializer):
     amount = serializers.DecimalField(
         max_digits=16, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
     )
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     sort_order = serializers.IntegerField(required=False, min_value=0)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -141,8 +156,12 @@ class EstimateItemNestedSerializer(serializers.Serializer):
     amount = serializers.DecimalField(
         max_digits=16, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
     )
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     sort_order = serializers.IntegerField(required=False, min_value=0, default=0)
 
 
@@ -177,7 +196,7 @@ class EstimateSerializer(serializers.ModelSerializer):
 
 
 class EstimateCreateSerializer(serializers.Serializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     name = serializers.CharField(max_length=255)
     kind = serializers.ChoiceField(
         choices=Estimate.Kind.choices, required=False, default=Estimate.Kind.ESTIMATE

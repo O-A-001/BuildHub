@@ -122,11 +122,17 @@ def _gate_decision(notification: Any, channel: str) -> tuple[bool, str, dt.datet
     decision_for = getattr(services_gate, "decision_for", None)
     if resolve is None or decision_for is None:  # pragma: no cover — интерфейси дигар
         return True, "", None
+    # Категория аз ХУДИ сатр гирифта мешавад (``data["category"]`` ё харитаи
+    # навъ) — вагарна даъвати дуюми дарвоза паёми ҲАТМИРО ``OPERATIONAL``
+    # мехонд ва бо чекбокси хомӯши корбар мебаст. Ниг. ``CATEGORY_DATA_KEY``.
+    category_of = getattr(services_gate, "category_of", None)
+    category = category_of(notification) if category_of is not None else None
     try:
         decisions = resolve(
             company=notification.company,
             recipient=notification.recipient,
             notification_type=notification.type,
+            **({"category": category} if category else {}),
         )
     except Exception:  # pragma: no cover — дарвоза ҳеҷ гоҳ таҳвилро намеафтонад
         log.warning("notification_gate_failed", extra={"event": "notification_gate_failed"})
@@ -375,9 +381,80 @@ def flush_deferred_deliveries(limit: int | None = None) -> dict[str, int]:
     return {"released": len(ids)}
 
 
+#: Матни даъвати КОРМАНД дар ҳар се забони маҳсулот.
+#:
+#: *** ЧАРО ИН ЛУҒАТ ПАЙДО ШУД ***
+#: Матн танҳо тоҷикӣ буд, дар ҳоле ки ``portal.notifications.INVITE_EMAIL_TEXTS``
+#: (даъвати МУШТАРӢ) аллакай се забон дошт. Ду даъвати ҳамсоя ду рафтори гуногун
+#: медоданд: муштарии русзабон номаи русӣ мегирифт, вале КОРМАНДи ҳамон ширкат —
+#: тоҷикӣ. Ин ҷо ҳамон намуна такрор мешавад, на нусхаи нав.
+#:
+#: 【ЧАРО ДУ ШАКЛ】``link`` ва ``token``: агар ``INVITATION_URL_BASE`` танзим
+#: нашуда бошад, линк сохта намешавад ва матни дуюм (токени хом) меравад —
+#: ҳамон ду шоха, ки пеш аз ин бо даст навишта мешуданд.
+INVITATION_EMAIL_TEXTS: dict[str, dict[str, str]] = {
+    "tg": {
+        "subject": "Даъват ба BuildHub",
+        "link": "Салом!\n\n"
+        "Шумо ба ширкати «{company}» дар BuildHub даъват шудед.\n"
+        "Барои қабули даъват ба ин истинод гузаред:\n\n"
+        "{link}\n\n"
+        "Истинод то {expires} эътибор дорад ва ТАНҲО ЯК БОР кор мекунад.\n"
+        "Агар шумо ин даъватро интизор набудед, ин номаро нодида гиред.\n",
+        "token": "Шумо ба ширкати «{company}» дар BuildHub даъват шудед.\n"
+        "Токени даъват: {token}\n"
+        "Ин токен то {expires} эътибор дорад.",
+    },
+    "ru": {
+        "subject": "Приглашение в BuildHub",
+        "link": "Здравствуйте!\n\n"
+        "Вас пригласили в компанию «{company}» в BuildHub.\n"
+        "Чтобы принять приглашение, перейдите по ссылке:\n\n"
+        "{link}\n\n"
+        "Ссылка действует до {expires} и срабатывает ТОЛЬКО ОДИН раз.\n"
+        "Если вы не ожидали этого приглашения, просто проигнорируйте письмо.\n",
+        "token": "Вас пригласили в компанию «{company}» в BuildHub.\n"
+        "Токен приглашения: {token}\n"
+        "Токен действует до {expires}.",
+    },
+    "en": {
+        "subject": "Your BuildHub invitation",
+        "link": "Hello,\n\n"
+        "You have been invited to {company} on BuildHub.\n"
+        "Follow this link to accept the invitation:\n\n"
+        "{link}\n\n"
+        "The link is valid until {expires} and works ONCE only.\n"
+        "If you were not expecting this invitation, please ignore this email.\n",
+        "token": "You have been invited to {company} on BuildHub.\n"
+        "Invitation token: {token}\n"
+        "The token is valid until {expires}.",
+    },
+}
+
+
+def _invitation_locale(invitation: Any) -> str:
+    """Забони ГИРАНДАи даъват.
+
+    Даъватшуда ҳанӯз узви ширкат нест, вале ҳисоби BuildHub дошта метавонад
+    (кормандеро, ки аллакай дар ширкати дигар кор мекунад, даъват мекунанд).
+    Дар он ҳолат интихоби ОШКОРи худи ӯ (``User.preferred_language``) аз
+    тахмини ширкат боло меистад — ҳамон тартиби
+    ``common.locale.locale_for_recipient``. Агар ҳисоб набошад, забони ширкати
+    ДАЪВАТКУНАНДА мемонад: ин ягона сигнали мавҷуда аст ва аз пешфарзи кӯр
+    беҳтар мебошад.
+    """
+    from django.contrib.auth import get_user_model
+
+    from apps.common.locale import locale_for_recipient
+
+    user = get_user_model().objects.filter(email=invitation.email).first()
+    return locale_for_recipient(user=user, company=invitation.company)
+
+
 @shared_task(name="apps.notifications.tasks.send_invitation_email", queue="notifications")
 def send_invitation_email(invitation_id: str, raw_token: str) -> str:
     from apps.memberships.models import Invitation
+    from apps.memberships.services import build_invitation_url
 
     invitation = Invitation.all_objects.filter(id=invitation_id).first()
     if invitation is None or not invitation.email:
@@ -390,11 +467,33 @@ def send_invitation_email(invitation_id: str, raw_token: str) -> str:
             extra={"event": "invitation_email_skipped", "task_id": invitation_id},
         )
         return "skipped"
-    body = (
-        f"Шумо ба ширкати {invitation.company.name} дар BuildHub даъват шудед.\n"
-        f"Токени даъват: {raw_token}\n"
-        f"Ин токен то {invitation.expires_at.isoformat()} эътибор дорад."
-    )
+    # *** ЧАРО ДАР МАКТУБ ЛИНК АСТ, НА ТОКЕН (Phase 19) ***
+    #
+    # То ин ҷо матн ҳамагӣ «Токени даъват: <32 аломати тасодуфӣ>» буд. Гиранда
+    # сатреро мегирифт, ки бо он ҳеҷ кор карда наметавонист: на саҳифае номбар
+    # мешуд, на роҳе. Backend-и қабул (`POST /invitations/accept/`) пурра кор
+    # мекард — вале ҳеҷ кас ба он расида наметавонист, ва маҳз ҳамин ҷо ҳалқаи
+    # «ширкат дастаи худро ҷамъ мекунад» канда мешуд.
+    #
+    # 【ЧАРО НОМИ ШИРКАТ ВА МӮҲЛАТ ҲАМРОҲАНД】Гиранда бояд пеш аз клик ду саволро
+    # ҷавоб диҳад: «ин киро даъват мекунад» ва «то кай вақт дорам». Бе онҳо линки
+    # бегона дар қуттии почта аз ҳар паёми фишинг фарқ надошт.
+    link = build_invitation_url(raw_token)
+    expires = timezone.localtime(invitation.expires_at).strftime("%d.%m.%Y %H:%M")
+    texts = INVITATION_EMAIL_TEXTS[_invitation_locale(invitation)]
+    if link:
+        body = texts["link"].format(company=invitation.company.name, link=link, expires=expires)
+    else:
+        # Асос танзим нашудааст. Дар production ин ғайриимкон аст (оғоз баста
+        # мешавад), вале даъват набояд тамоман гум шавад — токени хом мемонад,
+        # ва log-и ошкор ин ҳолатро аз хомӯшӣ мебарорад.
+        log.error(
+            "invitation_url_base_missing",
+            extra={"event": "invitation_url_base_missing", "setting": "INVITATION_URL_BASE"},
+        )
+        body = texts["token"].format(
+            company=invitation.company.name, token=raw_token, expires=expires
+        )
     # *** ЧАРО НАТИҶАИ `send_mail` ХОНДА МЕШАВАД ***
     #
     # Бо `fail_silently=True` нокомии SMTP истисно НАМЕПАРТОЯД — `send_mail`
@@ -406,7 +505,7 @@ def send_invitation_email(invitation_id: str, raw_token: str) -> str:
     # ҷараёни даъватро бишиканад), вале акнун натиҷа РОСТ гуфта мешавад.
     try:
         delivered = send_mail(
-            "Даъват ба BuildHub",
+            texts["subject"],
             body,
             settings.DEFAULT_FROM_EMAIL,
             [invitation.email],

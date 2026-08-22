@@ -730,6 +730,48 @@ def test_downtime_open_and_resolve(make_company, make_user, auth_client):
     assert resolved.data["ended_at"] is not None
 
 
+def test_downtime_opens_with_the_exact_body_the_ui_sends(make_company, make_user, auth_client):
+    """Бе `started_at` — маҳз ҳамон бадане, ки диалоги UI мефиристад.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    `frontend/apps/dashboard/app/(protected)/equipment/downtime/page.tsx` танҳо
+    `{equipment, reason, severity}` мефиристад — диалог майдони сана НАДОРАД.
+    Backend бошад `started_at`-ро ҳатмӣ мекард, пас ҳар пахши «Сабти нав»
+    HTTP 400 медод: экран 100% ноком буд.
+
+    Тести мавҷуди `test_downtime_open_and_resolve` инро НАМЕДИД, зеро он
+    ҳамеша `started_at`-и ошкоро мефиристад. Ҳамин холигоҳ камбудиро зинда
+    нигоҳ дошт.
+
+    Се қабат аллакай `None`-ро интизор буданд: сервис `started_at or now()`
+    мекунад, view `data.get("started_at")` мефиристад, ва қарордоди типҳо
+    `started_at?` — ихтиёрӣ эълон мекард. Танҳо serializer мухолиф буд.
+    """
+    company, owner, _ = make_company()
+    manager = make_user()
+    _member(company, manager)
+    client = auth_client(manager, company)
+    equipment = _equipment(company, owner)
+
+    before = timezone.now()
+    opened = client.post(
+        DOWNTIMES_URL,
+        {
+            "equipment": str(equipment.pk),
+            "reason": "Насоси гидравликӣ шикаст",
+            "severity": "high",
+        },
+        format="json",
+    )
+    assert opened.status_code == 201, opened.data
+    assert opened.data["status"] == "open"
+
+    # Набудани сана маънои «ҳозир шикаст»-ро дорад — на сана НЕСТ.
+    row = EquipmentDowntime.objects.get(pk=opened.data["id"])
+    assert row.started_at is not None
+    assert before <= row.started_at <= timezone.now()
+
+
 def test_downtime_resolve_twice_conflict(make_company, make_user, auth_client):
     company, owner, _ = make_company()
     manager = make_user()

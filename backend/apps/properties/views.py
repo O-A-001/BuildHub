@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from apps.audit import services as audit
 from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.files import services as file_services
 
@@ -67,6 +67,7 @@ from .serializers import (
     ArchiveSerializer,
     BlockSerializer,
     BlockWriteSerializer,
+    BuildingChangeStatusSerializer,
     BuildingListSerializer,
     BuildingSerializer,
     BuildingWriteSerializer,
@@ -101,7 +102,12 @@ from .serializers import (
 )
 
 
-class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class BuildingViewSet(ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``). ``Building.project``
+    #: FK-и ҲАТМист (``CASCADE``, бе ``null=True``) — бинои «беруни лоиҳа»
+    #: вуҷуд надорад, бинобар ин ``nullable`` гузошта НАМЕШАВАД: сатри бе
+    #: лоиҳа набояд ба ҳама намоён шавад, зеро он умуман сохта намешавад.
+    project_scope_field = "project_id"
     audit_entity = "building"
     detail_serializer_class = BuildingSerializer
     queryset = Building.objects.select_related("project").all()
@@ -112,6 +118,9 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "create": "building.create",
         "update": "building.update",
         "partial_update": "building.update",
+        # Гузариш ҳамон дараҷаи `update`-ро мехоҳад; бекоркунӣ дар `services`
+        # иҷозати иловагиро талаб мекунад.
+        "change_status": "building.update",
         "archive": "building.archive",
         "restore": "building.restore",
         "chessboard": "unit.view",
@@ -152,6 +161,41 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         if self.action in ("create", "update", "partial_update"):
             return BuildingWriteSerializer
         return BuildingSerializer
+
+    def _has_permission(self, code: str) -> bool:
+        return authz.has_permission(self.request.membership, code)
+
+    @extend_schema(
+        tags=["buildings"], request=BuildingChangeStatusSerializer, responses=BuildingSerializer
+    )
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        """Ҳолати биноро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+        """
+        building = self.get_object()
+        payload = BuildingChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        before = {"status": building.status}
+        building = services.change_building_status(
+            building,
+            to_status=payload.validated_data["to_status"],
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
+        )
+        self._record(
+            "status_changed",
+            building,
+            old=before,
+            new={"status": building.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response(BuildingSerializer(building).data)
 
     @extend_schema(tags=["buildings"], request=None, responses=BuildingSerializer)
     @action(detail=True, methods=["post"])
@@ -375,9 +419,19 @@ class BuildingViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         )
 
 
-class _StructureViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
-    """Shared config for Block/Entrance/Floor (soft-delete on destroy)."""
+class _StructureViewSet(ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    """Shared config for Block/Entrance/Floor (soft-delete on destroy).
 
+    *** ДОИРАИ ЛОИҲА ***
+
+    Ҳар се модел майдони ``project`` НАДОРАНД — онҳо тавассути ``building``
+    ба лоиҳа мерасанд, ва ``Building.project`` ҳатмист. Аз ин рӯ роҳ ин ҷо
+    ЯК бор эълон мешавад ва ``nullable`` лозим нест: блок/даромадгоҳ/ошёнаи
+    «бе бино» вуҷуд надорад (``building`` дар ҳар се ``CASCADE``-и ҳатмист).
+    """
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "building__project_id"
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def perform_destroy(self, instance):
@@ -569,7 +623,17 @@ class FloorViewSet(_StructureViewSet):
         )
 
 
-class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class UnitViewSet(
+    UnitFeaturesMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
+    #: Доираи лоиҳа. Роҳ ҚАСДАН аз ``building`` меравад, на аз сутуни
+    #: ``Unit.project``: ҳарду мавҷуданд ва ``services.validate_unit_parents``
+    #: баробарии онҳоро ҳангоми сохтан талаб мекунад, вале ``building`` роҳи
+    #: СОХТОРист, дар ҳоле ки ``project`` нусхаи денормализатсияшуда аст.
+    #: Такя ба нусха маънои онро дошт, ки ҳар ҷои нави навиштани ``project``
+    #: метавонад доираро хомӯшона гум кунад. ``building`` ҳатмист ва аллакай
+    #: дар ``select_related`` аст — ҷамъи иловагӣ намедиҳад.
+    project_scope_field = "building__project_id"
     audit_entity = "unit"
     detail_serializer_class = UnitSerializer
     queryset = Unit.objects.select_related(
@@ -1005,6 +1069,10 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             context=self.get_serializer_context(),
             actor=request.user,
             commit=commit,
+            # ҲАМОН доирае, ки ``get_queryset()`` барои хондан истифода
+            # мебарад — амали ``detail=False`` ба ``get_object()`` намерасад ва
+            # доираро БОЯД ошкоро гузаронад.
+            project_scope=self.get_project_scope_ids(),
         )
         if commit and result["valid"]:
             self._record(
@@ -1038,6 +1106,9 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             commit=commit,
             allow_status=authz.has_permission(request.membership, "unit.change_status"),
             allow_price=authz.has_permission(request.membership, "unit.change_price"),
+            # ҲАМОН доираи хониш: ҳам ``unit_ids`` ва ҳам ``filters`` дар
+            # дохили он мемонанд.
+            project_scope=self.get_project_scope_ids(),
             has_permission=self._has_permission,
         )
         if commit and result["valid"]:
@@ -1186,6 +1257,10 @@ class UnitViewSet(UnitFeaturesMixin, InventoryViewSetMixin, viewsets.ModelViewSe
             commit=commit,
             actor=request.user,
             request=request,
+            # Бе ин ``matched: 1`` + ҳолати муфассали волидон оракули пурраи
+            # мавҷудияти воҳиди лоиҳаи бегона мешуд — ва ``commit`` онро ба
+            # сайти ОММАВӢ мебаровард.
+            project_scope=self.get_project_scope_ids(),
         )
         status_code = 422 if (commit and not result["valid"]) else 200
         return Response(UnitPublicBulkResultSerializer(result).data, status=status_code)
@@ -1262,9 +1337,12 @@ class UnitTypeViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         instance.delete()
 
 
-class UnitMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+class UnitMediaViewSet(ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """Photos/renders/floorplans for a unit, backed by uploaded FileObjects."""
 
+    #: Доираи лоиҳа тавассути объект → бино (ҳамон қарори ``UnitViewSet``).
+    #: ``unit`` FK-и ҳатмист → ``nullable`` лозим нест.
+    project_scope_field = "unit__building__project_id"
     queryset = UnitMedia.objects.select_related("file", "unit").all()
     permission_classes = [HasPermission]
     required_permissions = {
@@ -1312,9 +1390,14 @@ class UnitMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return Response({"url": url, "expires_in": settings.FILE_SIGNED_URL_TTL})
 
 
-class UnitDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+class UnitDocumentViewSet(
+    ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet
+):
     """Documents attached to a unit; confidential ones need extra permission."""
 
+    #: Доираи лоиҳа — ҳамон роҳи ``UnitMediaViewSet``. Ин ҷо ду филтри
+    #: мустақил ҷамъ мешаванд: махфият (аллакай буд) ва лоиҳа (нав).
+    project_scope_field = "unit__building__project_id"
     queryset = UnitDocument.objects.select_related("file", "unit").all()
     permission_classes = [HasPermission]
     required_permissions = {
@@ -1363,16 +1446,42 @@ class UnitDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
 
 class InventoryStatsView(APIView):
-    """Aggregate inventory metrics, optionally scoped by project or building."""
+    """Aggregate inventory metrics, optionally scoped by project or building.
+
+    *** ЧАРО ДОИРА ИН ҶО ДАСТӢ ЗАДА МЕШАВАД ***
+
+    Ин ``APIView`` аст ва ``queryset`` надорад — ``ProjectScopedViewSetMixin``
+    ба он ҳеҷ рабте надорад. Ду кори ҷудо лозим аст:
+
+    1. доира ба ``inventory_stats`` дода мешавад, то ҷамъбандӣ ПАС аз филтр
+       равад (мантиқ дар ``analytics.inventory_stats``);
+    2. ``?project=``/``?building=`` бо ҳамон доира санҷида мешаванд — берун аз
+       доира **404**, на 403 ва на «ҷамъи холӣ». Бе банди 2 як параметр
+       рақамҳои лоиҳаи бегонаро бармегардонд, ҳарчанд филтри банди 1 кор
+       мекард: ``?project=<бегона>`` ба ``AND``-и «лоиҳаи бегона ВА доира»
+       меафтод ва 200-и холӣ медод — яъне ҷавоб мавҷудияти лоиҳаро тасдиқ
+       мекард.
+    """
 
     permission_classes = [HasPermission]
     required_permission = "inventory_stats.view"
 
     @extend_schema(tags=["inventory"], responses=None)
     def get(self, request):
+        scope = authz.project_scope_ids(getattr(request, "membership", None))
         project = self._resolve(Project, request.query_params.get("project"), request.company)
         building = self._resolve(Building, request.query_params.get("building"), request.company)
-        data = analytics.inventory_stats(request.company, project=project, building=building)
+        # Ҳарду параметр ба ҳамон ЯК санҷиш мераванд; барои бино лоиҳаи он
+        # гирифта мешавад, зеро бино роҳи худро ба лоиҳа тавассути FK дорад.
+        for candidate, project_id in (
+            (project, getattr(project, "pk", None)),
+            (building, getattr(building, "project_id", None)),
+        ):
+            if candidate is not None and not authz.scope_contains(scope, project_id):
+                raise err.NotFound()
+        data = analytics.inventory_stats(
+            request.company, project=project, building=building, project_scope=scope
+        )
         return Response(data)
 
     @staticmethod
@@ -1389,9 +1498,18 @@ class InventoryStatsView(APIView):
 _MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 
-class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+class ImportJobViewSet(ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """CSV/XLSX unit imports: upload validates, confirm creates (async)."""
 
+    #: ``ImportJob.project`` дар модел ``null=True`` аст, вале ``nullable``
+    #: ин ҷо ҚАСДАН ГУЗОШТА НАМЕШАВАД. Сабаб: ``create()`` ҳамеша
+    #: ``project_id=building.project_id`` мегузорад — сатри бе лоиҳа фақат
+    #: пас аз ``SET_NULL``-и ҳазфи лоиҳа пайдо мешавад. Чунин сатр «дороии
+    #: умумиширкатӣ» НЕСТ, балки ятими лоиҳаи нобудшуда аст, ва намоиши он
+    #: ба ҳама маънои фош кардани таърихи воридоти лоиҳаи бегонаро дошт.
+    #: Соҳиб ва нақшҳои ``project.view_all`` онро ҳамоно мебинанд (доираи
+    #: онҳо ``None`` аст ва филтр умуман зада намешавад).
+    project_scope_field = "project_id"
     queryset = ImportJob.objects.select_related("project", "building").all()
     permission_classes = [HasPermission]
     required_permissions = {
@@ -1434,8 +1552,14 @@ class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 details={"reason": "too_large", "max_bytes": _MAX_IMPORT_BYTES}
             )
 
+        # Доираи ЛОИҲА ин ҷо ОШКОРО зада мешавад: ``create`` бознависӣ шудааст
+        # ва ба ``get_queryset()``-и mixin ҳеҷ гоҳ намерасад. Бе ин филтр
+        # корбари ба як лоиҳа таъиншуда метавонист ба бинои лоиҳаи БЕГОНА
+        # файли CSV бор кунад — ҳамон «навишти КӮР»-и ``bulk-create``.
+        scope = self.get_project_scope_ids()
         building = (
             Building.objects.for_company(request.company)
+            .filter(authz.project_scope_q(scope, "project_id"))
             .filter(pk=payload.validated_data["building"])
             .first()
         )
@@ -1445,7 +1569,12 @@ class ImportJobViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         # the selected building, otherwise a cross-tenant FK would be stored.
         raw_project = payload.validated_data.get("project")
         if raw_project:
-            project = Project.objects.for_company(request.company).filter(pk=raw_project).first()
+            project = (
+                Project.objects.for_company(request.company)
+                .filter(authz.project_scope_q(scope, "id"))
+                .filter(pk=raw_project)
+                .first()
+            )
             if project is None:
                 raise err.NotFound()
             if project.id != building.project_id:

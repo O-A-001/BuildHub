@@ -84,6 +84,75 @@ export const FIELD_NAV_ITEMS: readonly FieldNavItem[] = [
   { href: fieldRoutes.more, labelKey: "field.nav.more" },
 ];
 
+/**
+ * Экранҳое, ки дар навори поёнӣ ҶОЙ НАДОРАНД — рӯйхати экрани «Бештар».
+ *
+ * =============================================================================
+ * *** ЧАРО ИН РӮЙХАТ ВУҶУД ДОРАД — КАМБУДИИ ВОҚЕИИ ЁФТАШУДА ***
+ * =============================================================================
+ *
+ * Шарҳи `FIELD_NAV_ITEMS` дар боло ошкоро мегӯяд: «банди нав бояд ба "Бештар"
+ * дарояд, на ба навор». Вале дар «Бештар» ҳеҷ гоҳ рӯйхати экранҳо сохта нашуд.
+ * Натиҷа дар санҷиши ЗИНДА чен карда шуд: `/field/daily-report`,
+ * `/field/progress` ва `/field/documents` дар ТАМОМИ барнома ягон истиноди
+ * даромад НАДОШТАНД — на дар навори поёнӣ, на дар «Имрӯз», на дар «Бештар».
+ * Онҳо танҳо ба касе кушода мешуданд, ки суроғаро аз ёд дастӣ менавишт. Се
+ * экрани корӣ аз сездаҳ барои коргар вуҷуд надоштанд.
+ *
+ * Реестри бахшҳои «Имрӯз» ин холигоҳро пӯшонда наметавонад ва ин қасдан аст:
+ * он бахшҳоеро мекашад, ки backend дар `/field/today/` МЕДИҲАД (`sections`), ва
+ * экрани дохилкунӣ (ҳисоботи рӯзона, пешрафт, ҳуҷҷатҳо) дар он ҷамъбаст ҷой
+ * надорад — он ҷо танҳо кори имрӯзаи ҲИСОБШАВАНДА нишон дода мешавад.
+ *
+ * *** ЧАРО `labelKey` САРЛАВҲАИ ЭКРАН АСТ, НА КАЛИДИ `field.nav.*` ***
+ * Калиди `field.nav.*` танҳо барои панҷ банди навор вуҷуд дорад (номи КӮТОҲ, то
+ * дар 72px ғунҷад). Барои ин рӯйхат ҷой маҳдуд нест ва номи ПУРРАИ экран
+ * дурусттар аст — маҳз ҳамон матне, ки корбар пас аз гузариш дар сарлавҳа
+ * мебинад. Ин ҳамзамон луғати нав ТАЛАБ НАМЕКУНАД: ҳар калид аллакай дар
+ * `@buildhub/i18n` ҳаст ва дар ҳар се забон санҷида шудааст.
+ *
+ * *** ИҶОЗАТҲО АЙНАН ҲАМОНИ ГЕЙТИ САҲИФА ***
+ * Ҳар код бо `FieldGuard`-и ҳамон саҳифа мувофиқ аст. Банди намоён, ки баъди
+ * ламс экрани «дастрасӣ нест» медиҳад, аз набудани банд бадтар аст.
+ */
+export const FIELD_MORE_ITEMS: readonly FieldNavItem[] = [
+  {
+    href: "/field/daily-report",
+    labelKey: "field.dailyReport.title",
+    permission: FIELD_PERMISSIONS.tasks,
+  },
+  {
+    href: "/field/progress",
+    labelKey: "field.progress.title",
+    permission: FIELD_PERMISSIONS.tasks,
+  },
+  {
+    href: "/field/inspections",
+    labelKey: "field.inspection.title",
+    permission: FIELD_PERMISSIONS.tasks,
+  },
+  {
+    href: "/field/defects",
+    labelKey: "field.defect.title",
+    permission: FIELD_PERMISSIONS.tasks,
+  },
+  {
+    href: "/field/documents",
+    labelKey: "field.documents.title",
+    permission: FIELD_PERMISSIONS.tasks,
+  },
+  {
+    href: "/field/materials",
+    labelKey: "field.materials.title",
+    permission: FIELD_PERMISSIONS.warehouse,
+  },
+  {
+    href: "/field/equipment",
+    labelKey: "field.equipment.title",
+    permission: FIELD_PERMISSIONS.warehouse,
+  },
+];
+
 /** Функсияи санҷиши иҷозат (`useAuth().hasPermission`). */
 export type FieldPermissionCheck = (code: string) => boolean;
 
@@ -124,6 +193,18 @@ export function visibleFieldNavItems(
   hasPermission: FieldPermissionCheck
 ): readonly FieldNavItem[] {
   return FIELD_NAV_ITEMS.filter((item) => canSeeFieldNavItem(item, hasPermission));
+}
+
+/**
+ * Экранҳои НАМОЁНи рӯйхати «Бештар».
+ *
+ * Ҳамон қоидаи гейт: банде, ки корбар кушода наметавонад, умуман кашида
+ * намешавад — ламс ба экрани «дастрасӣ нест» бадтарин ҷавоб дар телефон аст.
+ */
+export function visibleFieldMoreItems(
+  hasPermission: FieldPermissionCheck
+): readonly FieldNavItem[] {
+  return FIELD_MORE_ITEMS.filter((item) => canSeeFieldNavItem(item, hasPermission));
 }
 
 /**

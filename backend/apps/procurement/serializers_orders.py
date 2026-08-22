@@ -16,7 +16,11 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
+from apps.finance.models_foundation import CostCode
 from apps.projects.models import Project
 from apps.warehouse.models import Material, UnitOfMeasure, Warehouse
 
@@ -60,7 +64,12 @@ _TAX_KWARGS: dict[str, Any] = {
 class PurchaseOrderLineSerializer(serializers.ModelSerializer):
     """Сатри PO барои viewset-и сатрҳо; ҷамъ ва received танҳо read-only."""
 
-    order = TenantPrimaryKeyRelatedField(PurchaseOrder)
+    order = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseOrder, project_field="project_id", nullable=True
+    )
+    #: Коди хароҷот ИХТИЁРӢ аст: фармоиши кӯҳна ва хариди хоҷагии умумӣ онро
+    #: надоранд — ниг. docstring-и ``PurchaseOrderLine``.
+    cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False, allow_null=True)
     material = TenantPrimaryKeyRelatedField(Material)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
     quantity = serializers.DecimalField(**_QTY_KWARGS)
@@ -79,6 +88,7 @@ class PurchaseOrderLineSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "order",
+            "cost_code",
             "material",
             "quantity",
             "unit",
@@ -99,6 +109,7 @@ class PurchaseOrderLineSerializer(serializers.ModelSerializer):
 
 
 class PurchaseOrderLineNestedSerializer(serializers.Serializer):
+    cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False, allow_null=True)
     material = TenantPrimaryKeyRelatedField(Material)
     quantity = serializers.DecimalField(**_QTY_KWARGS)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
@@ -117,8 +128,12 @@ class PurchaseOrderCreateSerializer(serializers.Serializer):
     """Create: танҳо сатрҳо ва header — ҳеҷ майдони ҷамъ қабул намешавад."""
 
     supplier = TenantPrimaryKeyRelatedField(Supplier)
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
-    warehouse = TenantPrimaryKeyRelatedField(Warehouse)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     currency = serializers.RegexField(**_CURRENCY_KWARGS)
     tax_percent = serializers.DecimalField(**_TAX_KWARGS)
     delivery_terms = serializers.CharField(
@@ -128,15 +143,21 @@ class PurchaseOrderCreateSerializer(serializers.Serializer):
         required=False, allow_blank=True, default="", max_length=255
     )
     source_rfq = TenantPrimaryKeyRelatedField(RequestForQuotation, required=False, allow_null=True)
-    source_request = TenantPrimaryKeyRelatedField(PurchaseRequest, required=False, allow_null=True)
+    source_request = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseRequest, project_field="project_id", nullable=True, required=False, allow_null=True
+    )
     lines = PurchaseOrderLineNestedSerializer(many=True, required=False, default=list)
 
 
 class PurchaseOrderUpdateSerializer(serializers.ModelSerializer):
     """Таҳрири header — view инро танҳо дар draft иҷозат медиҳад."""
 
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
-    warehouse = TenantPrimaryKeyRelatedField(Warehouse, required=False)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True, required=False
+    )
     currency = serializers.RegexField(**_CURRENCY_KWARGS)
     tax_percent = serializers.DecimalField(**_TAX_KWARGS)
 
@@ -215,8 +236,7 @@ class _StrictFieldsSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {
                         "fields": (
-                            f"Майдонҳои номаълум: {sorted(unknown)}; "
-                            f"иҷозат: {sorted(self.fields)}."
+                            f"Майдонҳои номаълум: {sorted(unknown)}; иҷозат: {sorted(self.fields)}."
                         )
                     }
                 )
@@ -270,7 +290,9 @@ class PurchaseOrderAmendSerializer(serializers.Serializer):
 # DeliverySchedule ва SupplierDelivery
 # =============================================================================
 class DeliveryScheduleSerializer(serializers.ModelSerializer):
-    order = TenantPrimaryKeyRelatedField(PurchaseOrder)
+    order = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseOrder, project_field="project_id", nullable=True
+    )
 
     class Meta:
         model = DeliverySchedule
@@ -286,14 +308,18 @@ class SupplierDeliveryLineSerializer(serializers.ModelSerializer):
 
 
 class SupplierDeliveryLineNestedSerializer(serializers.Serializer):
-    order_line = TenantPrimaryKeyRelatedField(PurchaseOrderLine)
+    order_line = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseOrderLine, project_field="order__project_id", nullable=True
+    )
     quantity_delivered = serializers.DecimalField(**_QTY_KWARGS)
 
 
 class SupplierDeliveryCreateSerializer(serializers.Serializer):
     """Create: сатрҳо nested; сатри фармоиши дигар 400 медиҳад."""
 
-    order = TenantPrimaryKeyRelatedField(PurchaseOrder)
+    order = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseOrder, project_field="project_id", nullable=True
+    )
     delivery_reference = serializers.CharField(max_length=64)
     vehicle = serializers.CharField(required=False, allow_blank=True, default="", max_length=64)
     driver_name = serializers.CharField(

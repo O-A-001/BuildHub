@@ -226,6 +226,24 @@ def member_with_role(company, user, role_code):
     return membership
 
 
+def assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ сатрро НАМЕБИНАД.
+
+    ``UnitViewSet`` ду қабат дорад: ширкат (``TenantScopedViewSetMixin``) ВА
+    лоиҳа (``ProjectScopedViewSetMixin``). Нақши фармоишии ``member_with``
+    ва ``branch_manager`` ``project.view_all`` надоранд, бинобар ин доираи
+    онҳо ``()`` аст ва ҳар воҳид барояшон **404** — рафтори ДУРУСТ. Тестҳои
+    поён матритсаи ИҶОЗАТ-ро месанҷанд, на доираро, бинобар ин актёр бояд
+    ба лоиҳаи саҳна воқеан таъин шуда бошад. Ҳамон ёридиҳанда, ки дар
+    ``tests/test_finance_invoice.py`` барои 152 тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 @pytest.fixture
 def env(make_company):
     """Ширкати пурраи нашршуда + як квартираи тайёр барои нашр."""
@@ -306,6 +324,7 @@ class TestReadPublicProfile:
         data = env()
         watcher = make_user("watcher@example.com")
         member_with_role(data["company"], watcher, "branch_manager")
+        assign_to_project(data["company"], watcher, data["project"])
         client = auth_client(watcher, data["company"])
         assert client.get(url(data["unit"])).status_code == 200
 
@@ -403,6 +422,7 @@ class TestUpdatePublicProfile:
         data = env()
         watcher = make_user("watcher2@example.com")
         member_with_role(data["company"], watcher, "branch_manager")
+        assign_to_project(data["company"], watcher, data["project"])
         client = auth_client(watcher, data["company"])
         version = client.get(url(data["unit"])).json()["row_version"]
         response = client.patch(
@@ -420,6 +440,7 @@ class TestUpdatePublicProfile:
             editor,
             ["units.public_view_config", "units.public_manage"],
         )
+        assign_to_project(data["company"], editor, data["project"])
         client = auth_client(editor, data["company"])
         image = make_file(data["company"], data["owner"], name="ok.webp", content_type="image/webp")
         version = client.get(url(data["unit"])).json()["row_version"]
@@ -538,6 +559,7 @@ class TestPublishEndpoints:
             editor,
             ["units.public_view_config", "units.public_manage"],
         )
+        assign_to_project(data["company"], editor, data["project"])
         client = auth_client(editor, data["company"])
         version = client.get(url(data["unit"])).json()["row_version"]
         response = client.post(
@@ -649,6 +671,7 @@ class TestPreviewEndpoint:
             previewer,
             ["units.public_view_config", "units.public_preview"],
         )
+        assign_to_project(data["company"], previewer, data["project"])
         client = auth_client(previewer, data["company"])
         token = client.post(url(data["unit"], "preview/"), {}, format="json").json()["token"]
         assert public_bulk.load_unit_preview(token, data["company"]).pk == data["profile"].pk

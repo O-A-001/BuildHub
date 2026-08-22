@@ -26,9 +26,9 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -92,6 +92,11 @@ class _QualificationCrudViewSet(AuditContextMixin, InventoryViewSetMixin, viewse
 # =============================================================================
 # Луғатҳо
 # =============================================================================
+# *** ЧАРО ``Trade``/``Skill``/``CertificationType`` ДОИРА НАМЕГИРАНД ***
+# Ҳар се феҳристи УМУМИШИРКАТӢ мебошанд (касб «бетонрез», малака «кори
+# баландӣ», навъи шаҳодатнома «электробехатарӣ») ва майдони ``project``
+# надоранд. Маҳдуд кардани онҳо ҳар бригадирро аз сохтани таъинот маҳрум
+# мекард ва ҳеҷ маълумоти лоиҳавиро ҳимоя намекард.
 class TradeViewSet(_QualificationCrudViewSet):
     queryset = Trade.objects.all()
     serializer_class = TradeSerializer
@@ -125,6 +130,8 @@ class CertificationTypeViewSet(_QualificationCrudViewSet):
 # =============================================================================
 # Малакаи корманд
 # =============================================================================
+# Малака ва шаҳодатнома ҷузъи ПАРВАНДАИ КАДРианд — доира намегиранд
+# (сабаби пурра дар ``views_worker.py``).
 class WorkerSkillViewSet(_QualificationCrudViewSet):
     queryset = WorkerSkill.objects.select_related("worker", "skill").all()
     serializer_class = WorkerSkillSerializer
@@ -302,13 +309,18 @@ class WorkerCertificationViewSet(_QualificationCrudViewSet):
             services_qualification.verify_certification(
                 certification, membership=request.membership, request=request
             )
-        return Response(safe_json(self._render(certification)))
+        return Response(json_safe(self._render(certification)))
 
 
 # =============================================================================
 # Талаботи тахассусӣ
 # =============================================================================
-class QualificationRequirementViewSet(_QualificationCrudViewSet):
+class QualificationRequirementViewSet(ProjectScopedViewSetMixin, _QualificationCrudViewSet):
+    #: ``project`` ИХТИЁРӢ аст: талаботи бе лоиҳа қоидаи УМУМИШИРКАТӢ мебошад
+    #: («ҳар ҷуфтгар шаҳодатномаи кори баландӣ дошта бошад») ва ба ҳама тааллуқ
+    #: дорад — бинобар ин ``nullable``.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
     queryset = WorkforceQualificationRequirement.objects.select_related(
         "trade",
         "construction_task",

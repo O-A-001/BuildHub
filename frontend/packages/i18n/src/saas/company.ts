@@ -98,6 +98,125 @@ export const company: SaasNamespace = {
     "saas.security.emailVerified": "Почта тасдиқ шудааст",
     "saas.security.emailNotVerified": "Почта тасдиқ нашудааст",
     "saas.security.readOnly": "Танҳо барои маълумот",
+
+    // --- Қабули ДАЪВАТ (Phase 19) — саҳифаи ОММАВИИ `/accept-invitation` ---
+    //
+    // *** ЧАРО ИН МАТН ДАР ҲАМИН NAMESPACE АСТ ***
+    // Саҳифаро корбари ҲАНӮЗ НОМАЪЛУМ мекушояд, вале мавзӯи он маҳз узвият
+    // аст — ҳамон мавзӯи `saas.members.*`. Ҷудо кардани он ба namespace-и нав
+    // ду ҷои соҳибии «даъват»-ро месохт.
+    "saas.members.accept.title": "Қабули даъват",
+    "saas.members.accept.subtitle":
+      "Барои ҳамроҳ шудан ба ширкат ном ва пароли худро нависед.",
+    "saas.members.accept.firstName": "Ном",
+    "saas.members.accept.lastName": "Насаб",
+    "saas.members.accept.password": "Парол",
+    "saas.members.accept.passwordConfirm": "Такрори парол",
+    // Даъватшуда метавонад ҳисоби МАВҶУДА дошта бошад: он гоҳ сервер парол ва
+    // номро умуман нодида мегирад ва танҳо узвияти навро илова мекунад. Матн
+    // бояд инро пешакӣ гӯяд, вагарна корбар фикр мекунад, ки пароли ҷориаш
+    // иваз шуд.
+    "saas.members.accept.passwordHint":
+      "Агар шумо аллакай ҳисоби BuildHub дошта бошед, пароли ҷории шумо бетағйир мемонад.",
+    "saas.members.accept.submit": "Қабул кардан",
+    "saas.members.accept.submitting": "Қабул шуда истодааст…",
+    "saas.members.accept.success": "Шумо ба ширкат ҳамроҳ шудед.",
+    "saas.members.accept.successHint":
+      "Акнун бо почта ва пароли худ ворид шавед — қабули даъват сессия намедиҳад.",
+    "saas.members.accept.toLogin": "Ба саҳифаи вуруд",
+    // --- ҲОЛАТИ «ҳисоб аллакай ҳаст» ---
+    // Backend `409 invitation_account_exists` медиҳад, вақте ки email-и
+    // даъватнома ҳисоби мавҷуд дорад. То ин ҷо форма аз чунин одам пароли
+    // ҲАТМӢ мепурсид, ва он парол хомӯшона партофта мешуд.
+    "saas.members.accept.existing.notice":
+      "Ин суроға аллакай ҳисоби BuildHub дорад. Барои қабули даъват парол лозим нест — тугмаро зер кунед ва баъд бо пароли ҲАМЕШАГИИ худ ворид шавед.",
+    "saas.members.accept.existing.successHint":
+      "Ҳоло бо пароли ҳамешагии худ ворид шавед ва ширкати навро интихоб кунед.",
+    "saas.members.accept.error.required": "Ном ва паролро нависед.",
+    "saas.members.accept.error.mismatch": "Паролҳо мувофиқ нестанд.",
+    "saas.members.accept.error.missingToken":
+      "Дар истинод токен нест. Истинодро аз мактуб пурра нусхабардорӣ кунед.",
+    "saas.members.accept.error.invitation_invalid":
+      "Даъватнома эътибор надорад ё бекор карда шуд. Аз ширкат даъвати нав пурсед.",
+    "saas.members.accept.error.invitation_expired":
+      "Мӯҳлати даъватнома гузашт. Аз ширкат даъвати нав пурсед.",
+    "saas.members.accept.error.plan_limit_reached":
+      "Дар плани ширкат ҷои холӣ нест. Ба даъваткунанда хабар диҳед.",
+    "saas.members.accept.error.validation_error":
+      "Парол талаботро қонеъ намекунад. Пароли дарозтар ва мураккабтар интихоб кунед.",
+    "saas.members.accept.error.rate_limited": "Хеле зиёд кӯшиш; чанд дақиқа интизор шавед.",
+    "saas.members.accept.error.failed": "Қабул нашуд. Каме дертар аз нав кӯшиш кунед.",
+
+    // --- Танзими 2FA (Phase 19) ---
+    //
+    // *** ЧАРО ИН БЛОК ЛОЗИМ ШУД ***
+    // `apps/super-admin` барои ҲАР дархост TOTP-и тасдиқшударо талаб мекунад,
+    // вале ҳеҷ саҳифаи UI сирри TOTP-ро гирифта наметавонист — админи нави
+    // платформа танҳо аз `manage.py shell` сабт мешуд.
+    "saas.security.twoFactorOn": "Фаъол аст",
+    "saas.security.twoFactorOff": "Фаъол нест",
+    "saas.security.twoFactorSetup": "Танзими 2FA",
+    "saas.security.twoFactorReplace": "Иваз кардани дастгоҳ",
+    "saas.security.twoFactorDisable": "Хомӯш кардани 2FA",
+    "saas.security.setupIntro":
+      "Барномаи authenticator-ро кушоед ва калиди зеринро дастӣ ворид кунед ё истиноди otpauth-ро истифода баред.",
+    "saas.security.secret": "Калиди махфӣ (base32)",
+    "saas.security.uri": "Истиноди otpauth",
+    "saas.security.passwordForReplace": "Пароли ҷорӣ",
+    "saas.security.passwordForReplaceHint":
+      "Ҳангоми иваз кардани дастгоҳи ФАЪОЛ парол ҳатмист — ҳамон талабе, ки хомӯш кардан дорад.",
+    "saas.security.passwordForDisable": "Пароли ҷорӣ",
+    "saas.security.start": "Оғози танзим",
+    "saas.security.starting": "Оғоз шуда истодааст…",
+    "saas.security.code": "Рамзи шашрақама",
+    "saas.security.codeHint": "Рамзи ҷориро аз барномаи authenticator нависед.",
+    "saas.security.confirm": "Тасдиқ кардан",
+    "saas.security.confirming": "Санҷида истодааст…",
+    "saas.security.cancel": "Бекор кардан",
+    "saas.security.recoveryTitle": "Рамзҳои барқарорсозӣ",
+    // Рамзҳо дар база танҳо ҳамчун hash мемонанд — дуюмбора нишон додани онҳо
+    // ғайриимкон аст, ва саҳифа бояд инро ошкоро гӯяд.
+    "saas.security.recoveryHint":
+      "Ин рамзҳо ЯК МАРОТИБА нишон дода мешаванд. Онҳоро дар ҷои бехатар нигоҳ доред — дуюмбора гирифтан мумкин нест.",
+    "saas.security.recoveryDone": "Нигоҳ доштам",
+    "saas.security.enabled": "2FA фаъол шуд.",
+    "saas.security.disabled": "2FA хомӯш шуд.",
+    "saas.security.disableWarning":
+      "Пас аз хомӯш кардан дастрасии консоли платформа баста мешавад.",
+    "saas.security.error.required": "Майдонро пур кунед.",
+    "saas.security.error.invalid_credentials": "Парол нодуруст аст.",
+    "saas.security.error.otp_invalid": "Рамз нодуруст аст. Рамзи ҶОРИи барномаро нависед.",
+    "saas.security.error.mfa_required": "Аввал танзимро оғоз кунед.",
+    "saas.security.error.rate_limited": "Хеле зиёд кӯшиш; чанд дақиқа интизор шавед.",
+    "saas.security.error.failed": "Амал иҷро нашуд. Каме дертар аз нав кӯшиш кунед.",
+
+    // --- Иваз кардани парол ва бастани сессияҳо (Phase 19) ---
+    //
+    // *** ЧАРО ИН ДУ БЛОК ЛОЗИМ ШУДАНД ***
+    // `POST /auth/password/change/` ва `POST /auth/logout-all/` аз Phase 1 кор
+    // мекунанд ва ҳарду СИФР даъваткунанда доштанд. Дар натиҷа корманд
+    // паролашро иваз карда наметавонист (маҷбур буд ҷараёни «фаромӯш
+    // кардам»-ро аз почта гузарад) ва пас аз гум шудани дастгоҳ ҳеҷ роҳи
+    // бастани сессияҳои бегона надошт.
+    "saas.security.changePassword": "Иваз кардани парол",
+    "saas.security.oldPassword": "Пароли ҷории шумо",
+    "saas.security.newPassword": "Пароли нав",
+    "saas.security.newPasswordConfirm": "Такрори пароли нав",
+    // Сервер пас аз иваз кардан ҲАМАИ сессияҳоро мебандад — корбар бояд инро
+    // ПЕШАКӢ бидонад, вагарна баромади ногаҳонӣ ба «система вайрон шуд»
+    // монанд мешуд.
+    "saas.security.changePasswordHint":
+      "Пас аз иваз кардани парол ҳамаи сессияҳо баста мешаванд ва шумо аз нав ворид мешавед.",
+    "saas.security.changePasswordSubmit": "Иваз кардан",
+    "saas.security.changePasswordDone": "Парол иваз шуд. Аз нав ворид шавед.",
+    "saas.security.logoutAll": "Бастани ҳамаи сессияҳо",
+    "saas.security.logoutAllHint":
+      "Ҳамаи дастгоҳҳо аз ҳисоб мебароянд — ҳамроҳи дастгоҳи ҷории шумо.",
+    "saas.security.logoutAllDone": "Ҳамаи сессияҳо баста шуданд.",
+    "saas.security.error.invalid_password": "Пароли ҷорӣ нодуруст аст.",
+    "saas.security.error.weakPassword":
+      "Пароли нав талаботро қонеъ намекунад. Пароли дарозтар ва мураккабтар интихоб кунед.",
+    "saas.security.error.mismatch": "Паролҳо мувофиқ нестанд.",
   },
 
   ru: {
@@ -175,6 +294,94 @@ export const company: SaasNamespace = {
     "saas.security.emailVerified": "Почта подтверждена",
     "saas.security.emailNotVerified": "Почта не подтверждена",
     "saas.security.readOnly": "Только для информации",
+
+    // --- Принятие ПРИГЛАШЕНИЯ (Phase 19) — см. блок `tg` ---
+    "saas.members.accept.title": "Принятие приглашения",
+    "saas.members.accept.subtitle": "Чтобы присоединиться к компании, укажите имя и пароль.",
+    "saas.members.accept.firstName": "Имя",
+    "saas.members.accept.lastName": "Фамилия",
+    "saas.members.accept.password": "Пароль",
+    "saas.members.accept.passwordConfirm": "Повторите пароль",
+    "saas.members.accept.passwordHint":
+      "Если у вас уже есть учётная запись BuildHub, текущий пароль останется прежним.",
+    "saas.members.accept.submit": "Принять",
+    "saas.members.accept.submitting": "Принимаем…",
+    "saas.members.accept.success": "Вы присоединились к компании.",
+    "saas.members.accept.successHint":
+      "Теперь войдите со своей почтой и паролем — принятие приглашения не создаёт сессию.",
+    "saas.members.accept.toLogin": "На страницу входа",
+    "saas.members.accept.existing.notice":
+      "У этого адреса уже есть учётная запись BuildHub. Пароль для принятия приглашения не нужен — нажмите кнопку, а затем войдите со своим обычным паролем.",
+    "saas.members.accept.existing.successHint":
+      "Теперь войдите со своим обычным паролем и выберите новую компанию.",
+    "saas.members.accept.error.required": "Укажите имя и пароль.",
+    "saas.members.accept.error.mismatch": "Пароли не совпадают.",
+    "saas.members.accept.error.missingToken":
+      "В ссылке нет токена. Скопируйте ссылку из письма целиком.",
+    "saas.members.accept.error.invitation_invalid":
+      "Приглашение недействительно или отозвано. Попросите новое приглашение.",
+    "saas.members.accept.error.invitation_expired":
+      "Срок приглашения истёк. Попросите новое приглашение.",
+    "saas.members.accept.error.plan_limit_reached":
+      "В плане компании нет свободных мест. Сообщите пригласившему.",
+    "saas.members.accept.error.validation_error":
+      "Пароль не отвечает требованиям. Выберите более длинный и сложный.",
+    "saas.members.accept.error.rate_limited": "Слишком много попыток; подождите несколько минут.",
+    "saas.members.accept.error.failed": "Принять не удалось. Повторите чуть позже.",
+
+    // --- Настройка 2FA (Phase 19) — см. блок `tg` ---
+    "saas.security.twoFactorOn": "Включено",
+    "saas.security.twoFactorOff": "Выключено",
+    "saas.security.twoFactorSetup": "Настроить 2FA",
+    "saas.security.twoFactorReplace": "Заменить устройство",
+    "saas.security.twoFactorDisable": "Выключить 2FA",
+    "saas.security.setupIntro":
+      "Откройте приложение-аутентификатор и введите ключ вручную либо используйте ссылку otpauth.",
+    "saas.security.secret": "Секретный ключ (base32)",
+    "saas.security.uri": "Ссылка otpauth",
+    "saas.security.passwordForReplace": "Текущий пароль",
+    "saas.security.passwordForReplaceHint":
+      "При замене АКТИВНОГО устройства пароль обязателен — то же требование, что и при выключении.",
+    "saas.security.passwordForDisable": "Текущий пароль",
+    "saas.security.start": "Начать настройку",
+    "saas.security.starting": "Начинаем…",
+    "saas.security.code": "Шестизначный код",
+    "saas.security.codeHint": "Введите текущий код из приложения-аутентификатора.",
+    "saas.security.confirm": "Подтвердить",
+    "saas.security.confirming": "Проверяем…",
+    "saas.security.cancel": "Отмена",
+    "saas.security.recoveryTitle": "Коды восстановления",
+    "saas.security.recoveryHint":
+      "Эти коды показываются ОДИН раз. Сохраните их в надёжном месте — получить их снова нельзя.",
+    "saas.security.recoveryDone": "Я сохранил",
+    "saas.security.enabled": "2FA включено.",
+    "saas.security.disabled": "2FA выключено.",
+    "saas.security.disableWarning":
+      "После выключения доступ к консоли платформы будет закрыт.",
+    "saas.security.error.required": "Заполните поле.",
+    "saas.security.error.invalid_credentials": "Неверный пароль.",
+    "saas.security.error.otp_invalid": "Код неверный. Введите ТЕКУЩИЙ код приложения.",
+    "saas.security.error.mfa_required": "Сначала начните настройку.",
+    "saas.security.error.rate_limited": "Слишком много попыток; подождите несколько минут.",
+    "saas.security.error.failed": "Действие не выполнено. Повторите чуть позже.",
+
+    // --- Смена пароля и закрытие сессий (Phase 19) — см. блок `tg` ---
+    "saas.security.changePassword": "Смена пароля",
+    "saas.security.oldPassword": "Ваш текущий пароль",
+    "saas.security.newPassword": "Новый пароль",
+    "saas.security.newPasswordConfirm": "Повторите новый пароль",
+    "saas.security.changePasswordHint":
+      "После смены пароля все сессии закрываются, и вы войдёте заново.",
+    "saas.security.changePasswordSubmit": "Сменить",
+    "saas.security.changePasswordDone": "Пароль изменён. Войдите заново.",
+    "saas.security.logoutAll": "Закрыть все сессии",
+    "saas.security.logoutAllHint":
+      "Со всех устройств выполнится выход — включая ваше текущее устройство.",
+    "saas.security.logoutAllDone": "Все сессии закрыты.",
+    "saas.security.error.invalid_password": "Текущий пароль неверный.",
+    "saas.security.error.weakPassword":
+      "Новый пароль не отвечает требованиям. Выберите более длинный и сложный.",
+    "saas.security.error.mismatch": "Пароли не совпадают.",
   },
 
   en: {
@@ -252,5 +459,93 @@ export const company: SaasNamespace = {
     "saas.security.emailVerified": "Email confirmed",
     "saas.security.emailNotVerified": "Email not confirmed",
     "saas.security.readOnly": "Information only",
+
+    // --- Accepting an INVITATION (Phase 19) — see the `tg` block ---
+    "saas.members.accept.title": "Accept the invitation",
+    "saas.members.accept.subtitle": "Enter your name and a password to join the company.",
+    "saas.members.accept.firstName": "First name",
+    "saas.members.accept.lastName": "Last name",
+    "saas.members.accept.password": "Password",
+    "saas.members.accept.passwordConfirm": "Repeat the password",
+    "saas.members.accept.passwordHint":
+      "If you already have a BuildHub account, your current password stays unchanged.",
+    "saas.members.accept.submit": "Accept",
+    "saas.members.accept.submitting": "Accepting…",
+    "saas.members.accept.success": "You have joined the company.",
+    "saas.members.accept.successHint":
+      "Now sign in with your email and password — accepting an invitation does not create a session.",
+    "saas.members.accept.toLogin": "Go to sign in",
+    "saas.members.accept.existing.notice":
+      "This address already has a BuildHub account. No password is needed to accept the invitation — press the button, then sign in with your usual password.",
+    "saas.members.accept.existing.successHint":
+      "Now sign in with your usual password and pick the new company.",
+    "saas.members.accept.error.required": "Enter your name and a password.",
+    "saas.members.accept.error.mismatch": "The passwords do not match.",
+    "saas.members.accept.error.missingToken":
+      "The link carries no token. Copy the link from the email in full.",
+    "saas.members.accept.error.invitation_invalid":
+      "The invitation is invalid or was revoked. Ask for a new one.",
+    "saas.members.accept.error.invitation_expired":
+      "The invitation has expired. Ask for a new one.",
+    "saas.members.accept.error.plan_limit_reached":
+      "The company plan has no free seats. Tell the person who invited you.",
+    "saas.members.accept.error.validation_error":
+      "The password does not meet the requirements. Pick a longer, more complex one.",
+    "saas.members.accept.error.rate_limited": "Too many attempts; wait a few minutes.",
+    "saas.members.accept.error.failed": "Accepting failed. Try again shortly.",
+
+    // --- 2FA setup (Phase 19) — see the `tg` block ---
+    "saas.security.twoFactorOn": "Enabled",
+    "saas.security.twoFactorOff": "Disabled",
+    "saas.security.twoFactorSetup": "Set up 2FA",
+    "saas.security.twoFactorReplace": "Replace the device",
+    "saas.security.twoFactorDisable": "Turn 2FA off",
+    "saas.security.setupIntro":
+      "Open your authenticator app and enter the key below by hand, or use the otpauth link.",
+    "saas.security.secret": "Secret key (base32)",
+    "saas.security.uri": "otpauth link",
+    "saas.security.passwordForReplace": "Current password",
+    "saas.security.passwordForReplaceHint":
+      "Replacing an ACTIVE device requires the password — the same bar as turning 2FA off.",
+    "saas.security.passwordForDisable": "Current password",
+    "saas.security.start": "Start the setup",
+    "saas.security.starting": "Starting…",
+    "saas.security.code": "Six-digit code",
+    "saas.security.codeHint": "Type the current code from your authenticator app.",
+    "saas.security.confirm": "Confirm",
+    "saas.security.confirming": "Checking…",
+    "saas.security.cancel": "Cancel",
+    "saas.security.recoveryTitle": "Recovery codes",
+    "saas.security.recoveryHint":
+      "These codes are shown ONCE. Store them somewhere safe — they cannot be shown again.",
+    "saas.security.recoveryDone": "I saved them",
+    "saas.security.enabled": "2FA is on.",
+    "saas.security.disabled": "2FA is off.",
+    "saas.security.disableWarning":
+      "Once it is off, access to the platform console is closed.",
+    "saas.security.error.required": "Fill in the field.",
+    "saas.security.error.invalid_credentials": "Wrong password.",
+    "saas.security.error.otp_invalid": "The code is wrong. Type the CURRENT code from the app.",
+    "saas.security.error.mfa_required": "Start the setup first.",
+    "saas.security.error.rate_limited": "Too many attempts; wait a few minutes.",
+    "saas.security.error.failed": "The action failed. Try again shortly.",
+
+    // --- Changing the password and closing sessions (Phase 19) — see `tg` ---
+    "saas.security.changePassword": "Change the password",
+    "saas.security.oldPassword": "Your current password",
+    "saas.security.newPassword": "New password",
+    "saas.security.newPasswordConfirm": "Repeat the new password",
+    "saas.security.changePasswordHint":
+      "Changing the password closes every session, and you will sign in again.",
+    "saas.security.changePasswordSubmit": "Change",
+    "saas.security.changePasswordDone": "The password was changed. Sign in again.",
+    "saas.security.logoutAll": "Close every session",
+    "saas.security.logoutAllHint":
+      "Every device is signed out — including the one you are using now.",
+    "saas.security.logoutAllDone": "Every session was closed.",
+    "saas.security.error.invalid_password": "The current password is wrong.",
+    "saas.security.error.weakPassword":
+      "The new password does not meet the requirements. Pick a longer, more complex one.",
+    "saas.security.error.mismatch": "The passwords do not match.",
   },
 };

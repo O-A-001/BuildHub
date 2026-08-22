@@ -24,7 +24,7 @@ from rest_framework.response import Response
 
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -55,12 +55,19 @@ _PERMISSION_DENY_ALL = "warehouse.__unmapped_action__"
 
 class _IssueDocViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Асоси умумӣ: GET + амалҳои POST, бе PATCH/DELETE — флоу танҳо амалҳост."""
+    """Асоси умумӣ: GET + амалҳои POST, бе PATCH/DELETE — флоу танҳо амалҳост.
+
+    Доираи ЛОИҲА ин ҷо мешинад, вале ``project_scope_field`` ҚАСДАН пешфарз
+    надорад: роҳи лоиҳа дар ҳар чор ҳуҷҷат дигар аст (додан ва истеъмол
+    майдони худро доранд, баргардонӣ аз рӯи ҳуҷҷати додан меравад). Ҳар
+    зерсинф онро ошкоро эълон мекунад — вагарна ``ImproperlyConfigured``.
+    """
 
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.WAREHOUSE
@@ -80,6 +87,9 @@ class _IssueDocViewSet(
 
 
 class MaterialIssueViewSet(_IssueDocViewSet):
+    #: Додан ҳамеша лоиҳа дорад (FK ҳатмист) — доираи мустақим.
+    project_scope_field = "project_id"
+
     queryset = (
         MaterialIssue.objects.select_related("warehouse", "project", "movement")
         .prefetch_related("lines")
@@ -166,6 +176,9 @@ class MaterialIssueViewSet(_IssueDocViewSet):
 
 
 class MaterialConsumptionViewSet(_IssueDocViewSet):
+    #: Истеъмол низ майдони ҳатмии лоиҳа дорад.
+    project_scope_field = "project_id"
+
     queryset = (
         MaterialConsumption.objects.select_related("issue", "project").prefetch_related("lines")
     ).all()
@@ -226,6 +239,10 @@ class MaterialConsumptionViewSet(_IssueDocViewSet):
 
 
 class MaterialReturnViewSet(_IssueDocViewSet):
+    #: Баргардонӣ майдони лоиҳа надорад — вай ҳамеша ба ҳуҷҷати ДОДАН
+    #: баста аст ва лоиҳаро аз ҳамон ҷо мегирад.
+    project_scope_field = "issue__project_id"
+
     queryset = (
         MaterialReturn.objects.select_related("issue", "warehouse", "movement")
         .prefetch_related("lines")
@@ -289,6 +306,11 @@ class MaterialReturnViewSet(_IssueDocViewSet):
 
 
 class MaterialWasteViewSet(_IssueDocViewSet):
+    #: Партов метавонад БЕ лоиҳа бошад (талафоти анбори марказӣ) — чунин
+    #: сатр умумиширкатӣ мемонад.
+    project_scope_field = "project_id"
+    project_scope_nullable = True
+
     queryset = MaterialWaste.objects.select_related("warehouse", "material", "movement").all()
     serializer_class = MaterialWasteSerializer
     required_permissions = {

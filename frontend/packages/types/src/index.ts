@@ -41,8 +41,16 @@ export interface User {
   first_name: string;
   last_name: string;
   full_name: string;
-  /** Backend танҳо tg/ru-ро нигоҳ медорад; UI илова бар ин en дорад. */
-  preferred_language: "tg" | "ru";
+  /**
+   * Забони афзалиятноки корбар.
+   *
+   * ``en`` ин ҷо ИЛОВА шуд, зеро эзоҳи пешин («backend танҳо tg/ru-ро нигоҳ
+   * медорад») дигар ДУРУСТ НЕСТ: ``accounts.User.Language`` ҳар се забонро
+   * дорад ва ``PATCH /auth/me/preferences/`` онҳоро менависад. Бо навъи кӯҳна
+   * ҳар кӯшиши гузоштани ``"en"`` дар TypeScript хато медод — яъне интихоби
+   * забони англисӣ аз dashboard умуман compile намешуд.
+   */
+  preferred_language: "tg" | "ru" | "en";
   timezone: string;
   is_active: boolean;
 }
@@ -71,6 +79,80 @@ export interface LoginResponse {
   csrf_token?: string;
   user: User;
   companies: CompanySummary[];
+}
+
+/**
+ * `POST /api/v1/auth/2fa/setup/` — `TOTPSetupSerializer` (Phase 19).
+ *
+ * *** ЧАРО `password` ИХТИЁРИСТ, ВАЛЕ ГОҲО ҲАТМӢ ***
+ * `services.setup_totp` паролро ТАНҲО он вақт талаб мекунад, ки корбар
+ * аллакай дастгоҳи ТАСДИҚШУДА дорад: иваз кардани он ҳамон эътимодномаро
+ * мехоҳад, ки хомӯш кардан мехоҳад (ҳарду натиҷаи амниятии якхела доранд —
+ * дастгоҳи кӯҳна дигар кор намекунад). Барои насби АВВАЛИН майдон холӣ
+ * мемонад. Паролро нодуруст додан `invalid_credentials` (401) медиҳад.
+ */
+export interface TotpSetupBody {
+  password?: string;
+}
+
+/**
+ * Ҷавоби оғози танзим — `TOTPSetupResponseSerializer`.
+ *
+ * `secret` ба `pending_secret_encrypted` навишта мешавад ва дастгоҳи ФАЪОЛ то
+ * `confirm`-и муваффақ даст нарасида мемонад. Яъне setup-и нимкора (саҳифа
+ * баста шуд, телефон гум шуд) 2FA-и кориро НАМЕКУШАД.
+ */
+export interface TotpSetupResponse {
+  /** Калиди base32 — барои дастӣ ворид кардан, вақте камера нест. */
+  secret: string;
+  /** `otpauth://` URI — маҳз ҳамин сатр ба QR табдил мешавад. */
+  provisioning_uri: string;
+}
+
+/** `POST /api/v1/auth/2fa/confirm/` — `TOTPConfirmSerializer`. */
+export interface TotpConfirmBody {
+  code: string;
+}
+
+/**
+ * Ҷавоби тасдиқ — `TOTPConfirmResponseSerializer`.
+ *
+ * Ҳашт рамз ЯК МАРОТИБА нишон дода мешаванд ва дар база танҳо hash-и онҳо
+ * мемонад (`recovery_code_hashes`). Саҳифа бояд инро ошкоро гӯяд: дуюмбора
+ * онҳоро гирифтан ғайриимкон аст.
+ */
+export interface TotpConfirmResponse {
+  recovery_codes: string[];
+}
+
+/** `POST /api/v1/auth/2fa/disable/` — `TOTPDisableSerializer`; парол ҲАТМӢ. */
+export interface TotpDisableBody {
+  password: string;
+}
+
+/**
+ * `POST /api/v1/auth/password/change/` — `ChangePasswordSerializer`.
+ *
+ * Ҳарду майдон `trim_whitespace=False` доранд: фосилаи оғоз/анҷом ҷузъи
+ * ҳақиқии пароланд ва буридани онҳо паролро хомӯшона иваз мекард.
+ *
+ * Пас аз муваффақият сервер ҲАМАИ сессияҳоро мебандад (`change_password`),
+ * яъне худи корбар низ аз нав ворид мешавад — UI бояд инро пешакӣ гӯяд.
+ */
+export interface ChangePasswordBody {
+  old_password: string;
+  new_password: string;
+}
+
+/** Ҷавоби `POST /api/v1/auth/logout-all/` — `LogoutAllResponseSerializer`. */
+export interface LogoutAllResponse {
+  /** Шумораи сессияҳои бекоршуда. */
+  revoked: number;
+}
+
+/** Ҷавоби матнии сарҳадҳои auth (`DetailResponseSerializer`). */
+export interface AuthDetailResponse {
+  detail: string;
 }
 
 export interface Branch {
@@ -111,9 +193,48 @@ export interface AuditEvent {
   action: string;
   category: string;
   actor: string | null;
+  /**
+   * Номи хондашавандаи иҷрокунанда, аз `UserNameField`.
+   *
+   * ЧАРО ҷудо аз `actor`: `actor` UUID аст ва ба саволи «КӢ ин корро кард?»
+   * ҷавоб намедиҳад. Журнали аудит бе ин майдон вазифаи асосии худро иҷро
+   * карда наметавонист.
+   *
+   * Барои амали система (вазифаи даврӣ, webhook) холӣ аст — `actor` низ
+   * `null` мешавад.
+   */
+  actor_name: string;
+  actor_role: string;
   severity: string;
   entity_type: string;
+  entity_id: string;
+  entity_label: string;
   occurred_at: ISODateTime;
+}
+
+/**
+ * Як банди каталоги филтри «Амал» — `GET /audit-events/actions/`.
+ *
+ * *** ЧАРО МАТН ИН ҶО НЕСТ ***
+ * `label_key`/`object_key`/`verb_key` калидҳои ТАРҶУМАанд, ҳамон қарордоди
+ * `DocumentKind` ва `EventDefinition`: сарҳад ба забон вобаста нест. Матни
+ * ниҳоӣ аз `auditActionLabel` меояд, ки fallback-и сеқабата дорад.
+ *
+ * *** ЧАРО `code` ХОМ МЕМОНАД ***
+ * Маҳз ҳамин сатр ба `?action=` меравад. Филтр мутобиқати ДАҚИҚ мекунад, аз ин
+ * рӯ қимат ҳеҷ гоҳ тарҷума намешавад — танҳо матни намоиш.
+ */
+export interface AuditActionOption {
+  code: string;
+  label_key: string;
+  object_key: string;
+  /** Барои коди бе нуқта холӣ мемонад. */
+  verb_key: string;
+  module: string;
+  module_label_key: string;
+  /** `false` — код дар реестри backend нест, вале дар журнал ҲАСТ. */
+  known: boolean;
+  count: number;
 }
 
 export interface Paginated<T> {

@@ -40,15 +40,32 @@ rebinding). Ҳалли КОМИЛ пинкунӣ ба худи IP аст (пай
 ``Host`` + SNI-и дастӣ), вале он дар ``httpx`` без transport-и худсохт бо TLS
 SNI бархӯрд мекунад.
 
-Дар ин мавҷ роҳи дуюм гирифта шуд ва ин ҷо ОШКОРО ҳуҷҷат мешавад:
+*** ЧӢ ТАВР ИН ҚАРЗ ПӮШИДА ШУД — ПИНКУНИИ СУРОҒА ***
 
-* URL ду бор тасдиқ мешавад — ҳангоми САБТ (``POST``/``PATCH``) ва боз
-  ФАВРАН пеш аз ҳар дархост дар ``deliver_webhook``/``post_webhook``;
-* тиреза ба чанд миллисония кӯтоҳ мешавад, вале ба СИФР намерасад;
-* ``ValidatedTarget.addresses`` суроғаҳои ҳалшударо мебарад, то қабати
-  оянда (transport-и пинкунанда) бе тағйири ин API илова шавад.
+То ин мавҷ ``ValidatedTarget.addresses`` ҳисоб мешуд ва ПАРТОФТА мешуд:
+``httpx`` номи хостро аз НАВ ҳал мекард ва ҳамон тиреза кушода мемонд. Ҳоло
+``pin_target`` ҳадафи тасдиқшударо ба се ҷузъ мешиканад ва
+``http_client.post_webhook`` маҳз онҳоро ба transport медиҳад:
 
-Ин қарзи ОШКОР аст, на «ҳал шуд».
+* **URL бо IP** — пайвастшавӣ ба суроғаи ТАСДИҚШУДА меравад, на ба ном.
+  Ҳалли дуюми DNS умуман намешавад, яъне тиреза ба СИФР мерасад;
+* **сарлавҳаи ``Host``** — номи аслӣ нигоҳ дошта мешавад, вагарна ҳар
+  сервери virtual hosting дархостро ба сайти нодуруст мебурд;
+* **``sni_hostname``** — ``httpcore`` онро ба ``server_hostname``-и
+  ``ssl_context`` медиҳад, яъне ҳам SNI ва ҳам ТАСДИҚИ сертификат бо номи
+  АСЛӢ мераванд. Бе ин пинкунӣ ҳар webhook-и ҳақиқиро мешикаст: сертификати
+  ``hook.example.com`` ба ``93.184.216.34`` мувофиқ намеояд.
+
+Redirect ҳанӯз ``follow_redirects=False`` аст ва ин ҳатмӣ мемонад: пинкунӣ
+танҳо ҳалли ЯКУМИ DNS-ро мебандад, вале ``302 Location: http://169.254.…``
+дархости комилан НАВ месозад, ки аз ҳеҷ пини мо намегузарад.
+
+*** ЧАРО ДАР РЕҶАИ МАҲАЛЛӢ ПИНКУНӢ НЕСТ ***
+
+Бо ``WEBHOOK_ALLOW_LOCAL`` дарвоза УМУМАН хомӯш аст — суроғаҳо ҳатто санҷида
+намешаванд, яъне пинкунӣ чизе ҳимоя намекунад. Ва зарар мерасонд:
+``localhost`` ҳам ба ``::1`` ва ҳам ба ``127.0.0.1`` ҳал мешавад, ва пини
+кӯр-кӯрона ба якуми онҳо стеки маҳаллии разработчикро мешикаст.
 
 *** DEBUG ***
 
@@ -67,7 +84,7 @@ import ipaddress
 import socket
 from dataclasses import dataclass
 from typing import Final
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from django.conf import settings
 
@@ -76,8 +93,10 @@ from apps.common import exceptions as err
 __all__ = [
     "MAX_URL_LENGTH",
     "ForbidReason",
+    "PinnedTarget",
     "ValidatedTarget",
     "local_targets_allowed",
+    "pin_target",
     "validate_webhook_url",
 ]
 
@@ -119,6 +138,10 @@ class ForbidReason:
     UNSPECIFIED = "unspecified"
     MULTICAST = "multicast"
     RESERVED = "reserved"
+    #: ``100.64.0.0/10`` (RFC 6598) — ниг. ``_SHARED_ADDRESS_SPACE``.
+    SHARED_ADDRESS_SPACE = "shared_address_space"
+    #: Ҳар суроғаи ғайри-глобалӣ, ки ба категорияи мушаххаси боло нафтод.
+    NOT_GLOBAL = "not_global"
     #: Дархост redirect гирифт — ниг. ``http_client.post_webhook``.
     REDIRECT = "redirect"
 
@@ -139,6 +162,24 @@ class ValidatedTarget:
     addresses: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class PinnedTarget:
+    """Ҳадафи тасдиқшуда, ки ба СУРОҒА пин шудааст — ниг. docstring-и модул.
+
+    Се майдон маҳз он чизеанд, ки ба ``httpx`` дода мешаванд ва ҳар кадом
+    бе дигараш нодуруст кор мекунад:
+
+    * ``url`` — хости он IP аст, яъне ``httpx`` DNS-ро аз нав ҲАЛ НАМЕКУНАД;
+    * ``host_header`` — ``Host``-и аслӣ барои virtual hosting;
+    * ``sni_hostname`` — номи аслӣ барои SNI ва тасдиқи сертификат (барои
+      ``http`` холӣ мемонад: он ҷо TLS нест).
+    """
+
+    url: str
+    host_header: str
+    sni_hostname: str
+
+
 def local_targets_allowed() -> bool:
     """Оё ҳадафҳои маҳаллӣ/хусусӣ иҷозат доранд — ниг. docstring-и модул."""
     default = bool(getattr(settings, "DEBUG", False))
@@ -148,6 +189,17 @@ def local_targets_allowed() -> bool:
 def _forbid(reason: str) -> err.WebhookUrlForbidden:
     """Ҳамеша ҳамон сохти ``details`` — фронт ба он такя мекунад."""
     return err.WebhookUrlForbidden(details={"field": "url", "reason": reason})
+
+
+#: ``100.64.0.0/10`` — «Shared Address Space» (RFC 6598), фазои CGNAT.
+#:
+#: 【ЧАРО САТРИ ҶУДО ЛОЗИМ АСТ】``ipaddress`` инро на ``is_private`` мешуморад
+#: ва на ``is_reserved`` — ҳарду ``False`` бармегардонанд (санҷида шуд дар
+#: Python 3.11). Дар натиҷа дарвоза ``https://100.64.0.1/`` -ро ИҶОЗАТ медод.
+#: Ин диапазон назариявӣ нест: маҳз он дар як қатор муҳити абрӣ ва Kubernetes
+#: (CNI-и AWS VPC, шабакаи pod-ҳо, CGNAT-и провайдер) шабакаи ДОХИЛӢ аст,
+#: яъне ҳамон синфи ҳадаф, ки ``10.x`` ва ``192.168.x``.
+_SHARED_ADDRESS_SPACE: Final = ipaddress.ip_network("100.64.0.0/10")
 
 
 def _check_address(raw: str) -> None:
@@ -196,6 +248,15 @@ def _check_address(raw: str) -> None:
         raise _forbid(ForbidReason.PRIVATE_IP)
     if address.is_reserved:
         raise _forbid(ForbidReason.RESERVED)
+    if address.version == 4 and address in _SHARED_ADDRESS_SPACE:
+        raise _forbid(ForbidReason.SHARED_ADDRESS_SPACE)
+    if not address.is_global:
+        # Тӯрбанди ОХИРИН. Ҳар категорияи боло як диапазони НОМДОР аст, вале
+        # рӯйхати IANA бо ҳамон номҳо маҳдуд намешавад ва ``ipaddress`` бо ҳар
+        # версияи Python сабтҳои нав мегирад. Бе ин сатр ҳар диапазони наве,
+        # ки ба ``is_private``/``is_reserved`` дохил намешавад, хомӯшона
+        # мегузашт — маҳз ҳамон тавре ки ``100.64.0.0/10`` мегузашт.
+        raise _forbid(ForbidReason.NOT_GLOBAL)
 
 
 def _resolve(host: str, port: int) -> tuple[str, ...]:
@@ -276,4 +337,58 @@ def validate_webhook_url(url: str) -> ValidatedTarget:
         host=host,
         port=port,
         addresses=addresses,
+    )
+
+
+#: Портҳои ПЕШФАРЗИ схема — ``Host`` онҳоро набояд дар бар гирад (RFC 9110
+#: §7.2). ``hook.example.com:443`` техникӣ дуруст аст, вале як қатор серверҳои
+#: virtual hosting онро бо ``hook.example.com`` баробар намешуморанд ва 404
+#: медиҳанд — яъне пинкунӣ ба нокомии таҳвил табдил меёфт.
+_DEFAULT_PORTS: Final = {_HTTPS: 443, _HTTP: 80}
+
+
+def _authority(host: str, port: int, *, scheme: str, omit_default_port: bool) -> str:
+    """``host[:port]`` бо қавси ҳатмии IPv6.
+
+    Бе қавс ``httpx.URL("https://::1:443/x")`` парс намешавад — ду нуқтаи
+    суроға аз ду нуқтаи порт фарқ карда намешавад.
+    """
+    literal = host
+    try:
+        if ipaddress.ip_address(host).version == 6:
+            literal = f"[{host}]"
+    except ValueError:
+        pass  # ном аст, на IP — қавс лозим нест
+    if omit_default_port and port == _DEFAULT_PORTS.get(scheme):
+        return literal
+    return f"{literal}:{port}"
+
+
+def pin_target(target: ValidatedTarget) -> PinnedTarget | None:
+    """Ҳадафи тасдиқшударо ба суроғаи ҲАЛШУДА пин мекунад.
+
+    ``None`` бармегардад, вақте ки реҷаи маҳаллӣ фаъол аст: он ҷо дарвоза
+    умуман хомӯш аст ва пинкунӣ танҳо зарар меовард (ниг. docstring-и модул).
+
+    Суроғаи ЯКУМ гирифта мешавад ва ин бехатар аст: ``validate_webhook_url``
+    ҲАМАИ суроғаҳоро месанҷад, яъне ҳар кадоми онҳо гузашта метавонад. Роҳ,
+    query ва fragment бетағйир мемонанд — пинкунӣ ҳадафро иваз намекунад,
+    балки танҳо тарзи расиданро муайян мекунад.
+    """
+    if local_targets_allowed():
+        return None
+    if not target.addresses:  # pragma: no cover — ``_resolve`` холӣ намедиҳад
+        return None
+
+    parts = urlsplit(target.url)
+    pinned_netloc = _authority(
+        target.addresses[0], target.port, scheme=target.scheme, omit_default_port=False
+    )
+    return PinnedTarget(
+        url=urlunsplit(parts._replace(netloc=pinned_netloc)),
+        host_header=_authority(
+            target.host, target.port, scheme=target.scheme, omit_default_port=True
+        ),
+        # Барои ``http`` SNI маъно надорад — TLS умуман нест.
+        sni_hostname=target.host if target.scheme == _HTTPS else "",
     )

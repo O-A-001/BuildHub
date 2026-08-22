@@ -16,7 +16,10 @@ import type { AuthState } from "@buildhub/auth";
 import type { Notification } from "@buildhub/types";
 
 import { renderWithLocale } from "../../../components/__tests__/_harness/render";
-import { makeAuthState, paginated } from "../../../components/__tests__/_harness/stubs";
+import {
+  makeAuthState,
+  paginated,
+} from "../../../components/__tests__/_harness/stubs";
 import type { ClientStub } from "../../../components/__tests__/_harness/stubs";
 import {
   FieldNotificationsView,
@@ -55,21 +58,15 @@ interface Stubs {
   unreadCount: ReturnType<typeof vi.fn>;
   read: ReturnType<typeof vi.fn>;
   markAllRead: ReturnType<typeof vi.fn>;
-  filterCapability: ReturnType<typeof vi.fn>;
 }
 
 function mount(
   options: {
     rows?: Notification[];
-    capability?: "supported" | "unsupported" | "unknown";
     counts?: (number | null)[];
-  } = {}
+  } = {},
 ): Stubs {
-  const {
-    rows = [makeNotification()],
-    capability = "supported",
-    counts = [3],
-  } = options;
+  const { rows = [makeNotification()], counts = [3] } = options;
 
   let countCall = 0;
   const stubs: Stubs = {
@@ -79,12 +76,13 @@ function mount(
       countCall += 1;
       return value;
     }),
-    read: vi.fn(async () => makeNotification({ is_read: true, status: "read" })),
+    read: vi.fn(async () =>
+      makeNotification({ is_read: true, status: "read" }),
+    ),
     markAllRead: vi.fn(async (ids: readonly string[]) => ({
       marked: ids.length,
       skipped: 0,
     })),
-    filterCapability: vi.fn(async () => capability),
   };
 
   const client = { notifications: stubs };
@@ -112,13 +110,17 @@ describe("огоҳиномаи майдонӣ · ҳисоби хонданашу
   });
 
   it("вақте сервер рақам надиҳад, «0»-и сохта НАМЕНАВИСАД", async () => {
-    mount({ capability: "unsupported", counts: [null] });
+    mount({ counts: [null] });
 
     await waitFor(() => {
-      expect(screen.getByText(t("field.notifications.countUnknown"))).toBeInTheDocument();
+      expect(
+        screen.getByText(t("field.notifications.countUnknown")),
+      ).toBeInTheDocument();
     });
     expect(screen.queryByTestId("field-notifications-unread-count")).toBeNull();
-    expect(screen.getByText(t("field.notifications.countUnknownHint"))).toBeInTheDocument();
+    expect(
+      screen.getByText(t("field.notifications.countUnknownHint")),
+    ).toBeInTheDocument();
   });
 
   it("«хондашуда кардани саҳифа» рақамро аз нав аз сервер мегирад ва он сифр мешавад", async () => {
@@ -127,25 +129,39 @@ describe("огоҳиномаи майдонӣ · ҳисоби хонданашу
     const badge = await screen.findByTestId("field-notifications-unread-count");
     expect(badge).toHaveTextContent("3");
 
-    await userEvent.click(await screen.findByTestId("field-notifications-mark-page"));
+    await userEvent.click(
+      await screen.findByTestId("field-notifications-mark-page"),
+    );
 
-    await waitFor(() => expect(stubs.markAllRead).toHaveBeenCalledWith(["n-1"]));
+    await waitFor(() =>
+      expect(stubs.markAllRead).toHaveBeenCalledWith(["n-1"]),
+    );
     await waitFor(() => {
-      expect(screen.getByTestId("field-notifications-unread-count")).toHaveTextContent("0");
+      expect(
+        screen.getByTestId("field-notifications-unread-count"),
+      ).toHaveTextContent("0");
     });
   });
 });
 
 // =============================================================================
-// 2. Филтр — танҳо агар сервер онро дастгирӣ кунад
+// 2. Филтр — қарордоди СЕРВЕР
 // =============================================================================
+//
+// Пештар ин ҷо ду ҳолат буд, зеро мизоҷ сарҳадро бо дархости САНҶИШӢ
+// мепурсид. Он санҷиш бардошта шуд: сарҳад `?status=`-ро воқеан мехонад ва
+// қарордод бо тести backend баста аст. Иловатан ҳамон санҷиш дар ҳар кушодан
+// як `400`-и беҳуда дар console мемонд ва боркунии рӯйхатро ба ҷавоби худ
+// БАНД мекард (чени §20).
 
 describe("огоҳиномаи майдонӣ · филтр", () => {
-  it("бо дастгирии сервер интихоби «Хонданашуда» ҳаст ва ба дархост меравад", async () => {
-    const stubs = mount({ capability: "supported" });
+  it("интихоби «Хонданашуда» ба дархост меравад", async () => {
+    const stubs = mount();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: t("field.notifications.unread") })
+      await screen.findByRole("button", {
+        name: t("field.notifications.unread"),
+      }),
     );
 
     await waitFor(() => {
@@ -156,18 +172,15 @@ describe("огоҳиномаи майдонӣ · филтр", () => {
     });
   });
 
-  it("бе дастгирии сервер филтр УМУМАН нест ва сабаб навишта шудааст", async () => {
-    const stubs = mount({ capability: "unsupported", counts: [null] });
+  it("аввалин боркунӣ БЕ ҳеҷ дархости санҷишӣ мешавад", async () => {
+    // Регрессияи мустақим ба ёфтаи §20: як кушодан = як дархости рӯйхат,
+    // ва он ҳеҷ қимати санҷишӣ надорад.
+    const stubs = mount();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("field-notifications-no-filter")).toBeInTheDocument();
-    });
-    expect(screen.queryByTestId("field-notifications-filter")).toBeNull();
-
-    // …ва ҳеҷ дархост параметри бефоидаро намебарад.
-    for (const [params] of stubs.list.mock.calls as [Record<string, unknown>][]) {
-      expect(params.status).toBeUndefined();
-    }
+    await screen.findByTestId("field-notifications-filter");
+    expect(stubs.list).toHaveBeenCalledTimes(1);
+    const [params] = stubs.list.mock.calls[0] as [Record<string, unknown>];
+    expect(params.status).toBeUndefined();
   });
 });
 
@@ -177,12 +190,18 @@ describe("огоҳиномаи майдонӣ · филтр", () => {
 
 describe("огоҳиномаи майдонӣ · хондан", () => {
   it("тугмаи «хондам» танҳо дар сатри хонданашуда ҳаст", async () => {
-    mount({ rows: [makeNotification({ id: "n-2", is_read: true, status: "read" })] });
+    mount({
+      rows: [makeNotification({ id: "n-2", is_read: true, status: "read" })],
+    });
 
     await waitFor(() => {
-      expect(screen.getByTestId("field-notifications-list")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("field-notifications-list"),
+      ).toBeInTheDocument();
     });
-    expect(screen.queryByRole("button", { name: t("field.notifications.markRead") })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: t("field.notifications.markRead") }),
+    ).toBeNull();
     expect(screen.queryByTestId("field-notifications-mark-page")).toBeNull();
   });
 
@@ -190,11 +209,15 @@ describe("огоҳиномаи майдонӣ · хондан", () => {
     const stubs = mount();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: t("field.notifications.markRead") })
+      await screen.findByRole("button", {
+        name: t("field.notifications.markRead"),
+      }),
     );
 
     await waitFor(() => expect(stubs.read).toHaveBeenCalledWith("n-1"));
-    await waitFor(() => expect(stubs.list.mock.calls.length).toBeGreaterThan(1));
+    await waitFor(() =>
+      expect(stubs.list.mock.calls.length).toBeGreaterThan(1),
+    );
   });
 
   it("матни тугма «ҳамаро» ваъда намедиҳад — танҳо саҳифаи ҷориро", () => {
@@ -232,7 +255,7 @@ describe("огоҳиномаи майдонӣ · манбаъ", () => {
         empty: "",
         extra: "x",
         more: "y",
-      })
+      }),
     ).toEqual([
       ["task_id", "t-1"],
       ["count", "5"],

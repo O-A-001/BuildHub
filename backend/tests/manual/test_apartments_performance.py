@@ -504,6 +504,7 @@ def _preview_queries(world, *, action, rows=None, ids=None, **options):
             unit_ids=ids,
             commit=False,
             actor=world["owner"],
+            project_scope=None,
             **options,
         )
     return len(captured)

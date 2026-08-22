@@ -19,7 +19,10 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.construction.models import WorkBreakdownNode
 from apps.projects.models import Project
 from apps.properties.models import Building
@@ -75,11 +78,15 @@ class BudgetLineSerializer(serializers.ModelSerializer):
 class BudgetLineWriteSerializer(serializers.Serializer):
     """Воридоти сатр. ``amount`` ихтиёрист — ниг. ``services_budget.line_amount``."""
 
-    budget = TenantPrimaryKeyRelatedField(ProjectBudget)
+    budget = ProjectScopedPrimaryKeyRelatedField(ProjectBudget, project_field="project_id")
     cost_code = TenantPrimaryKeyRelatedField(CostCode)
     category = TenantPrimaryKeyRelatedField(CostCategory, required=False, allow_null=True)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     description = serializers.CharField(
         max_length=500, required=False, allow_blank=True, default=""
     )
@@ -102,8 +109,12 @@ class BudgetLineUpdateSerializer(serializers.Serializer):
 
     cost_code = TenantPrimaryKeyRelatedField(CostCode, required=False)
     category = TenantPrimaryKeyRelatedField(CostCategory, required=False, allow_null=True)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     quantity = serializers.DecimalField(required=False, allow_null=True, **_QUANTITY_KWARGS)
     unit = serializers.CharField(max_length=32, required=False, allow_blank=True)
@@ -127,8 +138,12 @@ class BudgetLineNestedSerializer(serializers.Serializer):
 
     cost_code = TenantPrimaryKeyRelatedField(CostCode)
     category = TenantPrimaryKeyRelatedField(CostCategory, required=False, allow_null=True)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
     description = serializers.CharField(
         max_length=500, required=False, allow_blank=True, default=""
     )
@@ -198,7 +213,7 @@ class ProjectBudgetSerializer(serializers.ModelSerializer):
 class ProjectBudgetCreateSerializer(serializers.Serializer):
     """Сохтани буҷет. ``status``/``version``/``number`` дода намешаванд."""
 
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     name = serializers.CharField(max_length=255)
     currency = serializers.RegexField(
         regex=r"^[A-Z]{3}$",

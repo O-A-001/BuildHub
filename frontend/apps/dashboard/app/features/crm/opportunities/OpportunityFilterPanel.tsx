@@ -223,7 +223,7 @@ export function OpportunityFilterPanel({
             <input
               id="op-filter-stale"
               type="checkbox"
-              style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+              style={{ margin: 0 }}
               checked={values.stale}
               disabled={disabled}
               aria-describedby="op-filter-stale-help"

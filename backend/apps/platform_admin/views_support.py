@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.pagination import DefaultPageNumberPagination
 
-from . import services_support
+from . import services_platform, services_support
 from .constants import SUPPORT_SESSION_MAX_TTL_MINUTES, PlatformPermission, PlatformThrottleScope
 from .cookies_platform import clear_support_cookies, set_support_cookies
 from .models import SupportSession
@@ -115,10 +115,40 @@ class SupportSessionEndView(PlatformBaseView):
     Ҳам сатри ``SupportSession`` ва ҳам ``UserSession``-и он баста мешаванд,
     бинобар ин токени бароварда фавран кор намекунад — ду қулф барои як дар.
     Такрори дархост бехатар аст (идемпотент).
+
+    *** КАДОМ ``UserSession`` БАСТА МЕШАВАД ***
+
+    МАҲЗ ҳамоне, ки ``start_support_session`` барои токени impersonation сохта
+    буд ва он ба корбари ҲАДАФ тааллуқ дорад. ``issue_tokens`` ҳар дафъа сатри
+    НАВи ``UserSession`` месозад (``apps/authentication/services.py``), яъне
+    сессияи худи оператор дар ``/platform/**`` ва сессияҳои дигари корбари
+    ҳадаф даст намехӯранд. Ин ваъда бо тест мехкӯб шудааст.
+
+    *** КӢ ҲАҚИ БАСТАН ДОРАД ***
+
+    Соҳиби сессия (``session.actor``) ё ``super_admin``. Танҳо коди
+    ``platform.impersonate`` кофӣ нест: он коди КУШОДАН аст ва бо он ҳар оператор
+    метавонист сессияи ЗИНДАИ ҳамкори худро дар мобайни кор бибуррад — ҳеҷ
+    сабаби корӣ барои ин вуҷуд надорад. Клапани бехатарӣ нигоҳ дошта шуд:
+    ``super_admin`` ҳар сессияи саркашро мебурад.
     """
 
     required_platform_permission = PlatformPermission.IMPERSONATE
     throttle_scope = PlatformThrottleScope.IMPERSONATE
+
+    @staticmethod
+    def _require_end_rights(request, session: SupportSession) -> None:
+        """Соҳиб ё ``super_admin`` — вагарна 403.
+
+        ``is_super_admin`` танҳо ҳангоми зарурат даъват мешавад (кӯтоҳбандии
+        ``or``): дар роҳи маъмулӣ, ки оператор сессияи ХУДРО мебандад, ҳеҷ
+        дархости иловагӣ ба база намеравад.
+        """
+        if session.actor_id == getattr(request.user, "pk", None):
+            return
+        if services_platform.is_super_admin(request.user):
+            return
+        raise err.PermissionDenied(details={"reason": "not_session_owner"})
 
     # `request=` ошкоро эълон мешавад: бе он drf-spectacular баданро тахмин
     # карда наметавонад ва бо `--fail-on-warn` схема сохта намешавад. Сабаб
@@ -133,6 +163,7 @@ class SupportSessionEndView(PlatformBaseView):
         session = SupportSession.objects.filter(pk=session_id).first()
         if session is None:
             raise err.NotFound("Сессияи дастгирӣ ёфт нашуд.")
+        self._require_end_rights(request, session)
 
         services_support.end_support_session(
             session,

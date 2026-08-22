@@ -25,6 +25,7 @@ from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import LEAD_THROTTLE_SCOPES, CompanyScopedRateThrottle
 from apps.common.utils import safe_json
+from apps.crm import meta as crm_meta
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -483,7 +484,11 @@ class OpportunityViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
     def allowed_actions(self, request, pk=None):
         opportunity = self.get_object()
         return Response(
-            services_opportunities.allowed_actions(opportunity, has_permission=self._has_permission)
+            services_opportunities.allowed_actions(
+                opportunity,
+                has_permission=self._has_permission,
+                locale=crm_meta.resolve_locale(request),
+            )
         )
 
     @extend_schema(

@@ -2,6 +2,17 @@
 
 Ҳамон қарордоди ``apps/procurement/views_analytics.py`` (ва Phase 5).
 Эндпоинт ЯКТО аст — ниг. docstring-и ``services_analytics``.
+
+*** ДОИРАИ ЛОИҲА ***
+
+Ин ҷо ду кор ҷудо иҷро мешавад ва ҳарду ҳатмист:
+
+1. доираи даъваткунанда ба ``AnalyticsQuery`` дода мешавад, то ҳар панҷ
+   ``aggregate`` ПАС аз филтр ҳисоб шавад (мантиқ дар ``services_analytics``);
+2. ``?project=`` бо ҳамон доира санҷида мешавад — берун аз доира **404**.
+
+Банди 2-ро ``get_queryset`` иҷро карда НАМЕТАВОНАД: ин ``APIView`` аст ва
+лоиҳа аз ПАРАМЕТР меояд, на аз queryset.
 """
 
 from __future__ import annotations
@@ -17,9 +28,10 @@ from rest_framework.views import APIView
 
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import services_analytics as analytics
 from .models_equipment import EquipmentCategory
@@ -70,7 +82,9 @@ class EquipmentAnalyticsSerializer(serializers.Serializer):
 class EquipmentAnalyticsView(APIView):
     """``GET /equipment/analytics/`` — utilization/downtime/maintenance (кэшдор)."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ — ниг. docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.EQUIPMENT
     required_permission = analytics.VIEW_PERMISSION
 
@@ -83,14 +97,39 @@ class EquipmentAnalyticsView(APIView):
             raise err.NotFound()
         return row
 
+    def project_scope(self) -> tuple[Any, ...] | None:
+        """Доираи лоиҳаи даъваткунанда — ``None`` = тамоми ширкат."""
+        return authz.project_scope_ids(getattr(self.request, "membership", None))
+
+    def _resolve_project(self, raw_id: Any, scope: tuple[Any, ...] | None) -> Any:
+        """``?project=`` дар доираи даъваткунанда; берун аз доира → **404**.
+
+        *** ЧАРО 404, НА 403 ***
+        Ҳамон қарордоди ҷудокунии tenant (06-api/errors.md §14): 403 тасдиқ
+        мекард, ки лоиҳаи бо ин ID ВУҶУД ДОРАД. Лоиҳаи ширкати бегона ва
+        лоиҳаи ҳамин ширкат, вале берун аз таъиноти корбар, бояд ЯК ҷавоб
+        диҳанд.
+
+        ``detail=False`` аст ва лоиҳа рост аз ПАРАМЕТР меояд — ҳеҷ
+        ``get_queryset`` ба он даст намерасонад. Бе ин санҷиш ҳамон холигоҳе
+        мемонд, ки дар молия чен шуда буд: ``?project=<лоиҳаи бегона>``
+        **200** бо рақамҳои ҳамон лоиҳа медод.
+        """
+        project = self._resolve(Project, raw_id)
+        if project is not None and not authz.scope_contains(scope, project.pk):
+            raise err.NotFound()
+        return project
+
     def build_query(self, request: Request) -> analytics.AnalyticsQuery:
+        scope = self.project_scope()
         params = EquipmentAnalyticsQuerySerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         data = params.validated_data
         return analytics.build_query(
             request.company,
-            project=self._resolve(Project, data.get("project")),
+            project=self._resolve_project(data.get("project"), scope),
             category=self._resolve(EquipmentCategory, data.get("category")),
+            project_scope=scope,
         )
 
     @extend_schema(

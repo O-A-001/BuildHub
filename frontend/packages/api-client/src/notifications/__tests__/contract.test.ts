@@ -29,13 +29,18 @@ import {
   NOTIFICATIONS_ROOT,
   NOTIFICATION_CHANNELS_ROOT,
   NOTIFICATION_PREFERENCES_ROOT,
+  NOTIFICATION_READ_ALL_PATH,
+  NOTIFICATION_UNREAD_COUNT_PATH,
+  NOTIFICATION_UNSUBSCRIBE_PATH,
+  confirmMarketingUnsubscribe,
   createNotificationsApi,
+  marketingUnsubscribe,
   notificationDetailPath,
   notificationReadPath,
   readAllowedChoices,
 } from "../index";
 import type { NotificationsHttp } from "../http";
-import { FALLBACK_CHANNELS, probeParams, readProbe, readProbeError } from "../capability";
+import { FALLBACK_CHANNELS } from "../capability";
 import { ApiClientError } from "../../index";
 import {
   backendFile,
@@ -52,6 +57,7 @@ import {
   routerPrefixes,
   serializerFields,
   textChoices,
+  templateRegistryEntries,
   tsConstArray,
   typesFile,
   withoutPythonComments,
@@ -85,10 +91,12 @@ describe("қарордоди канал", () => {
     const fromPython = pythonSingleLineRefs(
       channelsPy,
       "CHANNEL_CODES",
-      pythonClassConstantMap(channelsPy, "ChannelCode")
+      pythonClassConstantMap(channelsPy, "ChannelCode"),
     );
     expect([...NOTIFICATION_CHANNEL_CODES]).toEqual(fromPython);
-    expect(tsConstArray(commonTs, "NOTIFICATION_CHANNEL_CODES")).toEqual(fromPython);
+    expect(tsConstArray(commonTs, "NOTIFICATION_CHANNEL_CODES")).toEqual(
+      fromPython,
+    );
   });
 
   it("`notificationChannelLabelKey` АЙНАН ҳамон `name_key`-ро месозад", () => {
@@ -97,7 +105,7 @@ describe("қарордоди канал", () => {
     // -ро мебинад (§127).
     const fromPython = channelNameKeys(channelsPy).sort();
     const fromClient = NOTIFICATION_CHANNEL_CODES.map((code) =>
-      notificationChannelLabelKey(code)
+      notificationChannelLabelKey(code),
     ).sort();
     expect(fromClient).toEqual(fromPython);
   });
@@ -105,10 +113,15 @@ describe("қарордоди канал", () => {
   it("реестри `ChannelDefinition` ҳамон майдонҳоро дорад, ки типи мизоҷ", () => {
     const python = Array.from(
       channelsPy
-        .slice(channelsPy.indexOf("class ChannelDefinition"), channelsPy.indexOf("#: Тартиби"))
-        .matchAll(/^ {4}([a-z_]+):/gm)
+        .slice(
+          channelsPy.indexOf("class ChannelDefinition"),
+          channelsPy.indexOf("#: Тартиби"),
+        )
+        .matchAll(/^ {4}([a-z_]+):/gm),
     ).map((match) => match[1] ?? "");
-    expect(interfaceKeys(notificationTs, "NotificationChannel").sort()).toEqual(python.sort());
+    expect(interfaceKeys(notificationTs, "NotificationChannel").sort()).toEqual(
+      python.sort(),
+    );
   });
 });
 
@@ -120,7 +133,9 @@ describe("реестри fallback", () => {
   it("email ва SMS ҲЕҶ ГОҲ ҳамчун корӣ пешниҳод намешаванд", () => {
     // Ин маҳз ҳамон ваъдаи дурӯғест, ки мавҷи W1 мебандад: то тасдиқи СЕРВЕР
     // ҳеҷ канали берунӣ «кор мекунад» гуфта намешавад.
-    const offerable = FALLBACK_CHANNELS.filter((channel) => isChannelOfferable(channel));
+    const offerable = FALLBACK_CHANNELS.filter((channel) =>
+      isChannelOfferable(channel),
+    );
     expect(offerable.map((channel) => channel.code)).toEqual(["in_app"]);
   });
 
@@ -151,6 +166,9 @@ describe("роҳҳои сарҳад", () => {
       NOTIFICATIONS_ROOT,
       NOTIFICATION_PREFERENCES_ROOT,
       NOTIFICATION_CHANNELS_ROOT,
+      NOTIFICATION_READ_ALL_PATH,
+      NOTIFICATION_UNREAD_COUNT_PATH,
+      NOTIFICATION_UNSUBSCRIBE_PATH,
       notificationDetailPath("id-1"),
       notificationReadPath("id-1"),
     ];
@@ -159,35 +177,53 @@ describe("роҳҳои сарҳад", () => {
 
   it("амали `read` дар худи `views.py` эълон шудааст", () => {
     const viewsPy = backendFile("views.py");
-    expect(withoutPythonComments(viewsPy)).toContain('@action(detail=True, methods=["post"])');
+    expect(withoutPythonComments(viewsPy)).toContain(
+      '@action(detail=True, methods=["post"])',
+    );
     expect(notificationReadPath("n-1")).toBe("/notifications/n-1/read/");
   });
 
-  // *** ҚАРЗИ ОШКОР — ин тест ҳолати ҶОРИРО сабт мекунад ***
-  //
-  // `channels.py` реестри пурра дорад, вале ҳеҷ `path()` ба он намебарад.
-  // Тест бо ду шоха навишта шудааст, то рӯзи васл шудани сарҳад он ХОМӮШОНА
-  // сабз намонад: агар роҳ пайдо шавад, он бояд АЙНАН ҳамон бошад, ки мизоҷ
-  // интизор аст. Ҳамин тавр қарз худаш худро мебандад.
-  it("роҳи реестри канал ё вуҷуд надорад, ё айнан ҳамон аст, ки мизоҷ интизор аст", () => {
-    const declared = declaredPaths(urlsPy).filter((path) => path.includes("channels"));
-    if (declared.length === 0) {
-      // Ҳолати ҶОРӢ: сарҳад нест ва мизоҷ ба fallback-и БАСТА меафтад.
-      expect(FALLBACK_CHANNELS.every((channel) => channel.code === "in_app" || channel.is_demo)).toBe(
-        true
-      );
-      return;
-    }
+  it("роҳи реестри канал айнан ҳамон аст, ки мизоҷ интизор аст", () => {
+    const declared = declaredPaths(urlsPy).filter((path) =>
+      path.includes("channels"),
+    );
     expect(declared).toContain("notifications/channels/");
     expect(NOTIFICATION_CHANNELS_ROOT).toBe("/notifications/channels/");
+    // Fallback ҳамоно БАСТА мемонад: он танҳо ҳангоми нокомии шабака кор
+    // мекунад ва набояд ҳеҷ каналро «корӣ» эълон кунад.
+    expect(
+      FALLBACK_CHANNELS.every(
+        (channel) => channel.code === "in_app" || channel.is_demo,
+      ),
+    ).toBe(true);
   });
 
-  // Ҳамон ду сарҳад, ки портал дорад ва ин домен НАДОРАД. Тест онҳоро сабт
-  // мекунад, то касе `unreadCount()`-ро «як дархост» гумон накунад.
-  it("сарҳадҳои `unread-count/` ва `read-all/` дар ин апп ВУҶУД НАДОРАНД", () => {
-    const declared = declaredPaths(urlsPy);
-    expect(declared.filter((path) => path.includes("unread-count"))).toEqual([]);
-    expect(declared.filter((path) => path.includes("read-all"))).toEqual([]);
+  /*
+    *** ЧАРО ИН ТЕСТ БАРЪАКС ШУД ***
+    Нусхаи пешина «сарҳадҳои `unread-count/` ва `read-all/` дар ин апп ВУҶУД
+    НАДОРАНД»-ро тасдиқ мекард ва бо `declaredPaths(urls.py)` месанҷид. Санҷиш
+    ҳамеша сабз буд ва даъво ҲАМЕША нодуруст: ҳарду `@action(detail=False)`-и
+    худи viewset мебошанд ва router онҳоро месозад — `urls.py` онҳоро
+    қасдан НАМЕНАВИСАД (эзоҳи худи он файл инро ошкоро мегӯяд). Аз ҳамон
+    даъвои нодуруст ҳалқаи 27-дархостаи мизоҷ ва матни дурӯғи UI мерӯиданд.
+  */
+  it("`unread-count/` ва `read-all/` ҳамчун `@action` дар `views.py` эълон шудаанд", () => {
+    const views = withoutPythonComments(backendFile("views.py"));
+    expect(views).toContain(
+      '@action(detail=False, methods=["get"], url_path="unread-count")',
+    );
+    expect(views).toContain(
+      '@action(detail=False, methods=["post"], url_path="read-all")',
+    );
+    expect(NOTIFICATION_UNREAD_COUNT_PATH).toBe("/notifications/unread-count/");
+    expect(NOTIFICATION_READ_ALL_PATH).toBe("/notifications/read-all/");
+  });
+
+  it("роҳи ОММАВИИ бекоркунӣ дар `urls.py` эълон шудааст", () => {
+    // Сарҳади ягонаи БЕ auth-и ин домен. Бе он мактуби маркетингӣ дастури
+    // иҷронашаванда мебурд — ниг. `templates.UNSUBSCRIBE_FOOTER`.
+    expect(declaredPaths(urlsPy)).toContain("notifications/unsubscribe/");
+    expect(NOTIFICATION_UNSUBSCRIBE_PATH).toBe("/notifications/unsubscribe/");
   });
 });
 
@@ -198,27 +234,34 @@ describe("роҳҳои сарҳад", () => {
 describe("майдонҳои ҷавоб", () => {
   it("`Notification` ҳамон майдонҳоро дорад, ки `NotificationSerializer`", () => {
     expect(interfaceKeys(notificationTs, "Notification").sort()).toEqual(
-      modelSerializerFields(serializersPy, "NotificationSerializer").sort()
+      modelSerializerFields(serializersPy, "NotificationSerializer").sort(),
     );
   });
 
   it("`NotificationPreference` ҳамон майдонҳоро дорад, ки serializer-и он", () => {
     // `quiet_hours_*` то Phase 14 дар serializer УМУМАН набуданд — маҳз ин
     // тест ҳамон холигоҳро бесадо намегузорад.
-    expect(interfaceKeys(notificationTs, "NotificationPreference").sort()).toEqual(
-      modelSerializerFields(serializersPy, "NotificationPreferenceSerializer").sort()
+    expect(
+      interfaceKeys(notificationTs, "NotificationPreference").sort(),
+    ).toEqual(
+      modelSerializerFields(
+        serializersPy,
+        "NotificationPreferenceSerializer",
+      ).sort(),
     );
   });
 
   it("бадани upsert ҳамон майдонҳои `PreferenceUpsertSerializer`-ро дорад", () => {
-    expect(interfaceKeys(notificationTs, "NotificationPreferenceUpsertBody").sort()).toEqual(
-      serializerFields(serializersPy, "PreferenceUpsertSerializer").sort()
+    expect(
+      interfaceKeys(notificationTs, "NotificationPreferenceUpsertBody").sort(),
+    ).toEqual(
+      serializerFields(serializersPy, "PreferenceUpsertSerializer").sort(),
     );
   });
 
   it("ҳолатҳои огоҳинома аз `Notification.Status` меоянд", () => {
     expect([...NOTIFICATION_STATUSES].sort()).toEqual(
-      textChoices(modelsPy, "Notification.Status").sort()
+      textChoices(modelsPy, "Notification.Status").sort(),
     );
   });
 });
@@ -230,20 +273,29 @@ describe("майдонҳои ҷавоб", () => {
 describe("дарвоза ва хатоҳо", () => {
   it("сабабҳои дарвоза аз `DeliveryReason` меоянд (бе сатри холии `ALLOWED`)", () => {
     const fromPython = pythonClassConstants(gatePy, "DeliveryReason").filter(
-      (value) => value !== ""
+      (value) => value !== "",
     );
-    expect([...NOTIFICATION_DELIVERY_REASONS].sort()).toEqual(fromPython.sort());
+    expect([...NOTIFICATION_DELIVERY_REASONS].sort()).toEqual(
+      fromPython.sort(),
+    );
   });
 
   it("`event_type`-и соатҳои хомӯшӣ айнан ҳамон сатри backend аст", () => {
-    const match = /QUIET_HOURS_EVENT_TYPE:\s*Final\s*=\s*"([^"]*)"/.exec(gatePy);
+    const match = /QUIET_HOURS_EVENT_TYPE:\s*Final\s*=\s*"([^"]*)"/.exec(
+      gatePy,
+    );
     expect(match?.[1]).toBe(NOTIFICATION_QUIET_HOURS_EVENT_TYPE);
   });
 
   it("кодҳои хато айнан блоки Phase 14-и `ErrorCode` мебошанд", () => {
-    const fromPython = errorCodesAfter(errorsPy, "# --- Phase 14: маркази иртибот ---");
+    const fromPython = errorCodesAfter(
+      errorsPy,
+      "# --- Phase 14: маркази иртибот ---",
+    );
     expect([...NOTIFICATION_ERROR_CODES].sort()).toEqual(fromPython.sort());
-    expect(tsConstArray(commonTs, "NOTIFICATION_ERROR_CODES").sort()).toEqual(fromPython.sort());
+    expect(tsConstArray(commonTs, "NOTIFICATION_ERROR_CODES").sort()).toEqual(
+      fromPython.sort(),
+    );
   });
 
   it("ҳарду иҷозати домен дар реестри backend ҳастанд", () => {
@@ -254,43 +306,57 @@ describe("дарвоза ва хатоҳо", () => {
 });
 
 // =============================================================================
-// 6. Санҷиши қобилияти филтр
+// 6. Филтри СЕРВЕРӢ — қарордод, на тахмин
 // =============================================================================
+//
+// *** ЧАРО ИН БАХШ АЗ НАВ НАВИШТА ШУД ***
+//
+// Ин ҷо санҷиши ҚОБИЛИЯТ буд ва аввалин тести он мегуфт: «дар `views.py` ҳанӯз
+// `filterset_fields` НЕСТ — рӯзи васл шудани филтр ин тест сурх мешавад ва
+// ҳамон рӯз санҷиш бардошта мешавад».
+//
+// Он рӯз фаро расид, вале тест сурх НАШУД: сарҳад филтрро бо
+// `filterset_class = NotificationFilterSet` васл кард, на бо `filterset_fields`.
+// Тест айнан ҳамон ду сатрро мепурсид, ҳарду ҳанӯз набуданд, ва он сабз монд —
+// яъне триггери худаш ҳеҷ гоҳ насӯхт.
+//
+// Натиҷа: санҷиш дар маҳсулот монд ва дар ҲАР кушодани саҳифаи огоҳиномаҳо як
+// дархости зиёдатӣ мезад, ки ҳамеша `400` бармегашт ва дар console-и браузер
+// ҳамчун хато менишаст (чени §20).
+//
+// Дарс: тест бояд ҲОЛАТИ ДИЛХОҲРО тасдиқ кунад, на набудани ЯК роҳи мушаххаси
+// татбиқро. Аз ин рӯ ҳоло худи ҚОБИЛИЯТИ филтр талаб карда мешавад — бо ҳар
+// механизме, ки DRF медиҳад.
 
-describe("санҷиши қобилият", () => {
-  it("дар `views.py` ҳанӯз `filterset_fields` НЕСТ — санҷиш маҳз барои ҳамин ҳаст", () => {
-    // Рӯзи васл шудани филтр ин тест сурх мешавад ва ҳамон рӯз санҷиш ва
-    // ҳамаи баннерҳои «филтр дар сервер нест» бардошта мешаванд.
+describe("филтри серверӣ", () => {
+  it("`NotificationViewSet` филтрро ВОҚЕАН васл мекунад", () => {
     const viewsPy = withoutPythonComments(backendFile("views.py"));
     const body = viewsPy.slice(
       viewsPy.indexOf("class NotificationViewSet"),
-      viewsPy.indexOf("class WsTicketView")
+      viewsPy.indexOf("class WsTicketView"),
     );
-    expect(body).not.toContain("filterset_fields");
-    expect(body).not.toContain("search_fields");
+    expect(body).toContain("DjangoFilterBackend");
+    // Ҳар ду роҳи DRF қабул аст — маҳз ҳамин чизест, ки тести пешин надошт.
+    expect(/filterset_class|filterset_fields/.test(body)).toBe(true);
   });
 
-  it("қимати санҷишӣ ба ҳеҷ ҳолати ВОҚЕӢ рост намеояд", () => {
-    expect([...NOTIFICATION_STATUSES]).not.toContain(probeParams().status);
+  it("`NotificationFilterSet` маҳз `status` ва `type`-ро медиҳад", () => {
+    const filtersPy = withoutPythonComments(backendFile("filters.py"));
+    const body = filtersPy.slice(
+      filtersPy.indexOf("class NotificationFilterSet"),
+    );
+    expect(body).toContain("status = filters.ChoiceFilter");
+    expect(body).toContain("type = filters.CharFilter");
   });
 
-  it("`count: 0` = филтр хонда мешавад; `count > 0` = надида гирифта мешавад", () => {
-    expect(readProbe({ count: 0 })).toBe("supported");
-    expect(readProbe({ count: 7 })).toBe("unsupported");
-  });
-
-  it("хатои 400/422 низ «дастгирӣ мешавад» аст, ҳар хатои дигар — «номаълум»", () => {
-    const raise = (status: number): ApiClientError =>
-      new ApiClientError(status, {
-        code: "validation_error",
-        message: "x",
-        details: null,
-        request_id: "req-1",
-      });
-    expect(readProbeError(raise(400))).toBe("supported");
-    expect(readProbeError(raise(422))).toBe("supported");
-    expect(readProbeError(raise(403))).toBe("unknown");
-    expect(readProbeError(new TypeError("network"))).toBe("unknown");
+  it("ҳеҷ дархости САНҶИШӢ дигар вуҷуд надорад", async () => {
+    // Регрессияи мустақим ба ҳамон 400-и console: рӯйхат бояд ЯК дархост
+    // бошад, ва он бояд маҳз филтри корбарро бибарад.
+    const { calls, api } = stubHttp();
+    await api.list({ status: "unread" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.path).toBe("/notifications/");
+    expect((calls[0]!.params as { status?: string }).status).toBe("unread");
   });
 });
 
@@ -317,7 +383,12 @@ function stubHttp(overrides: Partial<Record<string, unknown>> = {}) {
       calls.push({ path, params });
       const value = overrides[path];
       if (value instanceof Error) throw value;
-      return (value ?? { count: 0, next: null, previous: null, results: [] }) as {
+      return (value ?? {
+        count: 0,
+        next: null,
+        previous: null,
+        results: [],
+      }) as {
         count: number;
         next: string | null;
         previous: string | null;
@@ -342,51 +413,38 @@ function stubHttp(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("рафтори API", () => {
-  it("шумораи нохонда БЕ тасдиқи филтр `null` мемонад", async () => {
-    // Сарҳад филтрро надида мегирад -> `count` шумораи ҲАМАИ сатрҳост, на
-    // нохондаҳо. Зангӯла бояд рақами дурӯғ нанависад.
+  it("шумораи нохонда аз сарҳади ХУДИ он бо ЯК дархост меояд", async () => {
+    /*
+      Нусхаи пешина ду дархост мезад (санҷиши қобилият + рӯйхати
+      `page_size=1`) ва дар ҳолати «филтр кор намекунад» умуман `null`
+      бармегардонд — зангӯла барои корбари воқеӣ ХОЛӢ мемонд.
+    */
+    const { calls, api } = stubHttp({
+      "/notifications/unread-count/": { count: 7 },
+    });
+    expect(await api.unreadCount()).toBe(7);
+    expect(calls.map((call) => call.path)).toEqual([
+      "/notifications/unread-count/",
+    ]);
+  });
+
+  it("нокомии сарҳади шумориш `null` медиҳад, на хатои партофта", async () => {
+    // Зангӯла ҳеҷ гоҳ саҳифаро намешиканад: рақами номаълум = рақами
+    // НАНИШОНДОДАШУДА, на `0`-и дурӯғ.
     const { api } = stubHttp({
-      "/notifications/": { count: 12, next: null, previous: null, results: [] },
+      "/notifications/unread-count/": new Error("500"),
     });
     expect(await api.unreadCount()).toBeNull();
   });
 
-  it("бо филтри тасдиқшуда рақам аз `count`-и СЕРВЕР меояд", async () => {
-    const calls: Call[] = [];
-    let first = true;
-    const api = createNotificationsApi({
-      get: async <T>(): Promise<T> => ({}) as T,
-      getList: async <T>(path: string, params?: unknown) => {
-        calls.push({ path, params });
-        // Дархости ЯКУМ санҷишист (`count: 0` = филтр кор мекунад),
-        // дуюмаш худи шумориш.
-        const count = first ? 0 : 4;
-        first = false;
-        return { count, next: null, previous: null, results: [] as T[] };
-      },
-      post: async <T>(): Promise<T> => ({}) as T,
-      patch: async <T>(): Promise<T> => ({}) as T,
-      del: async (): Promise<void> => undefined,
+  it("«ҳамаро хондан» ЯК `POST` мезанад ва рақами сервериро медиҳад", async () => {
+    const { calls, api } = stubHttp({
+      "/notifications/read-all/": { updated: 27 },
     });
-    expect(await api.unreadCount()).toBe(4);
-    expect(calls).toHaveLength(2);
-    expect((calls[1]?.params as { status?: string }).status).toBe("unread");
-  });
-
-  it("санҷиш ЯК бор иҷро мешавад ва баъд кэш карда мешавад", async () => {
-    let probes = 0;
-    const api = createNotificationsApi({
-      get: async <T>(): Promise<T> => ({}) as T,
-      getList: async <T>() => {
-        probes += 1;
-        return { count: 0, next: null, previous: null, results: [] as T[] };
-      },
-      post: async <T>(): Promise<T> => ({}) as T,
-      patch: async <T>(): Promise<T> => ({}) as T,
-      del: async (): Promise<void> => undefined,
-    });
-    await Promise.all([api.filterCapability(), api.filterCapability(), api.filterCapability()]);
-    expect(probes).toBe(1);
+    expect(await api.readAll()).toEqual({ updated: 27 });
+    expect(calls.map((call) => call.path)).toEqual([
+      "/notifications/read-all/",
+    ]);
   });
 
   it("«ҳамаро хондан» ҳадди худро эҳтиром мекунад ва боқимондаро ОШКОР мегӯяд", async () => {
@@ -401,7 +459,10 @@ describe("рафтори API", () => {
 
   it("хатои ЯК сатр ҳалқаро намешиканад", async () => {
     const { api } = stubHttp({ "/notifications/b/read/": new Error("404") });
-    expect(await api.markAllRead(["a", "b", "c"])).toEqual({ marked: 2, skipped: 0 });
+    expect(await api.markAllRead(["a", "b", "c"])).toEqual({
+      marked: 2,
+      skipped: 0,
+    });
   });
 
   it("реестри канал ҳангоми 404 ба fallback меафтад ва ҲЕҶ ГОҲ намепартояд", async () => {
@@ -430,7 +491,9 @@ describe("рафтори API", () => {
 
   it("танзимот аз майдони `results`-и ҷавоби ҲАМВОР хонда мешавад", async () => {
     const { api } = stubHttp({
-      "/notification-preferences/": { results: [{ id: "p-1", event_type: "*" }] },
+      "/notification-preferences/": {
+        results: [{ id: "p-1", event_type: "*" }],
+      },
     });
     expect(await api.preferences.list()).toHaveLength(1);
   });
@@ -463,7 +526,9 @@ describe("эълони оммавӣ · роҳҳо ва иҷозат", () => {
     // `notifications/` бо `recipient=request.user` баста шудааст; партия амали
     // маркетолог бар рӯи ҳазор гиранда бо иҷозати ҶУДОст.
     expect(MESSAGE_BULK_PLAN_PATH.startsWith(NOTIFICATIONS_ROOT)).toBe(false);
-    expect(MESSAGE_BULK_EXECUTE_PATH.startsWith(NOTIFICATIONS_ROOT)).toBe(false);
+    expect(MESSAGE_BULK_EXECUTE_PATH.startsWith(NOTIFICATIONS_ROOT)).toBe(
+      false,
+    );
   });
 
   it("коди иҷозат ҳамон `BULK_PERMISSION`-и view ва реестри Phase 2 аст", () => {
@@ -471,7 +536,9 @@ describe("эълони оммавӣ · роҳҳо ва иҷозат", () => {
     expect(match?.[1]).toBe(MESSAGE_BULK_PERMISSION);
     // Код бояд дар реестри марказӣ низ бошад, вагарна `HasPermission` онро ба
     // ҳеҷ нақш намедиҳад ва саҳифа ба 403-и абадӣ мерасид.
-    expect(permissionsFile("constants.py")).toContain(`"${MESSAGE_BULK_PERMISSION}"`);
+    expect(permissionsFile("constants.py")).toContain(
+      `"${MESSAGE_BULK_PERMISSION}"`,
+    );
   });
 
   it("ҳарду роҳ бо слэш тамом мешаванд (Django `APPEND_SLASH`)", () => {
@@ -483,32 +550,37 @@ describe("эълони оммавӣ · роҳҳо ва иҷозат", () => {
 describe("эълони оммавӣ · майдонҳо", () => {
   it("бадани `/plan/` ҳамон майдонҳои `MessageBulkPlanRequestSerializer`-ро дорад", () => {
     expect(interfaceKeys(bulkTs, "MessageBulkPlanRequest").sort()).toEqual(
-      serializerFields(serializersPy, "MessageBulkPlanRequestSerializer").sort()
+      serializerFields(
+        serializersPy,
+        "MessageBulkPlanRequestSerializer",
+      ).sort(),
     );
   });
 
   it("ҷавоби `/plan/` ҳамон майдонҳои `MessageBulkPlanSerializer`-ро дорад", () => {
     expect(interfaceKeys(bulkTs, "MessageBulkPlan").sort()).toEqual(
-      serializerFields(serializersPy, "MessageBulkPlanSerializer").sort()
+      serializerFields(serializersPy, "MessageBulkPlanSerializer").sort(),
     );
   });
 
   it("сатри намуна ҳамон майдонҳои `MessageBulkDecisionSerializer`-ро дорад", () => {
     expect(interfaceKeys(bulkTs, "MessageBulkDecision").sort()).toEqual(
-      serializerFields(serializersPy, "MessageBulkDecisionSerializer").sort()
+      serializerFields(serializersPy, "MessageBulkDecisionSerializer").sort(),
     );
   });
 
   it("бадани `/execute/` ТАНҲО `plan_id` аст", () => {
-    expect(serializerFields(serializersPy, "MessageBulkExecuteRequestSerializer")).toEqual([
+    expect(
+      serializerFields(serializersPy, "MessageBulkExecuteRequestSerializer"),
+    ).toEqual(["plan_id"]);
+    expect(interfaceKeys(bulkTs, "MessageBulkExecuteRequest")).toEqual([
       "plan_id",
     ]);
-    expect(interfaceKeys(bulkTs, "MessageBulkExecuteRequest")).toEqual(["plan_id"]);
   });
 
   it("ҷавоби `/execute/` ҳамон майдонҳои `MessageBulkResultSerializer`-ро дорад", () => {
     expect(interfaceKeys(bulkTs, "MessageBulkResult").sort()).toEqual(
-      serializerFields(serializersPy, "MessageBulkResultSerializer").sort()
+      serializerFields(serializersPy, "MessageBulkResultSerializer").sort(),
     );
   });
 
@@ -524,46 +596,98 @@ describe("эълони оммавӣ · рӯйхатҳо", () => {
   it("кодҳои натиҷа айнан аз `services_bulk.Outcome` меоянд", () => {
     const fromPython = pythonClassConstants(servicesBulkPy, "Outcome");
     expect([...MESSAGE_BULK_OUTCOMES].sort()).toEqual(fromPython.sort());
-    expect(tsConstArray(bulkTs, "MESSAGE_BULK_OUTCOMES").sort()).toEqual(fromPython.sort());
+    expect(tsConstArray(bulkTs, "MESSAGE_BULK_OUTCOMES").sort()).toEqual(
+      fromPython.sort(),
+    );
   });
 
   it("майдонҳои доира айнан калидҳои `views_bulk._SCOPE_MODELS` мебошанд", () => {
     const block = viewsBulkPy.slice(
       viewsBulkPy.indexOf("_SCOPE_MODELS"),
-      viewsBulkPy.indexOf("def _resolve_scope")
+      viewsBulkPy.indexOf("def _resolve_scope"),
     );
     const fromPython = Array.from(block.matchAll(/^\s{4}"([a-z_]+)":/gm)).map(
-      (match) => match[1] ?? ""
+      (match) => match[1] ?? "",
     );
     expect([...MESSAGE_BULK_SCOPE_FIELDS]).toEqual(fromPython);
   });
 
   it("коди қолаб айнан `MessageTemplate.PORTAL_ANNOUNCEMENT` ва он МАРКЕТИНГӢ аст", () => {
-    const match = /PORTAL_ANNOUNCEMENT:\s*Final\s*=\s*"([^"]*)"/.exec(templatesPy);
+    const match = /PORTAL_ANNOUNCEMENT:\s*Final\s*=\s*"([^"]*)"/.exec(
+      templatesPy,
+    );
     expect(match?.[1]).toBe(MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE);
+
     // `plan_announcement` қолаби ғайримаркетингиро рад мекунад — агар категория
-    // иваз шавад, саҳифа ҳар бор 400 мегирифт ва ҳеҷ гейт инро намедид.
-    const definition = templatesPy.slice(
-      templatesPy.indexOf("MessageTemplate.PORTAL_ANNOUNCEMENT: TemplateDefinition(")
+    // иваз шавад, саҳифа ҳар бор 400 мегирифт.
+    //
+    // *** ЧАРО ТАҲЛИЛГАРИ ҶУДО, НА `indexOf` ***
+    // Гейти пешин сатри `… : TemplateDefinition(`-ро меҷуст. Backend ба
+    // ёридиҳандаи `_template(` гузашт (`templates.py:307`) ва он `indexOf`
+    // ҳамеша `-1` мегардонд: `slice(-1)` як ҳарф медод ва `slice(0, -1)` сатри
+    // ХОЛӢ — тест ХОЛӢ бо ХОЛӢ муқоиса мекард ва ҳеҷ гоҳ сурх намешуд.
+    // `templateRegistryEntries` КАЛИДИ сабтро мехонад, на шакли даъватро.
+    const announcement = templateRegistryEntries(templatesPy).get(
+      "MessageTemplate.PORTAL_ANNOUNCEMENT",
     );
-    expect(definition.slice(0, definition.indexOf("\n    ),"))).toContain(
-      "category=TemplateCategory.MARKETING"
-    );
+    expect(announcement).toBeDefined();
+    expect(announcement).toContain("category=TemplateCategory.MARKETING");
+  });
+
+  it("ҳар сабти `TEMPLATE_REGISTRY` коди эълоншуда ва ҳар се забон дорад", () => {
+    // Худсанҷии ТАҲЛИЛГАР: агар `templateRegistryEntries` боз кӯр шавад, вай
+    // сифр сабт мебинад ва ин тест фавран сурх мешавад — на хомӯшона сабз.
+    const entries = templateRegistryEntries(templatesPy);
+    const expectedKeys = [
+      ...Object.keys(pythonClassConstantMap(templatesPy, "EmailTemplate")).map(
+        (name) => `EmailTemplate.${name}`,
+      ),
+      ...Object.keys(
+        pythonClassConstantMap(templatesPy, "MessageTemplate"),
+      ).map((name) => `MessageTemplate.${name}`),
+    ];
+    expect(expectedKeys.length).toBeGreaterThan(0);
+    expect([...entries.keys()].sort()).toEqual([...expectedKeys].sort());
+
+    // Ҳар сабт ҳар се забон дорад ва категорияи он аз `TemplateCategory` аст.
+    const categories = pythonClassConstants(templatesPy, "TemplateCategory");
+    const missing: string[] = [];
+    for (const [key, body] of entries) {
+      for (const locale of ["tg=", "ru=", "en="]) {
+        if (!body.includes(locale)) missing.push(`${key} → ${locale}`);
+      }
+      const category = /category=TemplateCategory\.([A-Z_0-9]+)/.exec(body);
+      // Пешфарзи `_template` `TRANSACTIONAL` аст — набудани сатр иҷозат дорад.
+      if (category !== null) {
+        expect(categories).toContain((category[1] ?? "").toLowerCase());
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it("префикси навъи огоҳинома ҳамон `BULK_TYPE_PREFIX` аст", () => {
-    const match = /BULK_TYPE_PREFIX:\s*Final\s*=\s*"([^"]*)"/.exec(servicesBulkPy);
+    const match = /BULK_TYPE_PREFIX:\s*Final\s*=\s*"([^"]*)"/.exec(
+      servicesBulkPy,
+    );
     expect(match?.[1]).toBe(MESSAGE_BULK_TYPE_PREFIX);
   });
 });
 
 describe("эълони оммавӣ · рафтори мизоҷ", () => {
-  const scope = { template_code: MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE, project: "prj-1" };
+  const scope = {
+    template_code: MESSAGE_ANNOUNCEMENT_TEMPLATE_CODE,
+    project: "prj-1",
+  };
 
   function bulkHttp(post: NotificationsHttp["post"]) {
     return createNotificationsApi({
       get: async <T>(): Promise<T> => ({}) as T,
-      getList: async <T>() => ({ count: 0, next: null, previous: null, results: [] as T[] }),
+      getList: async <T>() => ({
+        count: 0,
+        next: null,
+        previous: null,
+        results: [] as T[],
+      }),
       post,
       patch: async <T>(): Promise<T> => ({}) as T,
       del: async (): Promise<void> => undefined,
@@ -597,17 +721,19 @@ describe("эълони оммавӣ · рафтори мизоҷ", () => {
     // мизоҷ аст ва он бояд дар ҷои даъват намоён шавад, на ҳамчун 400-и сервер.
     const { calls, api } = stubHttp();
     await expect(api.bulk.execute("plan-1", "  ")).rejects.toBeInstanceOf(
-      MessageBulkKeyRequiredError
+      MessageBulkKeyRequiredError,
     );
     expect(calls).toEqual([]);
   });
 
   it("`execute` калидро ба худи даъвати HTTP медиҳад", async () => {
     const keys: Array<string | undefined> = [];
-    const api = bulkHttp(async <T>(_path: string, _body?: unknown, key?: string): Promise<T> => {
-      keys.push(key);
-      return {} as T;
-    });
+    const api = bulkHttp(
+      async <T>(_path: string, _body?: unknown, key?: string): Promise<T> => {
+        keys.push(key);
+        return {} as T;
+      },
+    );
     await api.bulk.execute("plan-1", "key-1");
     expect(keys).toEqual(["key-1"]);
   });
@@ -621,17 +747,28 @@ describe("эълони оммавӣ · рафтори мизоҷ", () => {
         request_id: "req-1",
       });
     expect(
-      readAllowedChoices(raise({ field: "roles", allowed: ["buyer", "co_buyer"] }), "roles")
+      readAllowedChoices(
+        raise({ field: "roles", allowed: ["buyer", "co_buyer"] }),
+        "roles",
+      ),
     ).toEqual(["buyer", "co_buyer"]);
     // Майдони ДИГАР, шакли рӯйхатӣ, массиви холӣ ва хатои ғайри-API — ҳама
     // `null`. Ҳар яке аз онҳо метавонист ба матритсаи ХАЁЛӢ табдил ёбад.
     expect(
-      readAllowedChoices(raise({ field: "link_statuses", allowed: ["a"] }), "roles")
+      readAllowedChoices(
+        raise({ field: "link_statuses", allowed: ["a"] }),
+        "roles",
+      ),
     ).toBeNull();
     expect(
-      readAllowedChoices(raise([{ field: "roles", code: "x", message: "y" }]), "roles")
+      readAllowedChoices(
+        raise([{ field: "roles", code: "x", message: "y" }]),
+        "roles",
+      ),
     ).toBeNull();
-    expect(readAllowedChoices(raise({ field: "roles", allowed: [] }), "roles")).toBeNull();
+    expect(
+      readAllowedChoices(raise({ field: "roles", allowed: [] }), "roles"),
+    ).toBeNull();
     expect(readAllowedChoices(new TypeError("network"), "roles")).toBeNull();
   });
 
@@ -651,17 +788,22 @@ describe("эълони оммавӣ · рафтори мизоҷ", () => {
       }),
     ];
     const bodies: unknown[] = [];
-    const api = bulkHttp(async <T>(_path: string, requestBody?: unknown): Promise<T> => {
-      bodies.push(requestBody);
-      throw raised.shift();
-    });
+    const api = bulkHttp(
+      async <T>(_path: string, requestBody?: unknown): Promise<T> => {
+        bodies.push(requestBody);
+        throw raised.shift();
+      },
+    );
     expect(await api.bulk.discoverChoices(scope)).toEqual({
       roles: ["buyer", "co_buyer"],
       link_statuses: ["active", "signed"],
     });
     // Дархости ДУЮМ нақшҳои кашфшударо мебарад — вагарна он боз ба ҳамон
     // дарвозаи `roles` мерасид ва `link_statuses`-ро ҳеҷ гоҳ намесанҷид.
-    expect(bodies[1]).toMatchObject({ roles: ["buyer", "co_buyer"], link_statuses: [] });
+    expect(bodies[1]).toMatchObject({
+      roles: ["buyer", "co_buyer"],
+      link_statuses: [],
+    });
   });
 
   it("агар сервер рӯйхатро надиҳад, кашф ХОЛӢ мемонад — ҳеҷ тахмин", async () => {
@@ -673,6 +815,91 @@ describe("эълони оммавӣ · рафтори мизоҷ", () => {
         request_id: "r1",
       });
     });
-    expect(await api.bulk.discoverChoices(scope)).toEqual({ roles: [], link_statuses: [] });
+    expect(await api.bulk.discoverChoices(scope)).toEqual({
+      roles: [],
+      link_statuses: [],
+    });
+  });
+});
+
+// =============================================================================
+// 8. Сарҳади ОММАВИИ бекоркунӣ (Phase 19)
+// =============================================================================
+//
+// *** ЧАРО ИН ДУ ФУНКСИЯ `ApiClient`-РО ИСТИФОДА НАМЕБАРАНД ***
+// Саҳифаи бекоркунӣ аз мактуб кушода мешавад ва браузер метавонад ҳисоби
+// корманди ДИГАРРО дошта бошад. Ҳар методи `ApiClient` токен ва
+// `X-Company-ID`-ро мебарад ва дар 401 занҷири `refresh`-ро оғоз мекунад —
+// яъне кушодани истиноди бегона метавонист сессияи корбарро бикушад.
+
+describe("бекоркунии обуна · сарҳади оммавӣ", () => {
+  function stubFetch(response: { ok: boolean; body: unknown }) {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return {
+        ok: response.ok,
+        json: async () => response.body,
+      } as Response;
+    }) as typeof globalThis.fetch;
+    return { calls, restore: () => (globalThis.fetch = original) };
+  }
+
+  it("тасдиқ `GET` мезанад ва токенро дар query мебарад", async () => {
+    const { calls, restore } = stubFetch({
+      ok: true,
+      body: { valid: true, unsubscribed: false },
+    });
+    try {
+      expect(await confirmMarketingUnsubscribe("tok en")).toEqual({
+        valid: true,
+        unsubscribed: false,
+      });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.url).toContain(
+        "/notifications/unsubscribe/?token=tok%20en",
+      );
+      expect(calls[0]?.init?.method ?? "GET").toBe("GET");
+    } finally {
+      restore();
+    }
+  });
+
+  it("амали воқеӣ `POST` аст ва токен дар БАДАН меравад", async () => {
+    const { calls, restore } = stubFetch({
+      ok: true,
+      body: { valid: true, unsubscribed: true },
+    });
+    try {
+      expect(await marketingUnsubscribe("abc")).toEqual({
+        valid: true,
+        unsubscribed: true,
+      });
+      expect(calls[0]?.init?.method).toBe("POST");
+      expect(calls[0]?.init?.body).toBe(JSON.stringify({ token: "abc" }));
+    } finally {
+      restore();
+    }
+  });
+
+  it("ҷавоби ғайри-JSON ҳамчун «токен кор намекунад» хонда мешавад", async () => {
+    // Саҳифаи хатои nginx ё proxy набояд саҳифаро бо истиснои хом бишиканад.
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      ({
+        ok: false,
+        json: async () => {
+          throw new Error("not json");
+        },
+      }) as unknown as Response) as typeof globalThis.fetch;
+    try {
+      expect(await confirmMarketingUnsubscribe("zzz")).toEqual({
+        valid: false,
+        unsubscribed: false,
+      });
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

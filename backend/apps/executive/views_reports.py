@@ -29,6 +29,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.audit import services as audit
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import require_feature_gate
 
 from . import services_reports as reports
 from .views_dashboard import EXECUTIVE_TAG, ExecutiveQueryParamsSerializer, _BaseExecutiveView
@@ -137,6 +139,22 @@ class ExecutiveReportDownloadView(_BaseExecutiveView):
         ],
         responses={(200, "text/csv"): bytes},
     )
+    # *** ЧАРО ДАР ИН ҶО ДАРВОЗАИ ДУЮМ ***
+    #
+    # Дарвозаи синф (`required_feature`) МОДУЛРО месанҷад. Худи СОДИРОТ бошад
+    # имконияти ҷудогонаи фурӯхташаванда аст: плани `starter` (490 сомонӣ) онро
+    # НАДОРАД, ва плани `professional` (1490 сомонӣ) маҳз бо ҷумлаи «Ҳамаи
+    # модулҳо, содирот ва таҳлили амиқ» фурӯхта мешавад.
+    #
+    # 【ЧЕНИ ВОҚЕӢ】`grep` дар тамоми `apps/`: `Feature.EXPORTS` ЯК истифода
+    # дошт ва он дар DOCSTRING-и намуна буд, на дарвозаи воқеӣ. Яъне ҳар
+    # ширкати `starter` ҳамаи ҳисоботро содир карда метавонист — ҳамон чизе,
+    # ки барои он 1000 сомонии иловагӣ талаб мешавад.
+    #
+    # Декоратори мавҷуда истифода мешавад, на дарвозаи нав: `RequiresFeature`
+    # як код мегирад ва ин ҷо ДУ лозим аст (модул ВА содирот). Тартиб дуруст
+    # аст — дарвозаи модул дар қабати DRF пештар кор мекунад.
+    @require_feature_gate(Feature.EXPORTS)
     def get(self, request: Request, slug: str) -> HttpResponse:
         spec = reports.resolve_report(slug)
         export_format = reports.resolve_format(request.query_params.get("format"))

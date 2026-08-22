@@ -7,6 +7,8 @@
 // сабт мекунад.
 
 import { createWarehouseApi, type WarehouseHttp } from "@buildhub/api-client";
+import { createProcurementApi } from "../../../../../../packages/api-client/src/procurement";
+import type { Supplier } from "@buildhub/types/src/procurement";
 import type {
   GoodsReceipt,
   GoodsReceiptLine,
@@ -77,13 +79,62 @@ export function createTestWarehouseHttp(
   };
 }
 
-/** `client`-и санҷишӣ бо домени анбор. */
+/** Роҳҳое, ки ҳалли ном мезанад (ғайр аз ҳуҷҷати худи тест). */
+export const LOOKUP_ROUTES = {
+  materials: "/warehouse/materials/",
+  units: "/warehouse/units/",
+  warehouses: "/warehouse/warehouses/",
+  suppliers: "/procurement/suppliers/",
+} as const;
+
+/**
+ * `client`-и санҷишӣ бо домени анбор ВА таъминот.
+ *
+ * *** ЧАРО `procurement` ҲАМ ***
+ * Саҳифаҳои қабул/бозгашт номи ТАЪМИНКУНАНДАро нишон медиҳанд ва он аз
+ * `client.procurement.suppliers` меояд (`useSupplierNameOptions`). Нақши
+ * `_WAREHOUSE_ROLE` `procurement.view`-ро дар бар мегирад, аз ин рӯ ин
+ * дархост дар маҳсулот низ иҷозат аст.
+ *
+ * Роҳҳои ҳалли ном ПЕШФАРЗ коркард мешаванд, то ҳар тест онҳоро такрор
+ * накунад; тест метавонад ҳамон роҳро бо `handlers` ИВАЗ кунад.
+ */
 export function makeWarehouseClient(handlers: Record<string, RouteHandler>): {
-  client: { warehouse: ReturnType<typeof createWarehouseApi> };
+  client: {
+    warehouse: ReturnType<typeof createWarehouseApi>;
+    procurement: ReturnType<typeof createProcurementApi>;
+  };
   http: TestWarehouseHttp;
 } {
-  const http = createTestWarehouseHttp(handlers);
-  return { client: { warehouse: createWarehouseApi(http.http) }, http };
+  const withLookups: Record<string, RouteHandler> = {
+    [LOOKUP_ROUTES.materials]: () => paginated([makeMaterial()]),
+    [LOOKUP_ROUTES.units]: () => paginated([makeUnit()]),
+    [LOOKUP_ROUTES.warehouses]: () => paginated([makeWarehouse()]),
+    [LOOKUP_ROUTES.suppliers]: () => paginated([makeTestSupplier()]),
+    ...handlers,
+  };
+  const http = createTestWarehouseHttp(withLookups);
+  return {
+    client: {
+      warehouse: createWarehouseApi(http.http),
+      procurement: createProcurementApi(http.http),
+    },
+    http,
+  };
+}
+
+/**
+ * Таъминкунандаи ҳадди ақал барои ҳалли ном — танҳо майдонҳое, ки UI мехонад.
+ * Фабрикаи пурраи `Supplier` дар модули таъминот аст; ин ҷо такрор кардани он
+ * вобастагии баръаксро месохт.
+ */
+export function makeTestSupplier(overrides: Partial<Supplier> = {}): Supplier {
+  return {
+    id: "sup-1",
+    display_name: "Ширкати «Сохтмон»",
+    legal_name: "ҶДММ «Сохтмон»",
+    ...overrides,
+  } as Supplier;
 }
 
 export function paginated<T>(results: T[], count = results.length): Paginated<T> {

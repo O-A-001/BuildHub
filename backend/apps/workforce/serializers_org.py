@@ -21,7 +21,10 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from apps.common import exceptions as err
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.procurement.models_suppliers import Supplier
 from apps.projects.models import Project
 
@@ -225,7 +228,9 @@ class WorkTeamSerializer(serializers.ModelSerializer):
 class WorkTeamWriteSerializer(serializers.ModelSerializer):
     """Сохтан/навсозӣ: ``leader`` ин ҷо НЕСТ — танҳо action-и set-leader."""
 
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
 
     class Meta:
         model = WorkTeam

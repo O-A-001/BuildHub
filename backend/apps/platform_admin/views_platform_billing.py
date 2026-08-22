@@ -55,6 +55,7 @@ from .serializers_platform_billing import (
     PlatformInvoiceCreateSerializer,
     PlatformInvoiceRowSerializer,
     PlatformPaymentCreateSerializer,
+    PlatformPaymentReasonSerializer,
     PlatformPaymentRowSerializer,
     PlatformReactivateSubscriptionSerializer,
     PlatformSubscriptionRowSerializer,
@@ -67,7 +68,10 @@ __all__ = [
     "PlatformInvoiceIssueView",
     "PlatformInvoiceListView",
     "PlatformInvoiceVoidView",
+    "PlatformPaymentConfirmView",
     "PlatformPaymentListView",
+    "PlatformPaymentRefundView",
+    "PlatformPaymentRejectView",
     "PlatformSubscriptionCancelView",
     "PlatformSubscriptionChangePlanView",
     "PlatformSubscriptionListView",
@@ -351,6 +355,97 @@ class PlatformPaymentListView(_BillingCollectionView):
         return Response(
             PlatformPaymentRowSerializer(billing.payment_rows([payment])[0]).data, status=201
         )
+
+
+def _payment_row(payment) -> dict:
+    """Сатр аз нав аз база хонда мешавад — ҳамон сабаби ``_invoice_row``.
+
+    ``confirm``/``refund`` ҳисобномаро аз нав мешуморанд ва ``received_at``-ро
+    мегузоранд; объекти дар хотира буда метавонад аз он қафо монад.
+    """
+    fresh = ops.get_payment_or_404(payment.pk)
+    return PlatformPaymentRowSerializer(billing.payment_rows([fresh])[0]).data
+
+
+class PlatformPaymentConfirmView(_BillingActionView):
+    """``POST …/payments/{id}/confirm/`` — ``pending`` → ``succeeded`` (P0-2).
+
+    *** ЧАРО ИН САРҲАД ТО ҲОЛ НАБУД ВА ЧАРО ИН МУҲИМ АСТ ***
+
+    ``services_billing.confirm_payment`` аз аввал тайёр буд ва docstring-и он
+    ошкоро менавишт, ки сарҳади он «ба ``apps/platform_admin`` тааллуқ дорад».
+    Он ҷо сохта нашуд — яъне муштарӣ боҷи бонкиро эълон карда метавонист, вале
+    ҳеҷ кас онро аз панел тасдиқ карда наметавонист. Дар як вақт занҷири
+    dunning ҳамон муштариро ба ``suspended`` мебурд.
+
+    *** ЧАРО БЕ ``@idempotent`` ***
+
+    Идемпотентӣ дар ХУДИ сервис аст ва он аз калиди HTTP қавитар мебошад:
+    ``confirm_payment`` сатрро бо ``select_for_update`` мегирад ва пардохти
+    аллакай ``succeeded``-ро БЕТАҒЙИР бармегардонад. Яъне зеркунии дукарата,
+    ду ҷадвали браузер ва такрори фармон — ҳама ҳамон як натиҷа медиҳанд, ҳатто
+    бе ҳеҷ сарлавҳа. Илова кардани ``@idempotent`` ин ҷо қабати дуюми
+    ҳимояро месохт, ки ба саволи дигар ҷавоб медиҳад (такрори ДАРХОСТ, на
+    такрори АМАЛ) ва оператореро, ки бе калид кор мекунад, беҳуда мебаст.
+    """
+
+    @extend_schema(tags=[PLATFORM_TAG], request=None, responses=PlatformPaymentRowSerializer)
+    def post(self, request, payment_id):
+        payment = ops.get_payment_or_404(payment_id)
+        result = ops.confirm_payment(payment, actor=request.user, request=request)
+        return Response(_payment_row(result))
+
+
+class PlatformPaymentRejectView(_BillingActionView):
+    """``POST …/payments/{id}/reject/`` — ``pending`` → ``failed``. Сабаб ҲАТМИСТ.
+
+    Эъломияи радшуда ҲАЗФ намешавад: ҳазф калиди такрорро
+    (``claim:<ҳисобнома>:<рақами боҷ>``) озод мекард ва ҳамон эъломияи
+    бардурӯғ метавонист беохир такрор шавад, бе ҳеҷ из.
+    """
+
+    @extend_schema(
+        tags=[PLATFORM_TAG],
+        request=PlatformPaymentReasonSerializer,
+        responses=PlatformPaymentRowSerializer,
+    )
+    def post(self, request, payment_id):
+        payload = PlatformPaymentReasonSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        payment = ops.get_payment_or_404(payment_id)
+        result = ops.reject_payment(
+            payment,
+            actor=request.user,
+            reason=payload.validated_data["reason"],
+            request=request,
+        )
+        return Response(_payment_row(result))
+
+
+class PlatformPaymentRefundView(_BillingActionView):
+    """``POST …/payments/{id}/refund/`` — ``succeeded`` → ``refunded``.
+
+    Танҳо баргардонидани ПУРРА (ниг. ``services_billing.refund_payment``:
+    гранулярия пардохт аст, на маблағ). Даъвати ВОҚЕИИ provider дарун аст ва
+    нокомии он тамоми амалро бекор мекунад.
+    """
+
+    @extend_schema(
+        tags=[PLATFORM_TAG],
+        request=PlatformPaymentReasonSerializer,
+        responses=PlatformPaymentRowSerializer,
+    )
+    def post(self, request, payment_id):
+        payload = PlatformPaymentReasonSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        payment = ops.get_payment_or_404(payment_id)
+        result = ops.refund_payment(
+            payment,
+            actor=request.user,
+            reason=payload.validated_data["reason"],
+            request=request,
+        )
+        return Response(_payment_row(result))
 
 
 class PlatformBillingSummaryView(_BillingReadView):

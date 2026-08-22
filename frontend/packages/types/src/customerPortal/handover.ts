@@ -20,7 +20,11 @@
 // Phase 5), `checked_by`/`staff` ва ҳар як `visibility`. Набудани ТИП роҳи
 // тасодуфан render карданро мебандад (§81).
 
-import type { DecimalString, ISODateTime, UUID } from "../index";
+import type { ISODateTime, UUID } from "../index";
+// ``warranty.ts`` ба ин файл вобастагӣ НАДОРАД (танҳо ба ``../index``),
+// бинобар ин ин самти import даврӣ намешавад — ҳамон қарори
+// ``models_handover.py`` дар backend.
+import type { WarrantyType } from "./warranty";
 
 // =============================================================================
 // Enum-ҳо — `models_handover.py`
@@ -285,12 +289,30 @@ export interface StaffHandoverChecklistItem {
   row_version: number;
 }
 
+/**
+ * Ҳолати ШАБЛОН нисбат ба як раванди супоридан.
+ *
+ * *** ЧАРО СЕ ҲОЛАТ, НА РӮЙХАТИ ХОЛӢ ***
+ * `missing` («шаблон умуман нест») ва `empty` («шаблон ҳаст, вале банд
+ * надорад») ҳарду `items: []` медиҳанд, вале ду камбудии ГУНОГУНанд ва ду
+ * амали гуногун мехоҳанд: аввалӣ — «шаблон созед», дуюмӣ — «ба шаблон банд
+ * илова кунед». Рӯйхати холии хомӯшона ҳарду сабабро пинҳон мекард.
+ */
+export type StaffHandoverTemplateState = "missing" | "empty" | "ready";
+
+export const STAFF_HANDOVER_TEMPLATE_STATES: readonly StaffHandoverTemplateState[] = [
+  "missing",
+  "empty",
+  "ready",
+] as const;
+
 /** Рӯйхати санҷиш — `HandoverChecklistSerializer.Meta.fields`. */
 export interface StaffHandoverChecklist {
   id: UUID;
   handover: UUID;
   template: UUID | null;
   template_name: string;
+  template_state: StaffHandoverTemplateState;
   completed_at: ISODateTime | null;
   items: StaffHandoverChecklistItem[];
   archived_at: ISODateTime | null;
@@ -303,11 +325,114 @@ export interface StaffHandoverChecklist {
  * Ҷавоби `GET …/checklist/`, вақте рӯйхат ҳанӯз сохта НАШУДААСТ.
  *
  * Backend дар ин ҳолат `{"detail": null, "items": []}` медиҳад, на 404: барои
- * корманд «рӯйхат ҳанӯз нест» ҳолати ОДДИИ кор аст, на хато.
+ * корманд «рӯйхат ҳанӯз нест» ҳолати ОДДИИ кор аст, на хато. `template_state`
+ * ПЕШАКӢ мегӯяд, ки пахши «Сохтан» чӣ медиҳад — вагарна корманд танҳо баъд аз
+ * сохтан мефаҳмид, ки рӯйхат холӣ мебарояд.
  */
 export interface StaffHandoverChecklistMissing {
   detail: null;
   items: never[];
+  template_state: StaffHandoverTemplateState;
+  template: UUID | null;
+  template_name: string;
+}
+
+// =============================================================================
+// Шаблони рӯйхати санҷиш — `/customers/handover-templates/`
+// =============================================================================
+
+/** Банди шаблон — `HandoverChecklistTemplateItemSerializer.Meta.fields`. */
+export interface StaffHandoverTemplateItem {
+  id: UUID;
+  template: UUID;
+  key: string;
+  title: string;
+  sort_order: number;
+  requires_reading: boolean;
+  archived_at: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  row_version: number;
+}
+
+/** Шаблон — `HandoverChecklistTemplateSerializer.Meta.fields`. */
+export interface StaffHandoverTemplate {
+  id: UUID;
+  name: string;
+  code: string;
+  description: string;
+  /** `null` = доираи ШИРКАТ; вагарна ТАНҲО ҳамин лоиҳа. */
+  project: UUID | null;
+  project_name: string;
+  is_default: boolean;
+  is_active: boolean;
+  items: StaffHandoverTemplateItem[];
+  items_count: number;
+  archived_at: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+  row_version: number;
+}
+
+export interface StaffHandoverTemplateCreateBody {
+  name: string;
+  code: string;
+  description?: string;
+  project?: UUID | null;
+  is_default?: boolean;
+  is_active?: boolean;
+}
+
+/** `PATCH` — ҳар майдон ихтиёрӣ; `expected_version` аз `http.withVersion`. */
+export interface StaffHandoverTemplateUpdateBody {
+  name?: string;
+  code?: string;
+  description?: string;
+  project?: UUID | null;
+  is_default?: boolean;
+  is_active?: boolean;
+}
+
+export interface StaffHandoverTemplateItemCreateBody {
+  template: UUID;
+  key: string;
+  title: string;
+  /** Бе қимат банд ба ОХИРи рӯйхат меафтад (қарори backend). */
+  sort_order?: number | null;
+  requires_reading?: boolean;
+}
+
+export interface StaffHandoverTemplateItemUpdateBody {
+  key?: string;
+  title?: string;
+  sort_order?: number;
+  requires_reading?: boolean;
+}
+
+/**
+ * Як сатри тартиб. `expected_version`-и ХУДИ банд ҳатмист — ҳамон қарордоди
+ * `public-floors/reorder`: тартиб додани рӯйхате, ки дар браузери дигар
+ * аллакай тағйир ёфтааст, 409 мегирад, на «кӣ охирин навишт, ҳамон ғолиб».
+ */
+export interface StaffHandoverTemplateReorderItem {
+  item: UUID;
+  sort_order: number;
+  expected_version: number;
+}
+
+export interface StaffHandoverTemplateReorderBody {
+  items: StaffHandoverTemplateReorderItem[];
+}
+
+/** Филтрҳои `GET /customers/handover-templates/`. */
+export interface StaffHandoverTemplateFilters {
+  project?: UUID;
+  is_active?: boolean;
+  is_default?: boolean;
+  search?: string;
+  ordering?: string;
+  page?: number;
+  page_size?: number;
 }
 
 /** Ҳарду шакли ҷавоби `checklist/` дар як тип. */
@@ -463,17 +588,50 @@ export interface StaffHandoverDocumentCreateBody {
   title?: string;
 }
 
-/** Сиёсати супоридани ширкат — `PortalHandoverPolicySerializer.Meta.fields`. */
+/**
+ * Сиёсати супоридани ширкат — `PortalHandoverPolicySerializer.Meta.fields`.
+ *
+ * *** ЧАРО `progress_threshold_percent` РАҚАМ АСТ, НА `DecimalString` ***
+ * Дар backend он `PositiveSmallIntegerField` аст (0..100 бо
+ * `CheckConstraint`), на `DecimalField`. То ин мавҷ ин интерфейс ҳеҷ
+ * даъваткунанда надошт (модел endpoint надошт) ва хатогии навъ нонамоён буд.
+ *
+ * *** ЧАРО ЧОР МАЙДОНИ КАФОЛАТ ИН ҶО ҲАСТАНД ***
+ * `PortalHandoverPolicy` ҳам дарвозаи супоридан ва ҳам давраи кафолати
+ * ХУДКОРро (`services_warranty.start_warranty_for_handover`) идора мекунад.
+ * Ҷудо кардани онҳо ба ду сохт маънои ду `PATCH`-и алоҳида ба ЯК сатрро дошт
+ * — яъне ду `row_version` барои як қулф.
+ */
 export interface StaffHandoverPolicy {
   id: UUID;
   payment_policy: HandoverPaymentPolicy;
-  progress_threshold_percent: DecimalString;
+  /** Фоизи БУТУН 0..100; `0` дарвозаи сохтмонро ПУРРА хомӯш мекунад. */
+  progress_threshold_percent: number;
   require_contract_documents: boolean;
   block_on_open_defects: boolean;
+  auto_start_warranty: boolean;
+  warranty_months: number;
+  warranty_type: WarrantyType;
+  warranty_terms: string;
   archived_at: ISODateTime | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;
   row_version: number;
+}
+
+/**
+ * Бадани `PATCH /customers/handover-policy/{id}/` — БЕ `expected_version`
+ * (онро `http.withVersion` илова мекунад, ҳамон қарордоди дигар mutation-ҳо).
+ */
+export interface StaffHandoverPolicyUpdateBody {
+  payment_policy?: HandoverPaymentPolicy;
+  progress_threshold_percent?: number;
+  require_contract_documents?: boolean;
+  block_on_open_defects?: boolean;
+  auto_start_warranty?: boolean;
+  warranty_months?: number;
+  warranty_type?: WarrantyType;
+  warranty_terms?: string;
 }
 
 /** Филтрҳои `GET /customers/handovers/`. */

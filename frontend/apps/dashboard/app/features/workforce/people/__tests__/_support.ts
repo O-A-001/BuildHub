@@ -9,15 +9,21 @@
 import { createWorkforceApi } from "../../../../../../../packages/api-client/src/workforce";
 import type { WorkforceHttp } from "../../../../../../../packages/api-client/src/workforce";
 import { ApiClientError } from "@buildhub/api-client";
+import type { QueryParams } from "../../../../../../../packages/api-client/src/index";
 import type {
   ApiError,
+  CertificationType,
+  PPERequirement,
   Paginated,
+  SafetyInduction,
+  SiteAccessRule,
   Trade,
   WorkTeam,
   WorkTeamMember,
   Worker,
   WorkerCertification,
   WorkerDocument,
+  WorkerDocumentType,
   WorkforceContractor,
 } from "@buildhub/types";
 
@@ -68,13 +74,54 @@ export function createTestWorkforceHttp(handlers: Record<string, RouteHandler>):
   };
 }
 
-/** `client`-и санҷишӣ бо домени workforce. */
+/**
+ * Роҳҳое, ки саҳифаҳои workspace-и ОДАМОН мезананд.
+ *
+ * Роҳи `/projects/` ба домени workforce тааллуқ надорад — он луғати Phase 1
+ * аст ва танҳо барои интихобкунандаи «лоиҳа» дар диалогҳо лозим меояд.
+ */
+export const PATHS = {
+  workers: "/workforce/workers/",
+  documents: "/workforce/worker-documents/",
+  documentTypes: "/workforce/worker-document-types/",
+  certifications: "/workforce/worker-certifications/",
+  certificationTypes: "/workforce/certification-types/",
+  inductions: "/workforce/safety-inductions/",
+  ppeRequirements: "/workforce/ppe-requirements/",
+  accessRules: "/workforce/site-access-rules/",
+  shiftTemplates: "/workforce/shift-templates/",
+  projects: "/projects/",
+} as const;
+
+/** Роҳи як action-и ҳуҷҷат (`verify`/`reject`/`revoke`). */
+export const documentAction = (id: string, action: string): string =>
+  `${PATHS.documents}${id}/${action}/`;
+
+/** Роҳи як сабти ҳуҷҷат (PATCH/DELETE). */
+export const documentDetail = (id: string): string => `${PATHS.documents}${id}/`;
+
+/**
+ * `client`-и санҷишӣ бо домени workforce.
+ *
+ * `projects` методи РЕШАГИИ `ApiClient` аст (на домени workforce), бинобар ин
+ * ин ҷо дастӣ ба ҳамон дарзи HTTP баста мешавад — ҳамин тавр роҳи воқеӣ ва
+ * параметрҳо низ сабт мешаванд.
+ */
 export function makeWorkforceClient(handlers: Record<string, RouteHandler>): {
-  client: { workforce: ReturnType<typeof createWorkforceApi> };
+  client: {
+    workforce: ReturnType<typeof createWorkforceApi>;
+    projects: (params?: QueryParams) => Promise<Paginated<unknown>>;
+  };
   http: TestWorkforceHttp;
 } {
   const http = createTestWorkforceHttp(handlers);
-  return { client: { workforce: createWorkforceApi(http.http) }, http };
+  return {
+    client: {
+      workforce: createWorkforceApi(http.http),
+      projects: (params?: QueryParams) => http.http.getList<unknown>(PATHS.projects, params),
+    },
+    http,
+  };
 }
 
 export function paginated<T>(results: T[], count = results.length): Paginated<T> {
@@ -252,6 +299,7 @@ export function makeDocument(overrides: Partial<WorkerDocument> = {}): WorkerDoc
     worker: "wrk-1",
     worker_display: "Салим Раҳимов",
     document_type: "dt-1",
+    document_type_name: "Шиноснома",
     document_number: "****1122",
     issued_date: "2025-01-01",
     expiry_date: "2026-08-20",
@@ -263,4 +311,81 @@ export function makeDocument(overrides: Partial<WorkerDocument> = {}): WorkerDoc
     verified_at: null,
     ...overrides,
   };
+}
+
+export function makeDocumentType(overrides: Partial<WorkerDocumentType> = {}): WorkerDocumentType {
+  return {
+    ...AUDIT,
+    id: "dt-1",
+    code: "PASSPORT",
+    name: "Шиноснома",
+    requires_expiry: true,
+    required_for_site_access: true,
+    ...overrides,
+  };
+}
+
+export function makeCertificationType(
+  overrides: Partial<CertificationType> = {}
+): CertificationType {
+  return {
+    ...AUDIT,
+    id: "ct-1",
+    code: "SAFETY-BASE",
+    name: "Бехатарии асосӣ",
+    requires_expiry: true,
+    validity_months: 12,
+    ...overrides,
+  };
+}
+
+/** Инструктаж — бо номҳои намоишӣ (serializer `worker_display`/`project_name`). */
+export function makeInduction(overrides: Partial<SafetyInduction> = {}): SafetyInduction {
+  return {
+    ...AUDIT,
+    id: "ind-1",
+    worker: "wrk-1",
+    worker_display: "Салим Раҳимов",
+    worker_number: "WRK-000001",
+    project: "prj-1",
+    project_name: "Бинои маъмурӣ",
+    induction_type: "site_induction",
+    completed_at: "2026-08-01T08:00:00Z",
+    expires_at: "2027-08-01T08:00:00Z",
+    trainer: "Ҷӯраев Н.",
+    evidence: null,
+    status: "valid",
+    ...overrides,
+  };
+}
+
+export function makePpeRequirement(overrides: Partial<PPERequirement> = {}): PPERequirement {
+  return {
+    ...AUDIT,
+    id: "ppe-1",
+    project: "prj-1",
+    project_name: "Бинои маъмурӣ",
+    item: "helmet",
+    is_mandatory: true,
+    ...overrides,
+  };
+}
+
+export function makeAccessRule(overrides: Partial<SiteAccessRule> = {}): SiteAccessRule {
+  return {
+    ...AUDIT,
+    id: "rule-1",
+    project: "prj-1",
+    project_name: "Бинои маъмурӣ",
+    require_active_assignment: true,
+    require_safety_induction: true,
+    required_certification_types: ["ct-1"],
+    required_document_types: ["dt-1"],
+    ...overrides,
+  };
+}
+
+/** Лоиҳаи Phase 1 — танҳо майдонҳое, ки интихобкунанда мехонад. */
+export function makeProject(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { id: "prj-1", name: "Бинои маъмурӣ", code: "PRJ-01", ...overrides };
 }

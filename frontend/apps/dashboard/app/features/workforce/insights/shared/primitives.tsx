@@ -67,7 +67,11 @@ export function WorkforceLoadingState({
 
 // --- ҳолати холӣ -------------------------------------------------------------
 
+/** `empty` — ҳанӯз сатре нест; `noResults` — филтр чизе нагузошт. */
+export type WorkforceEmptyVariant = "empty" | "noResults";
+
 export interface WorkforceEmptyStateProps {
+  variant?: WorkforceEmptyVariant;
   title?: string;
   hint?: string;
   action?: ReactNode;
@@ -76,6 +80,7 @@ export interface WorkforceEmptyStateProps {
 }
 
 export function WorkforceEmptyState({
+  variant = "empty",
   title,
   hint,
   action,
@@ -83,6 +88,12 @@ export function WorkforceEmptyState({
   style,
 }: WorkforceEmptyStateProps) {
   const { t } = useLocale();
+
+  const resolvedTitle =
+    title ?? t(variant === "noResults" ? "workforce.common.noResults" : "workforce.common.empty");
+  const resolvedHint =
+    hint ??
+    t(variant === "noResults" ? "workforce.common.noResultsHint" : "workforce.common.emptyHint");
 
   return (
     <div
@@ -104,10 +115,10 @@ export function WorkforceEmptyState({
           color: workforceColors.text,
         }}
       >
-        {title ?? t("workforce.common.empty")}
+        {resolvedTitle}
       </p>
       <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-        {hint ?? t("workforce.common.emptyHint")}
+        {resolvedHint}
       </p>
       {action ? (
         <div className="row" style={{ justifyContent: "center" }}>

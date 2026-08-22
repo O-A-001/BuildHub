@@ -28,13 +28,18 @@ import {
   isNotFoundError,
   panelStyle,
   procurementColors,
+  materialLabel,
+  nameResolver,
   procurementRoutes,
   rfqActionsFor,
   shortId,
+  supplierLabel,
   useProcurementError,
+  useProcurementMaterialOptions,
   useProcurementMutation,
   useRfq,
   useRfqQuotations,
+  useSupplierOptions,
 } from "../../../../features/procurement";
 
 /** Амалҳои RFQ: issue бе бадан; record-response бо интихоби таъминкунанда. */
@@ -51,6 +56,10 @@ function RfqActions({
   const { client, hasPermission } = useAuth();
   const errors = useProcurementError();
   const quotations = useRfqQuotations(rfq.id);
+  const suppliers = useSupplierOptions();
+
+  // Дар `<select>` номи таъминкунанда, на порчаи UUID.
+  const supplierName = nameResolver(suppliers.data?.results ?? [], supplierLabel);
 
   const [responseOpen, setResponseOpen] = useState(false);
   const [supplier, setSupplier] = useState("");
@@ -181,7 +190,7 @@ function RfqActions({
               <option value="">{t("procurement.common.none")}</option>
               {rfq.suppliers.map((invited) => (
                 <option key={invited.id} value={invited.supplier}>
-                  {shortId(invited.supplier)}
+                  {supplierName(invited.supplier)}
                 </option>
               ))}
             </select>
@@ -235,6 +244,11 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
   const errors = useProcurementError();
   const detail = useRfq(rfqId);
   const quotations = useRfqQuotations(rfqId);
+  const supplierOptions = useSupplierOptions();
+  const materialOptions = useProcurementMaterialOptions();
+
+  const detailSupplierName = nameResolver(supplierOptions.data?.results ?? [], supplierLabel);
+  const detailMaterialName = nameResolver(materialOptions.data?.results ?? [], materialLabel);
 
   const rfq = detail.data;
 
@@ -258,7 +272,7 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
     {
       key: "material",
       header: t("procurement.requests.line.material"),
-      render: (row: RfqLine) => shortId(row.material),
+      render: (row: RfqLine) => detailMaterialName(row.material),
     },
     {
       key: "quantity",
@@ -278,7 +292,7 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
     {
       key: "supplier",
       header: t("procurement.quotations.field.supplier"),
-      render: (row: RfqSupplier) => shortId(row.supplier),
+      render: (row: RfqSupplier) => detailSupplierName(row.supplier),
     },
     {
       key: "invited_at",

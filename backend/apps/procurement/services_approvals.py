@@ -100,8 +100,30 @@ def resolve_policy(
     )
 
 
-def ensure_decision_guards(document: Any, approver_membership, *, on_behalf_of=None) -> None:
+def ensure_decision_guards(
+    document: Any, approver_membership, *, on_behalf_of=None, settings_row=None
+) -> None:
     """Санҷишҳои ҳатмии ҲАР қарор: узвият фаъол, ҳам-tenant, худ-тасдиқ.
+
+    【``settings_row`` — КАМБУДИЕ, КИ ИН МЕБАНДАД】
+    Ин функсия аз ЧОР домен даъват мешавад (молия, таъминот, сохтмон, портал),
+    вале ҳамеша ``ProcurementSettings.self_approval_allowed``-ро мехонд.
+    ``FinanceSettings.self_approval_allowed`` вуҷуд дорад, дар
+    ``/finance/settings/`` намоён ва ТАҲРИРШАВАНДА аст — ва ҳеҷ ҷо хонда
+    намешуд.
+
+    Дар системаи зинда ин дуҷониба исбот шуд (соҳиб = муаллифи ҳисобнома):
+
+        finance=false, procurement=true  → POST /finance/invoices/{id}/approve/ → 200 approved
+        procurement=false                → ҳамон занҷир → 422 self_approval_forbidden
+
+    Яъне ҳар ширкате, ки худтасдиқкуниро барои харидҳои хурд мекушояд,
+    БЕХАБАР ҳамон дарвозаро дар МОЛИЯ низ мекушояд — ҳисобнома, шартнома,
+    смета ва фармони тағйирот. Ин шакли хатарноки нокомист: ду танзимоти
+    мустақил дар UI, як рафтор дар амал.
+
+    Ҳоло даъваткунанда сатри танзимоти ХУДРО медиҳад. Набудани сатр ҳамон
+    маънои сахтгиронаро дорад: худтасдиқкунӣ МАНЪ.
 
     【ЧАРО ҶУДО】ин guard-ҳо бояд ҳатто вақте иҷро шаванд, ки сиёсат мувофиқ
     наомадааст (маблағ аз ``min_amount`` паст, сиёсат ғайрифаъол ё умуман
@@ -136,7 +158,8 @@ def ensure_decision_guards(document: Any, approver_membership, *, on_behalf_of=N
                 details={"reason": "self", "delegator_id": str(on_behalf_of.pk)}
             )
     approver = approver_membership.user
-    settings_row = get_settings(approver_membership.company)
+    if settings_row is None:
+        settings_row = get_settings(approver_membership.company)
     self_approval_allowed = bool(settings_row and settings_row.self_approval_allowed)
     author_id = getattr(document, "created_by_id", None)
     if not self_approval_allowed and author_id is not None:

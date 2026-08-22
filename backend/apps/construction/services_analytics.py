@@ -95,6 +95,8 @@ from django.db.models import (
 )
 from django.utils import timezone
 
+from apps.permissions.services import authz
+
 from .models import ConstructionProjectSettings, ConstructionStatusHistory, WorkBreakdownNode
 from .models_daily import (
     DailyReportEquipmentEntry,
@@ -355,6 +357,12 @@ class AnalyticsQuery:
     manager_id: Any | None = None
     status: str = ""
     severity: str = ""
+    #: *** ``project_id`` ВА ``project_scope`` ДУ ЧИЗИ ГУНОГУНАНД ***
+    #: ``project_id`` — ФИЛТРи ихтиёрии корбар (``?project=``).
+    #: ``project_scope`` — ДОИРАи авторизатсия аз ``authz.project_scope_ids``:
+    #: ``None`` = тамоми ширкат, ``tuple`` = маҳз ҳамин лоиҳаҳо, ``()`` = ҲЕҶ
+    #: лоиҳа (ҷамъбандии СИФР, на «филтр нест»).
+    project_scope: tuple[Any, ...] | None = None
 
 
 def subtree_prefix(node: WorkBreakdownNode) -> str:
@@ -375,6 +383,7 @@ def build_query(
     manager: Any = None,
     status: str = "",
     severity: str = "",
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     """``AnalyticsQuery`` месозад ва тирезаи вақтро як бор ҳисоб мекунад.
 
@@ -405,6 +414,7 @@ def build_query(
         manager_id=getattr(manager, "pk", manager),
         status=status or "",
         severity=severity or "",
+        project_scope=project_scope,
     )
 
 
@@ -501,7 +511,21 @@ def _severity_filter(query: AnalyticsQuery, subject: str, field: str = "severity
 
 
 def _project_filter(query: AnalyticsQuery, field: str = "project_id") -> Q:
-    return Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    """Филтри ``?project=`` ВА доираи авторизатсия дар ЯК шарт.
+
+    *** ЧАРО ҲАМАИ ПУРСИШҲО МАҲЗ АЗ ИН ҶО МЕГУЗАРАНД ***
+
+    Ин ягона ҷоест, ки дар ин модул лоиҳа маҳдуд мешавад: ҳар ``_*_q`` (вазифа,
+    marra, ҳисоботи рӯзона, санҷиш, нуқс, ҳуҷҷат, сурат, сертификат, timeline)
+    онро даъват мекунад, ва ҳар ҷадвали ФАРЗАНД тавассути ``base.values("pk")``
+    -и волиди аллакай филтршуда меравад. То даме ки ҳамин тавр аст, «FILTER
+    FIRST → THEN AGGREGATE» на қоидаи иродавӣ, балки хосияти сохторист.
+
+    ``project_scope``-и ``()`` ба ``field__in=[]`` мубаддал мешавад — сифр
+    сатр. Ин ҚАСДАН ``Q()``-и холӣ НЕСТ (ниг. ``authz.project_scope_q``).
+    """
+    condition = Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    return condition & authz.project_scope_q(query.project_scope, field)
 
 
 def _building_filter(query: AnalyticsQuery, field: str = "location__building_id") -> Q:
@@ -521,9 +545,12 @@ def _task_q(query: AnalyticsQuery) -> Q:
 def _schedule_entry_q(query: AnalyticsQuery) -> Q:
     """Сатри ҷадвал: лоиҳа аз ``schedule__project``; ``building``/``manager``/
     ``status``/``severity`` дар ин модел вуҷуд надоранд."""
+    # Сатри ҷадвал майдони ``project`` НАДОРАД — лоиҳа аз ``schedule`` меояд.
+    # Бинобар ин доира низ бо ҳамон роҳ гузошта мешавад, вагарна ин ЯГОНА
+    # субъекти домен буд, ки аз ``_project_filter`` намегузашт ва мудири як
+    # лоиҳа ҷадвали тамоми ширкатро дар analytics мешумурд.
     condition = Q(schedule__deleted_at__isnull=True)
-    if query.project_id is not None:
-        condition &= Q(schedule__project_id=query.project_id)
+    condition &= _project_filter(query, "schedule__project_id")
     condition &= _wbs_filters(query, "node")
     return condition
 
@@ -1601,10 +1628,17 @@ def summary_cache_key(query: AnalyticsQuery) -> str:
     майдони ``cached`` ошкор мегардад. ``today`` бошад ҳатман дохил мешавад:
     рақамҳои «мӯҳлат гузашт» аз он вобастаанд ва нимишаб бояд калиди нав диҳад.
     """
+    # *** ДОИРА ҲАТМАН ДАР КАЛИД АСТ ***
+    # Бе он кэши портфели СОҲИБ ба мудири лоиҳа дода мешуд: ҳарду ҳамон
+    # ``company_id`` ва ҳамон филтрҳо доранд ва фарқашон ТАНҲО доира аст.
+    scope = (
+        "all" if query.project_scope is None else ",".join(sorted(map(str, query.project_scope)))
+    )
     fingerprint = json.dumps(
         {
             "version": SUMMARY_CACHE_VERSION,
             "today": query.today.isoformat(),
+            "scope": scope,
             "date_from": query.date_from.isoformat() if query.date_from else None,
             "date_to": query.date_to.isoformat() if query.date_to else None,
             **filters_echo(query),

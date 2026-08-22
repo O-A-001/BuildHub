@@ -5,7 +5,11 @@
 #   RUN_MIGRATIONS=1      run `migrate` before starting (backend service only; workers set 0)
 #   RUN_MIGRATIONS=plan   print the pending plan and START ANYWAY — `migrate` is a
 #                         separate, human-driven deploy step (see below)
-#   SEED_ON_START=1       run idempotent `seed_foundation` (permissions/roles only; never --demo)
+#   BOOTSTRAP_ON_START=1  run idempotent `bootstrap_buildhub` (system foundation data:
+#                         permissions, system roles, plan catalogue when empty). NEVER demo.
+#                         Default 1 — a fresh install must accept a signup without a manual step.
+#   SEED_ON_START=1       legacy: `seed_foundation` only (permissions/roles). Kept for
+#                         existing deployments; `bootstrap_buildhub` is a superset.
 #   COLLECTSTATIC=1       run `collectstatic --noinput` (production/static-serving setups)
 #   DB_WAIT_RETRIES=60    max DB connection attempts (2s apart) before failing
 #   MIGRATE_LOCK_TIMEOUT=600  seconds to wait for the advisory lock before failing
@@ -13,6 +17,7 @@ set -euo pipefail
 
 RUN_MIGRATIONS="${RUN_MIGRATIONS:-0}"
 SEED_ON_START="${SEED_ON_START:-0}"
+BOOTSTRAP_ON_START="${BOOTSTRAP_ON_START:-1}"
 COLLECTSTATIC="${COLLECTSTATIC:-0}"
 DB_WAIT_RETRIES="${DB_WAIT_RETRIES:-60}"
 MIGRATE_LOCK_TIMEOUT="${MIGRATE_LOCK_TIMEOUT:-600}"
@@ -115,6 +120,30 @@ sys.exit(rc)
 PY
 fi
 
+# *** ЧАРО BOOTSTRAP ПЕШФАРЗ ФАЪОЛ АСТ ВА НОКОМИИ ОН ФОҶИА АСТ ***
+#
+# `migrate` танҳо СХЕМАро месозад. Дар стеки production-монанди воқеӣ чен шуд:
+# пас аз он `permissions=0 · roles=0 · plans=0`, ва `POST /api/v1/signup/`
+# ҷавоби `422 signup_plan_invalid` медиҳад — яъне ҳеҷ ширкат сабти ном шуда
+# наметавонад ва ҳеҷ корбар ҳеҷ иҷозат надорад.
+#
+# `SEED_ON_START` пешфарз `0` буд ва дар истеҳсол низ `0` мемонад, пас насби
+# нав хомӯшона ба ҳолати кор накардан меомад ва ҳеҷ чиз инро намегуфт.
+#
+# Баръакси seed-и кӯҳна ин ҷо `|| echo` НЕСТ: маълумоти асосии набуда хатои
+# ниҳонӣ месозад, ки ҳамчун «саҳифаи вуруд кор намекунад» зоҳир мешавад.
+# Беҳтар аст контейнер фавран биафтад ва сабабро бигӯяд.
+#
+# Фармон идемпотентӣ аст ва каталоги планро танҳо ҳангоми ХОЛӢ будан пур
+# мекунад — нархи дастии истеҳсол ҳеҷ гоҳ бознависӣ намешавад.
+if [ "$BOOTSTRAP_ON_START" = "1" ]; then
+  echo "[entrypoint] bootstrapping system foundation (idempotent, no demo)..."
+  python manage.py bootstrap_buildhub
+fi
+
+# Мероси мутобиқат: насбҳои мавҷуда метавонанд ҳанӯз `SEED_ON_START=1` дошта
+# бошанд. `bootstrap_buildhub` зермаҷмӯаи онро дар бар мегирад, пас такрор
+# зараре надорад ва идемпотентӣ аст.
 if [ "$SEED_ON_START" = "1" ]; then
   echo "[entrypoint] seeding foundation (idempotent, no demo)..."
   python manage.py seed_foundation || echo "[entrypoint] seed skipped/failed (non-fatal)"

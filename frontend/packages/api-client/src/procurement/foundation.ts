@@ -60,8 +60,8 @@ export function createApprovalPoliciesApi(http: ProcurementHttp) {
       return http.get<ApprovalPolicy>(`${POLICIES}${id}/`);
     },
 
-    create(body: ApprovalPolicyCreateBody): Promise<ApprovalPolicy> {
-      return http.post<ApprovalPolicy>(POLICIES, body);
+    create(body: ApprovalPolicyCreateBody, idempotencyKey?: string): Promise<ApprovalPolicy> {
+      return http.post<ApprovalPolicy>(POLICIES, body, idempotencyKey);
     },
 
     /** `steps` занҷири ПУРРАИ навро иваз мекунад, на patch-и қадам. */

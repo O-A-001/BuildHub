@@ -19,7 +19,10 @@ from typing import Any
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.construction.models import ConstructionTask
 from apps.projects.models import Project
 from apps.warehouse.models import Material, UnitOfMeasure, Warehouse
@@ -70,9 +73,15 @@ class ProcurementTransitionSerializer(serializers.Serializer):
 class MaterialRequirementSerializer(serializers.ModelSerializer):
     material = TenantPrimaryKeyRelatedField(Material)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
-    task = TenantPrimaryKeyRelatedField(ConstructionTask, required=False, allow_null=True)
-    preferred_warehouse = TenantPrimaryKeyRelatedField(Warehouse, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
+    task = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", required=False, allow_null=True
+    )
+    preferred_warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True, required=False, allow_null=True
+    )
     quantity = serializers.DecimalField(**_QTY_KWARGS)
 
     class Meta:
@@ -101,10 +110,18 @@ class MaterialRequirementSerializer(serializers.ModelSerializer):
 class PurchaseRequestLineSerializer(serializers.ModelSerializer):
     """Сатри PR барои viewset-и сатрҳо (CRUD-и мустақил)."""
 
-    request = TenantPrimaryKeyRelatedField(PurchaseRequest)
+    request = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseRequest, project_field="project_id", nullable=True
+    )
     material = TenantPrimaryKeyRelatedField(Material)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
-    requirement = TenantPrimaryKeyRelatedField(MaterialRequirement, required=False, allow_null=True)
+    requirement = ProjectScopedPrimaryKeyRelatedField(
+        MaterialRequirement,
+        project_field="project_id",
+        nullable=True,
+        required=False,
+        allow_null=True,
+    )
     quantity = serializers.DecimalField(**_QTY_KWARGS)
     estimated_price = serializers.DecimalField(
         max_digits=14,
@@ -144,14 +161,22 @@ class PurchaseRequestLineNestedSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )
-    requirement = TenantPrimaryKeyRelatedField(MaterialRequirement, required=False, allow_null=True)
+    requirement = ProjectScopedPrimaryKeyRelatedField(
+        MaterialRequirement,
+        project_field="project_id",
+        nullable=True,
+        required=False,
+        allow_null=True,
+    )
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=512)
 
 
 class PurchaseRequestCreateSerializer(serializers.Serializer):
     """Create: сатрҳо nested; number/status/total аз сервер."""
 
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
     required_date = serializers.DateField()
     priority = serializers.ChoiceField(
         choices=RequirementPriority.choices, default=RequirementPriority.NORMAL
@@ -162,7 +187,9 @@ class PurchaseRequestCreateSerializer(serializers.Serializer):
 class PurchaseRequestUpdateSerializer(serializers.ModelSerializer):
     """Таҳрири header дар draft/rejected — сатрҳо viewset-и худро доранд."""
 
-    project = TenantPrimaryKeyRelatedField(Project, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
 
     class Meta:
         model = PurchaseRequest
@@ -221,8 +248,12 @@ class RFQLineNestedSerializer(serializers.Serializer):
     material = TenantPrimaryKeyRelatedField(Material)
     quantity = serializers.DecimalField(**_QTY_KWARGS)
     unit = TenantPrimaryKeyRelatedField(UnitOfMeasure)
-    source_request_line = TenantPrimaryKeyRelatedField(
-        PurchaseRequestLine, required=False, allow_null=True
+    source_request_line = ProjectScopedPrimaryKeyRelatedField(
+        PurchaseRequestLine,
+        project_field="request__project_id",
+        nullable=True,
+        required=False,
+        allow_null=True,
     )
 
 
@@ -232,8 +263,17 @@ class RFQCreateSerializer(serializers.Serializer):
     currency = serializers.RegexField(**_CURRENCY_KWARGS)
     response_deadline = serializers.DateField(required=False, allow_null=True)
     terms = serializers.CharField(required=False, allow_blank=True, default="")
-    lines = RFQLineNestedSerializer(many=True, required=False, default=list)
-    suppliers = TenantPrimaryKeyRelatedField(Supplier, many=True, required=False, default=list)
+    # 【ЧАРО ҲАТМӢ ВА НОХОЛӢ】`RFQViewSet.http_method_names` `patch` НАДОРАД ва
+    # ҳеҷ сарҳади «сатр илова кун» вуҷуд надорад — сохтан ЯГОНА лаҳзаест, ки
+    # сатр ва таъминкунанда дода мешавад. Вақте инҳо ихтиёрӣ буданд,
+    # `POST /procurement/rfqs/ {}` HTTP 201 медод ва объекти МУРДА месохт:
+    # `issue_rfq` онро абадан бо `lines_and_suppliers_required` рад мекард ва
+    # роҳи пур кардан набуд. Ягона чораи корбар ҳазф ва аз нав сохтан буд.
+    #
+    # Дарвоза дар `issue` дуруст аст ва бетағйир мемонад; ин ҷо танҳо гузоштани
+    # объекте манъ мешавад, ки ҳеҷ гоҳ ба он дарвоза расида наметавонад.
+    lines = RFQLineNestedSerializer(many=True, allow_empty=False)
+    suppliers = TenantPrimaryKeyRelatedField(Supplier, many=True, allow_empty=False)
 
 
 class RFQSerializer(serializers.ModelSerializer):
@@ -278,7 +318,9 @@ class RFQAwardSerializer(serializers.Serializer):
     """Award: интихоби ОДАМ — рӯйхати сатрҳои нархнома + анбори PO."""
 
     expected_version = serializers.IntegerField(min_value=0)
-    warehouse = TenantPrimaryKeyRelatedField(Warehouse)
+    warehouse = ProjectScopedPrimaryKeyRelatedField(
+        Warehouse, project_field="project_id", nullable=True
+    )
     selections = RFQAwardSelectionSerializer(many=True)
 
 

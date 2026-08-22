@@ -789,7 +789,7 @@ def _planned_by_period(project, periods: list[str]) -> dict[str, Decimal]:
     """
     company = project.company
     window = set(periods)
-    totals: dict[str, Decimal] = {key: _ZERO for key in periods}
+    totals: dict[str, Decimal] = dict.fromkeys(periods, _ZERO)
 
     milestones = (
         ContractMilestone.objects.for_company(company)
@@ -826,7 +826,7 @@ def _actual_paid_by_period(project, periods: list[str]) -> dict[str, Decimal]:
     СОФИ манфӣ дошта бошад — ва маҳз ҳамин ҳақиқат аст.
     """
     company = project.company
-    totals: dict[str, Decimal] = {key: _ZERO for key in periods}
+    totals: dict[str, Decimal] = dict.fromkeys(periods, _ZERO)
     if not periods:
         return totals
     start, _ = period_bounds(periods[0])
@@ -858,7 +858,7 @@ def _forecast_by_period(remaining: Decimal, periods: list[str]) -> dict[str, Dec
     маҳз ба рақами аслӣ баробар мешавад.
     """
     count = len(periods)
-    totals: dict[str, Decimal] = {key: _ZERO for key in periods}
+    totals: dict[str, Decimal] = dict.fromkeys(periods, _ZERO)
     if count == 0 or remaining <= _ZERO:
         return totals
     share = to_money(remaining / count)

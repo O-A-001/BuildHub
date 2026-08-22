@@ -361,6 +361,29 @@ def env(make_company, make_user, auth_client):
     inspector = make_user(f"inspector{_next()}@example.com")
     _member_with_permissions(company, inspector, FULL_CODES)
 
+    # *** ЧАРО ТАЪИНОТИ ЛОИҲА ЛОЗИМ АСТ ***
+    # ``FULL_CODES`` ҳамаи иҷозатҳои НУҚСро медиҳад, вале ``project.view_all``-ро
+    # НЕ — ва аз лаҳзаи ба кор даромадани доираи ЛОИҲА корбари бе
+    # ``ConstructionRoleAssignment`` доираи ``()`` мегирад, яъне ҳар нуқс
+    # барояш 404 мешавад. Ин fixture ЯГОНА лоиҳа дорад ва саволи ҳамаи
+    # тестҳояш «оё ИҶОЗАТ ҳаст?» мебошад, на «оё лоиҳа аз они ӯст?» —
+    # бинобар ин ҳарду корбар ба ҳамон лоиҳа таъин мешаванд ва доира ҳеҷ
+    # чизро пинҳон намекунад.
+    #
+    # *** ЧАРО МАҲЗ ``FOREMAN`` ВА ``SAFETY_OFFICER`` ***
+    # Огоҳиномаи нуқси КРИТИКӢ маҳз ба се нақш меравад: ``PROJECT_MANAGER``,
+    # ``SITE_MANAGER``, ``QUALITY_INSPECTOR``. Агар доира бо яке аз онҳо
+    # кушода мешуд, ҳар тести огоҳинома як гирандаи ИЛОВАГӢ мегирифт ва
+    # рақамҳои он бе ҳеҷ алоқа ба ин тағйирот меларзиданд. Ду нақши берун аз
+    # он рӯйхат доираро мекушоянд ва ба ҳисоби огоҳинома ҳеҷ дахл надоранд.
+    for user, role in (
+        (foreman, ConstructionRoleAssignment.Role.FOREMAN),
+        (inspector, ConstructionRoleAssignment.Role.SAFETY_OFFICER),
+    ):
+        ConstructionRoleAssignment.objects.create(
+            company=company, project=project, user=user, role=role
+        )
+
     return SimpleNamespace(
         company=company,
         owner=owner,
@@ -862,6 +885,15 @@ def test_reject_requires_approve_permission(env, make_user, auth_client):
     defect = _defect(env.company, env.project, env.location, env.foreman)
     worker = make_user(f"worker{_next()}@example.com")
     _member_with_permissions(env.company, worker, WORKER_CODES)
+    # ``WORKER_CODES`` иҷозати амали ``status``-ро медиҳад, бинобар ин дархост
+    # то ``get_object`` мерасад — ва бе таъиноти лоиҳа он ҷо 404 мешуд. Тест
+    # маҳз дарвозаи ``approve``-ро месанҷад, на доираро.
+    ConstructionRoleAssignment.objects.create(
+        company=env.company,
+        project=env.project,
+        user=worker,
+        role=ConstructionRoleAssignment.Role.CONTRACTOR,
+    )
     response = auth_client(worker, env.company).post(
         f"{URL}{defect.pk}/status/",
         {
@@ -1390,6 +1422,87 @@ def test_critical_defect_notifies_project_roles(env):
     )
     assert notifications.count() == 1
     assert notifications.first().recipient_id == env.inspector.pk
+
+
+def test_critical_defect_notifies_each_role_holder_exactly_once(
+    env, django_capture_on_commit_callbacks
+):
+    """ЯК нуқси критикӣ → ба ҳар нақшдор ДАҚИҚАН ЯК огоҳинома.
+
+    Сохтани нуқс ду роҳи мустақилро медавонд: ``notify_critical_defect``
+    (мустақим, навъи ``construction.defect.critical``) ва қубури рӯйдод
+    (``emit_defect`` → ``construction.defect.created``). Барои нуқси КРИТИКӢ
+    ҳарду рӯйхати гиранда АЙНАН як буданд — ``PROJECT_MANAGER``,
+    ``SITE_MANAGER``, ``QUALITY_INSPECTOR`` ва иҷрокунанда — бинобар ин мудири
+    лоиҳа ду сатри огоҳинома ва ду мактуб мегирифт.
+
+    ``django_capture_on_commit_callbacks(execute=True)`` ҲАТМӢ аст: бе он
+    қубури рӯйдод дар тести транзаксионӣ умуман намедавад ва тест роҳи ДУЮМро
+    намедид.
+    """
+    ConstructionRoleAssignment.objects.create(
+        company=env.company,
+        project=env.project,
+        user=env.inspector,
+        role=ConstructionRoleAssignment.Role.PROJECT_MANAGER,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        _defect(
+            env.company,
+            env.project,
+            env.location,
+            env.foreman,
+            title="Сутун меларзад",
+            severity=DefectSeverity.CRITICAL,
+        )
+
+    rows = Notification.objects.filter(recipient=env.inspector, company=env.company)
+    assert rows.count() == 1, [(row.type, row.title) for row in rows]
+    # Маҳз паёми БАЛАНД мемонад, на «Нуқси нав»-и умумӣ.
+    assert rows.first().type == services.CRITICAL_NOTIFICATION_TYPE
+
+
+def test_critical_defect_never_reaches_a_user_outside_the_company(
+    env, make_user, django_capture_on_commit_callbacks
+):
+    """Огоҳиномаи нуқси критикӣ аз дарвозаи УЗВИЯТ мегузарад.
+
+    【КАМБУДИИ ВОҚЕӢ, КИ ИН ТЕСТ МЕБАНДАД】
+    `notify_critical_defect` гирандагонро бо пурсиши ХОМИ
+    `User.objects.filter(pk__in=…)` мегирифт — бе ҳеҷ пайванд ба `Membership`
+    ва бе санҷиши `is_active`. Роҳи ҚУБУР ҳамон рӯйхатро аз `resolve_users`
+    мегузаронад, ва docstring-и худи он сабабро ошкоро мегӯяд: майдонҳои ба
+    монанди `assigned_to` дар сатҳи БАЗА ба tenant баста НЕСТАНД.
+
+    Яъне як объект ду роҳ дошт ва ҳар яке сиёсати ДИГАРИ бехатарӣ — сатри
+    вайроншуда ё воридоти нодуруст метавонист огоҳиномаи нуқси критикии як
+    ширкатро ба корбари ширкати БЕГОНА расонад.
+    """
+    outsider = make_user()
+
+    # Таъиноти нақш бо корбари БЕГОНА: дар сатҳи база ҳеҷ чиз онро манъ
+    # намекунад — маҳз ҳамин ҳолати «сатри вайроншуда».
+    ConstructionRoleAssignment.objects.create(
+        company=env.company,
+        project=env.project,
+        user=outsider,
+        role=ConstructionRoleAssignment.Role.PROJECT_MANAGER,
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        _defect(
+            env.company,
+            env.project,
+            env.location,
+            env.foreman,
+            title="Девор дарз бардошт",
+            severity=DefectSeverity.CRITICAL,
+        )
+
+    assert not Notification.objects.filter(
+        recipient=outsider
+    ).exists(), "огоҳиномаи нуқси критикӣ ба корбари берун аз ширкат расид"
 
 
 def test_non_critical_defect_sends_no_notification(env):

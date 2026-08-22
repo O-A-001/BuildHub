@@ -25,13 +25,14 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe, safe_json
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_estimate
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_estimate import Estimate, EstimateItem, EstimateSection
 from .serializers_budget import ProjectBudgetSerializer
 from .serializers_estimate import (
@@ -66,9 +67,13 @@ _ESTIMATE_CRUD: dict[str, str] = {
 }
 
 
-class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Смета/BOQ: CRUD, lifecycle, муқоиса ва табдил ба буҷети draft."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         Estimate.objects.select_related("project", "prepared_by", "reviewed_by", "approved_by")
         .prefetch_related("items", "sections")
@@ -80,6 +85,10 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "kind", "currency", "version"]
     search_fields = ["number", "name"]
     ordering_fields = ["number", "version", "status", "total", "created_at"]
@@ -128,7 +137,7 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(estimate))
+        rendered = json_safe(self._render(estimate))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -270,15 +279,19 @@ class EstimateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelVi
                 name=payload.validated_data.get("name", ""),
                 request=request,
             )
-            data = safe_json(
+            data = json_safe(
                 ProjectBudgetSerializer(budget, context=self.get_serializer_context()).data
             )
         return Response(data, status=201)
 
 
-class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateSectionViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Бахшҳои смета — CRUD-и оддии versioned бо дарвозаи таҳриршавандагӣ."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "estimate__project_id"
     queryset = EstimateSection.objects.select_related("estimate").all()
     serializer_class = EstimateSectionSerializer
     detail_serializer_class = EstimateSectionSerializer
@@ -286,6 +299,10 @@ class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["estimate"]
     search_fields = ["code", "name"]
     ordering_fields = ["sort_order", "code", "created_at"]
@@ -334,9 +351,13 @@ class EstimateSectionViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class EstimateItemViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои смета — ҳар mutation сарлавҳаро қулф ва ``total``-ро аз нав ҳисоб мекунад."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "estimate__project_id"
     queryset = EstimateItem.objects.select_related(
         "estimate", "section", "cost_code", "building", "wbs_node"
     ).all()
@@ -346,6 +367,10 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["estimate", "section", "cost_code", "building", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["sort_order", "amount", "created_at"]
@@ -373,7 +398,7 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             item = services_estimate.add_item(estimate, actor=request.user, **data)
             services_estimate.recalc(estimate)
             self._record("created", item, new=safe_json(self._render(item)), severity="notice")
-            rendered = safe_json(self._render(item))
+            rendered = json_safe(self._render(item))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -394,7 +419,7 @@ class EstimateItemViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mod
             services_estimate.recalc(estimate)
             item.refresh_from_db()
             self._record("updated", item, old=before, new=safe_json(self._render(item)))
-            rendered = safe_json(self._render(item))
+            rendered = json_safe(self._render(item))
         return Response(rendered)
 
     @extend_schema(tags=["finance-estimates"], responses={204: None})

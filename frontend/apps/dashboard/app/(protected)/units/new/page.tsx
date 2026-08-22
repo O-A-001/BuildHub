@@ -42,7 +42,7 @@ export default function NewUnitPage() {
         <h1>{t("dialog.createUnitTitle")}</h1>
         <Link href="/units">{t("units.common.backToList")}</Link>
       </div>
-      {error && <div className="error">{error}</div>}
+      {error && <div role="alert" className="error">{error}</div>}
       <UnitForm
         mode="create"
         busy={busy}

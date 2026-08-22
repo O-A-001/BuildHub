@@ -1,15 +1,21 @@
 "use client";
 
 // Рӯйхати фармоишҳои харид — ҷамъҳо аз сервер, филтрҳо дар URL.
+//
+// Сутуни «Таъминкунанда» НОМ нишон медиҳад: `PurchaseOrderSerializer` танҳо
+// UUID медиҳад, аз ин рӯ ном аз рӯйхати таъминкунандагон ҳал мешавад
+// (`shortId` танҳо fallback аст, вақте сабт дар рӯйхат нест).
 
 import Link from "next/link";
 import {
   PURCHASE_ORDER_STATUSES,
   type PurchaseOrder,
 } from "@buildhub/types/src/procurement";
+import { useAuth } from "@buildhub/auth";
 import { useLocale } from "../../../locale";
 import {
   PROCUREMENT_NAMESPACES,
+  PROCUREMENT_PERMISSIONS,
   ProcurementEmptyState,
   ProcurementErrorState,
   ProcurementField,
@@ -21,17 +27,26 @@ import {
   ProcurementTable,
   controlStyle,
   dateText,
+  nameResolver,
+  procurementColors,
   procurementRoutes,
   shortId,
+  supplierLabel,
   useOrderList,
   useProcurementError,
+  useSupplierOptions,
   type ProcurementColumn,
 } from "../../../features/procurement";
 
 function OrdersContent() {
   const { t } = useLocale();
+  const { hasPermission } = useAuth();
   const errors = useProcurementError();
   const list = useOrderList();
+  const supplierOptions = useSupplierOptions();
+
+  const canCreate = hasPermission(PROCUREMENT_PERMISSIONS.manage);
+  const supplierName = nameResolver(supplierOptions.data?.results ?? [], supplierLabel);
 
   const columns: ReadonlyArray<ProcurementColumn<PurchaseOrder>> = [
     {
@@ -59,7 +74,7 @@ function OrdersContent() {
       hideOnMobile: true,
       render: (row) => (
         <Link href={procurementRoutes.supplier(row.supplier)} className="bhp-focusable">
-          {shortId(row.supplier)}
+          {supplierName(row.supplier)}
         </Link>
       ),
     },
@@ -86,6 +101,24 @@ function OrdersContent() {
           { label: t("procurement.common.moduleTitle"), href: procurementRoutes.home },
           { label: t("procurement.orders.title") },
         ]}
+        actions={
+          canCreate ? (
+            <Link
+              href={procurementRoutes.orderNew}
+              className="bhp-focusable"
+              style={{
+                padding: "8px 16px",
+                borderRadius: 8,
+                background: procurementColors.accent,
+                color: "#fff",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              {t("procurement.orders.createTitle")}
+            </Link>
+          ) : null
+        }
       />
 
       <ProcurementFilters

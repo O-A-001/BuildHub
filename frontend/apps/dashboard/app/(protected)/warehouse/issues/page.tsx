@@ -27,7 +27,9 @@ import {
   WAREHOUSE_NAMESPACES,
   WAREHOUSE_PERMISSIONS,
   dateText,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -37,6 +39,10 @@ function IssuesContent() {
   const errors = useWarehouseError();
   const list = useIssueList();
   const warehouses = useWarehouseOptions();
+
+  // Ном ба ҷои порчаи UUID. `project` ҳанӯз ID мемонад — модули анбор рӯйхати
+  // лоиҳаҳоро бор намекунад (ниг. ҳисобот, вобастагӣ ба backend).
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   const canIssue = hasPermission(WAREHOUSE_PERMISSIONS.issue);
 
@@ -61,7 +67,7 @@ function IssuesContent() {
       key: "warehouse",
       header: t("warehouse.issues.field.warehouse"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "project",

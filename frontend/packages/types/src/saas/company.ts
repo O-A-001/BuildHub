@@ -121,6 +121,61 @@ export interface InvitationCreateBody {
   ttl_hours?: number;
 }
 
+/**
+ * `POST /api/v1/invitations/accept/` — `InvitationAcceptSerializer`.
+ *
+ * *** ЧАРО ИН БАДАН САРҲАДИ ОММАВИСТ ***
+ * `InvitationAcceptView` `authentication_classes = []` ва `AllowAny` дорад:
+ * даъватшуда ҳанӯз ҳеҷ ҳисоб надорад ва ҳеҷ сессия карда наметавонад. Аз ин
+ * рӯ мизоҷ онро бо `postPublic` мефиристад — бе `Authorization`, бе
+ * `X-Company-ID` ва бе refresh-и худкори 401.
+ *
+ * *** ЧАРО `password` ИХТИЁРИСТ ***
+ * `accept_invitation` корбарро аз рӯи `email`/`phone`-и даъватнома меҷӯяд.
+ * Агар ҳисоб АЛЛАКАЙ бошад, парол ва ном УМУМАН истифода намешаванд —
+ * узвияти нав ба ҳамон ҳисоб илова мешавад ва пароли ҷории он бетағйир
+ * мемонад. Парол танҳо ҳангоми сохтани ҳисоби НАВ маъно дорад.
+ */
+export interface InvitationAcceptBody {
+  /** Токени хом аз линки мактуб (`?token=…`). */
+  token: string;
+  first_name?: string;
+  last_name?: string;
+  password?: string;
+}
+
+/**
+ * Ҷавоби `201`-и қабул — `InvitationAcceptView.post`.
+ *
+ * Ҳеҷ токени сессия ин ҷо нест: қабул ҳисобро месозад, вале ворид НАМЕКУНАД.
+ * Корбар пас аз он ошкоро ба саҳифаи вуруд меравад — ҳамон қарордоди
+ * `PasswordResetConfirmView`.
+ */
+export interface InvitationAcceptResponse {
+  membership_id: UUID;
+  company_id: UUID;
+}
+
+/**
+ * Ду коде, ки саҳифаи қабул бояд ҶУДО фаҳмонад — блоки `# invitations`-и
+ * `backend/apps/common/api/errors.py`.
+ *
+ * Фарқ барои корбар ҳалкунанда аст ва аз матни умумӣ гирифта намешавад:
+ *
+ *   * `invitation_invalid` (400) — токени бегона ё даъвати БЕКОРШУДА. Роҳи
+ *     ягона: аз ширкат даъвати НАВ пурсидан;
+ *   * `invitation_expired` (409) — токен дуруст буд, вале мӯҳлаташ гузашт.
+ *     Ҳамон роҳ, вале матн бояд бигӯяд, ки гуноҳи корбар нест.
+ *
+ * Ҳолати «аллакай қабулшуда» коди хато НАДОРАД: сервер идемпотентӣ ҳамон
+ * узвиятро бо `201` бармегардонад (`accept_invitation`), бинобар ин UI онро
+ * ҳамчун муваффақият мебинад — маҳз он чи корбар интизор аст, вақте линкро
+ * дубора мекушояд.
+ */
+export const INVITATION_ERROR_CODES = ["invitation_invalid", "invitation_expired"] as const;
+
+export type InvitationErrorCode = (typeof INVITATION_ERROR_CODES)[number];
+
 /** `POST /api/v1/memberships/{id}/roles/` — `AssignRolesSerializer`. */
 export interface AssignRolesBody {
   /** `allow_empty=False` — рӯйхати холӣ 400 мегирад. */

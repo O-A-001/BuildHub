@@ -153,35 +153,37 @@ function ProjectsList() {
       {loading ? (
         <Loading />
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.name")}</th>
-              <th>{t("field.code")}</th>
-              <th>{t("field.type")}</th>
-              <th>{t("field.city")}</th>
-              <th>{t("field.status")}</th>
-              <th>{t("count.buildings")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((project) => (
-              <tr key={project.id}>
-                <td>
-                  <Link href={`/projects/${project.id}`}>{project.name}</Link>
-                </td>
-                <td>{project.code}</td>
-                <td>{t(`projectType.${project.project_type}`)}</td>
-                <td>{project.city || "—"}</td>
-                <td>
-                  <StatusBadge kind="project" status={project.status} />
-                </td>
-                <td>{formatDecimal(locale, String(project.buildings_count), 0)}</td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("field.name")}</th>
+                <th>{t("field.code")}</th>
+                <th>{t("field.type")}</th>
+                <th>{t("field.city")}</th>
+                <th>{t("field.status")}</th>
+                <th>{t("count.buildings")}</th>
               </tr>
-            ))}
-            {rows.length === 0 && <TableEmpty colSpan={6} />}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((project) => (
+                <tr key={project.id}>
+                  <td>
+                    <Link href={`/projects/${project.id}`}>{project.name}</Link>
+                  </td>
+                  <td>{project.code}</td>
+                  <td>{t(`projectType.${project.project_type}`)}</td>
+                  <td>{project.city || "—"}</td>
+                  <td>
+                    <StatusBadge kind="project" status={project.status} />
+                  </td>
+                  <td>{formatDecimal(locale, String(project.buildings_count), 0)}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && <TableEmpty colSpan={6} />}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Pagination

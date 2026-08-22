@@ -27,6 +27,13 @@ export const team: PlatformNamespace = {
 
     "platform.team.form.title": "Додани ҳақи платформа",
     "platform.team.form.userId": "Корбар (UUID)",
+    // *** ЧАРО ИН ЯГОНА МАЙДОНИ ДАСТИИ БОҚИМОНДА АСТ ***
+    // Backend ҳеҷ endpoint-и ҷустуҷӯи корбари ГЛОБАЛӢ надорад: `/memberships/`
+    // дар доираи як tenant кор мекунад ва консол tenant надорад. Интихобгар
+    // сохтан маънои дархости номавҷудро медошт. Матн ошкоро мегӯяд, ки рамзро
+    // аз куҷо гирифтан мумкин аст.
+    "platform.team.form.userIdHint":
+      "Рамзро аз бахши «Корбарон»-и саҳифаи ширкат нусхабардорӣ кунед.",
     "platform.team.form.role": "Нақш",
     "platform.team.form.note": "Эзоҳ",
     "platform.team.form.submit": "Додан",
@@ -49,7 +56,8 @@ export const team: PlatformNamespace = {
     "platform.audit.column.reason": "Сабаб",
     "platform.audit.filter.action": "Амал",
     "platform.audit.filter.severity": "Дараҷа",
-    "platform.audit.filter.company": "Ширкат (UUID)",
+    // Интихобгар шуд — оператор дигар UUID-ро дастӣ намедарорад.
+    "platform.audit.filter.company": "Ширкат",
     "platform.audit.noCompany": "Бе ширкат",
 
     "platform.auditSource.platform": "Консоли платформа",
@@ -76,6 +84,8 @@ export const team: PlatformNamespace = {
 
     "platform.team.form.title": "Выдать право платформы",
     "platform.team.form.userId": "Пользователь (UUID)",
+    "platform.team.form.userIdHint":
+      "Скопируйте идентификатор из вкладки «Пользователи» на странице компании.",
     "platform.team.form.role": "Роль",
     "platform.team.form.note": "Заметка",
     "platform.team.form.submit": "Выдать",
@@ -97,7 +107,7 @@ export const team: PlatformNamespace = {
     "platform.audit.column.reason": "Причина",
     "platform.audit.filter.action": "Действие",
     "platform.audit.filter.severity": "Уровень",
-    "platform.audit.filter.company": "Компания (UUID)",
+    "platform.audit.filter.company": "Компания",
     "platform.audit.noCompany": "Без компании",
 
     "platform.auditSource.platform": "Консоль платформы",
@@ -124,6 +134,8 @@ export const team: PlatformNamespace = {
 
     "platform.team.form.title": "Grant a platform right",
     "platform.team.form.userId": "User (UUID)",
+    "platform.team.form.userIdHint":
+      "Copy the id from the Users tab on the company page.",
     "platform.team.form.role": "Role",
     "platform.team.form.note": "Note",
     "platform.team.form.submit": "Grant",
@@ -145,7 +157,7 @@ export const team: PlatformNamespace = {
     "platform.audit.column.reason": "Reason",
     "platform.audit.filter.action": "Action",
     "platform.audit.filter.severity": "Severity",
-    "platform.audit.filter.company": "Company (UUID)",
+    "platform.audit.filter.company": "Company",
     "platform.audit.noCompany": "No company",
 
     "platform.auditSource.platform": "Platform console",

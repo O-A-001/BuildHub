@@ -37,14 +37,16 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_cost
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_cost import CostAllocation, CostTransfer, ProjectCostTransaction
 from .serializers_cost import (
     CostAllocateSerializer,
@@ -80,10 +82,12 @@ _COST_CRUD_PERMISSIONS: dict[str, str] = {
 
 
 class ProjectCostTransactionViewSet(
-    AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
 ):
     """Ledger-и хароҷот: CRUD-и ``pending`` + ``post``/``reverse``/``allocations``."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         ProjectCostTransaction.objects.select_related(
             "project", "cost_code", "category", "wbs_node", "building", "reversed_by"
@@ -97,6 +101,10 @@ class ProjectCostTransactionViewSet(
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = [
         "project",
         "cost_code",
@@ -148,7 +156,7 @@ class ProjectCostTransactionViewSet(
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(txn))
+        rendered = json_safe(self._render(txn))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -170,7 +178,7 @@ class ProjectCostTransactionViewSet(
             request=request,
             **write.validated_data,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(tags=["finance-costs"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -221,7 +229,7 @@ class ProjectCostTransactionViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(posted)))
+        return Response(json_safe(self._render(posted)))
 
     @extend_schema(
         tags=["finance-costs"],
@@ -244,7 +252,7 @@ class ProjectCostTransactionViewSet(
             request=request,
         )
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "reversal": self._render(reversal),
                     "transaction": self._render(
@@ -282,7 +290,7 @@ class ProjectCostTransactionViewSet(
             request=request,
         )
         fresh = services_cost.load_transaction(request.company, txn.pk)
-        return Response(safe_json(self._render(fresh)), status=201)
+        return Response(json_safe(self._render(fresh)), status=201)
 
     @extend_schema(tags=["finance-costs"], responses=None)
     @action(detail=False, methods=["get"])
@@ -298,12 +306,22 @@ class ProjectCostTransactionViewSet(
         project = Project.objects.for_company(request.company).filter(pk=project_id).first()
         if project is None:
             raise err.FinanceWrongTenant()
-        return Response(safe_json(services_cost.project_cost_summary(project)))
+        # ``detail=False`` аст ва бинобар ин ``get_queryset`` ба он ҲЕҶ
+        # даст намерасонад: лоиҳа рост аз параметр меояд. Бе ин санҷиш
+        # ҳамон холигоҳе мемонд, ки дар analytics буд — рақамҳои лоиҳаи
+        # бегона бо ЯК параметр.
+        if not authz.project_in_scope(getattr(request, "membership", None), project.pk):
+            raise err.FinanceWrongTenant()
+        return Response(json_safe(services_cost.project_cost_summary(project)))
 
 
-class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class CostAllocationViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Реестри тақсимҳо: mutation танҳо то пости транзаксия (гейт дар service)."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "transaction__project_id"
     queryset = CostAllocation.objects.select_related(
         "transaction", "cost_code", "wbs_node", "building", "task"
     ).all()
@@ -314,6 +332,10 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _COST_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["transaction", "cost_code", "wbs_node", "building", "task"]
     ordering_fields = ["amount", "created_at"]
     ordering = ["created_at"]
@@ -342,7 +364,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             membership=request.membership,
             request=request,
         )
-        rendered = safe_json(self._render(created[0]))
+        rendered = json_safe(self._render(created[0]))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -363,7 +385,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
             request=request,
             **write.validated_data,
         )
-        return Response(safe_json(self._render(updated)))
+        return Response(json_safe(self._render(updated)))
 
     @extend_schema(tags=["finance-costs"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -381,6 +403,7 @@ class CostAllocationViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.M
 
 class CostTransferViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
@@ -395,6 +418,8 @@ class CostTransferViewSet(
     мешавад — ҳамон мантиқи сторно.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = CostTransfer.objects.select_related(
         "project",
         "from_cost_code",
@@ -420,6 +445,10 @@ class CostTransferViewSet(
         "apply": MANAGE_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["project", "status", "from_cost_code", "to_cost_code", "currency"]
     search_fields = ["reason"]
     ordering_fields = ["transfer_date", "amount", "status", "created_at"]
@@ -448,7 +477,7 @@ class CostTransferViewSet(
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(transfer))
+        rendered = json_safe(self._render(transfer))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -466,7 +495,7 @@ class CostTransferViewSet(
             reason=payload.validated_data.get("reason", ""),
             request=request,
         )
-        return Response(safe_json(self._render(approved)))
+        return Response(json_safe(self._render(approved)))
 
     @extend_schema(
         tags=["finance-costs"], request=CostVersionSerializer, responses=CostTransferSerializer
@@ -484,4 +513,4 @@ class CostTransferViewSet(
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(self._render(applied)))
+        return Response(json_safe(self._render(applied)))

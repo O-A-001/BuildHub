@@ -68,6 +68,7 @@ from apps.notifications.templates import (
     MessageTemplate,
     TemplateCategory,
     TemplateDefinition,
+    TemplateText,
 )
 from apps.portal.models_customer import CustomerProfile, PortalStatus
 from apps.portal.models_property import CustomerProperty, PropertyLinkStatus, PropertyRole
@@ -101,10 +102,17 @@ class Contact:
 
 @pytest.fixture
 def marketing_template(monkeypatch):
+    # ``texts`` -и локалдор — ҳамон шакли реестри воқеӣ. Ин ҷо ҳар се забон
+    # гузошта мешавад, ҳарчанд тест матнро намесанҷад: қолаби нопурра занҷири
+    # fallback-ро фаъол мекард ва нокомии эҳтимолии ин файл ба ҷои сабаби худ
+    # ба «тарҷума нест» ишора мекард.
     definition = TemplateDefinition(
         code=MARKETING_CODE,
-        subject="Таклифи тобистона",
-        body="Матни кампания.",
+        texts={
+            "tg": TemplateText("Таклифи тобистона", "Матни кампания."),
+            "ru": TemplateText("Летнее предложение", "Текст кампании."),
+            "en": TemplateText("Summer offer", "Campaign text."),
+        },
         channels=(ChannelCode.EMAIL,),
         category=TemplateCategory.MARKETING,
     )

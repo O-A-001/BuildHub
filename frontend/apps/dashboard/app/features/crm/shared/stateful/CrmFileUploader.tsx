@@ -498,7 +498,7 @@ export function CrmFileUploader({
             checked={confidential}
             disabled={disabled || busy}
             onChange={(event) => setConfidential(event.target.checked)}
-            style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+            style={{ padding: 0, margin: 0 }}
           />
           <span>{t("crm.files.markConfidential")}</span>
         </label>

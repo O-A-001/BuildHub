@@ -4,6 +4,24 @@ Every bulk op is all-or-nothing on commit: if any item fails validation nothing
 is written and per-item errors are returned. Preview runs the same validation
 without persisting. A configurable cap (INVENTORY_BULK_LIMIT, default 1000)
 guards against runaway batches -> 422 bulk_limit_exceeded.
+
+*** ДОИРАИ ЛОИҲА — ЧАРО ПАРАМЕТРИ ОШКОР ***
+
+``UnitViewSet`` ``ProjectScopedViewSetMixin`` дорад, вале он танҳо ба
+``get_queryset()`` таъсир мекунад. Амали ``@action(detail=False)`` ба
+``get_object()`` намерасад ва то ин ислоҳ ин ҷо ``Unit.objects.for_company()``-и
+хom истифода мешуд — яъне муҳандиси ба ЯК лоиҳа таъиншуда воҳиди лоиҳаи
+БЕГОНАРО (ки ``GET`` барояш 404 медод) бо ``bulk-update`` тағйир дода
+метавонист::
+
+    GET   /units/<воҳиди бегона>/ -> 404
+    POST  /units/bulk-update/ {"unit_ids": [<ҳамон>], …} -> {"updated": 1}
+
+Аз ин рӯ ҳар ду сервис ``project_scope``-ро ҲАТМӢ мегиранд: ``None`` = бе
+маҳдудият (соҳиб/директор/муҳосиб), ``tuple`` = МАҲЗ ҳамин лоиҳаҳо (метавонад
+холӣ бошад — он гоҳ ҳеҷ сатр). Пешфарз ҚАСДАН нест: даъватгари нав маҷбур аст
+доираро ошкоро нишон диҳад, вагарна ``TypeError`` мегирад — на дарвозаи
+хомӯшона кушода.
 """
 
 from __future__ import annotations
@@ -44,8 +62,31 @@ def _limit() -> int:
     return int(getattr(settings, "INVENTORY_BULK_LIMIT", 1000))
 
 
-def bulk_create_units(company, *, building_id, defaults, items, context, actor, commit):
+#: Роҳи лоиҳа дар ``Unit``. АЙНАН ҳамон роҳест, ки
+#: ``UnitViewSet.project_scope_field`` барои ХОНДАН истифода мебарад — ва маҳз
+#: аз ``building`` меравад, на аз сутуни денормализатсияшудаи ``Unit.project``.
+UNIT_PROJECT_PATH = "building__project_id"
+#: Роҳи лоиҳа дар ``Building`` — ҳамон ``BuildingViewSet.project_scope_field``.
+BUILDING_PROJECT_PATH = "project_id"
+
+
+def scoped_units(company, project_scope):
+    """``Unit``-и ҳамин ширкат ВА ҳамин доираи лоиҳа."""
+    from apps.permissions.services import authz
+
+    from .models import Unit
+
+    return Unit.objects.for_company(company).filter(
+        authz.project_scope_q(project_scope, UNIT_PROJECT_PATH)
+    )
+
+
+def bulk_create_units(
+    company, *, building_id, defaults, items, context, actor, commit, project_scope
+):
     """Validate (and optionally create) a batch of units under one building."""
+    from apps.permissions.services import authz
+
     from .models import Building
     from .serializers import UnitWriteSerializer
 
@@ -54,7 +95,14 @@ def bulk_create_units(company, *, building_id, defaults, items, context, actor, 
 
     base_defaults = dict(defaults or {})
     if building_id:
-        building = Building.objects.for_company(company).filter(pk=building_id).first()
+        # Бинои берун аз доира АЗ ҚУЕРYSET меафтад ва ҳамон **404**-ро мегирад,
+        # ки ``GET /buildings/<id>/`` медиҳад — мавҷудият фош намешавад.
+        building = (
+            Building.objects.for_company(company)
+            .filter(authz.project_scope_q(project_scope, BUILDING_PROJECT_PATH))
+            .filter(pk=building_id)
+            .first()
+        )
         if building is None:
             raise err.NotFound()
         base_defaults.setdefault("building", str(building.id))
@@ -178,6 +226,7 @@ def bulk_update_units(
     commit,
     allow_status,
     allow_price,
+    project_scope,
     has_permission=None,
 ):
     """Apply a uniform change to a scoped set of units (preview or commit)."""
@@ -201,7 +250,11 @@ def bulk_update_units(
     if price_change and not allow_price:
         raise err.PermissionDenied(details={"required_permission": "unit.change_price"})
 
-    qs = Unit.objects.for_company(company).exclude(status=Unit.Status.ARCHIVED)
+    # ДОИРА ПЕШ аз ҳама чиз: ҳам ``unit_ids``, ҳам ``filters`` аз ҳамин
+    # queryset-и танг мебароянд, бинобар ин ҳеҷ роҳи гардиш нест. ID-и берун аз
+    # доира ва ID-и тамоман набуда ЯК натиҷа медиҳанд (``matched: 0``) — ҳамон
+    # рафторе, ки ``for_company`` барои ширкати бегона дорад.
+    qs = scoped_units(company, project_scope).exclude(status=Unit.Status.ARCHIVED)
     if unit_ids:
         qs = qs.filter(id__in=unit_ids)
     elif filters:

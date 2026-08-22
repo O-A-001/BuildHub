@@ -24,10 +24,25 @@ def _extract_request_meta(request) -> dict:
     }
 
 
+def _column_length(name: str) -> int:
+    """Дарозии сутунро аз ХУДИ модел мегирад.
+
+    ``_meta.get_field`` иттиҳодияеро бармегардонад, ки дар он ``ForeignObjectRel``
+    ва ``GenericForeignKey`` ``max_length`` НАДОРАНД. Ин ҷо ҳамаи номҳо
+    ``CharField``-анд, вале назораткунандаи навъҳо инро дида наметавонад —
+    бинобар ин санҷиш ошкор аст ва ҳангоми ба навъи дигар табдил ёфтани
+    майдон ХАТОГИИ БАЛАНД медиҳад, на буриши хомӯш ба қимати тасодуфӣ.
+    """
+    length = getattr(AuditEvent._meta.get_field(name), "max_length", None)
+    if not isinstance(length, int):
+        raise TypeError(f"AuditEvent.{name} ҳадди дарозӣ надорад")
+    return length
+
+
 #: Ҳадди дарозии майдонҳои матнии `AuditEvent`, ки аз ХУДИ модел гирифта
 #: мешавад — то рақами сахтнавишта ҳангоми тағйири миграция кӯҳна нашавад.
 _MAX_LENGTHS: dict[str, int] = {
-    name: AuditEvent._meta.get_field(name).max_length
+    name: _column_length(name)
     for name in ("action", "category", "entity_type", "entity_id", "entity_label", "actor_role")
 }
 

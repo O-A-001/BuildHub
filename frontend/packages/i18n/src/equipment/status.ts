@@ -58,6 +58,15 @@ export const status: EquipmentNamespace = {
     "equipment.documentKind.inspection": "Санҷиш",
     "equipment.documentKind.insurance": "Суғурта",
     "equipment.documentKind.service_report": "Ҳисоботи хизматрасонӣ",
+
+    // --- EquipmentDowntimeAttachment.Kind ва EquipmentMeterReading.Source ---
+    // Ду enum-и охирини домен, ки ярлык надоштанд. `usage_log`
+    // барои корбар маънои муҳим дорад: нишондодро одам навиштааст ё
+    // система аз журнали кор гирифт — аз ин бовари рақам вобаста аст.
+    "equipment.downtimeAttachmentKind.breakdown": "Акси вайронӣ",
+    "equipment.downtimeAttachmentKind.repair": "Акси таъмир",
+    "equipment.meterSource.manual": "Дастӣ",
+    "equipment.meterSource.usage_log": "Аз журнали кор",
   },
 
   ru: {
@@ -113,6 +122,11 @@ export const status: EquipmentNamespace = {
     "equipment.documentKind.inspection": "Осмотр",
     "equipment.documentKind.insurance": "Страховка",
     "equipment.documentKind.service_report": "Отчёт об обслуживании",
+
+    "equipment.downtimeAttachmentKind.breakdown": "Фото поломки",
+    "equipment.downtimeAttachmentKind.repair": "Фото ремонта",
+    "equipment.meterSource.manual": "Вручную",
+    "equipment.meterSource.usage_log": "Из журнала работы",
   },
 
   en: {
@@ -168,5 +182,10 @@ export const status: EquipmentNamespace = {
     "equipment.documentKind.inspection": "Inspection",
     "equipment.documentKind.insurance": "Insurance",
     "equipment.documentKind.service_report": "Service report",
+
+    "equipment.downtimeAttachmentKind.breakdown": "Breakdown photo",
+    "equipment.downtimeAttachmentKind.repair": "Repair photo",
+    "equipment.meterSource.manual": "Manual entry",
+    "equipment.meterSource.usage_log": "From usage log",
   },
 };

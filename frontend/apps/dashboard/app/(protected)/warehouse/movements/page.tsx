@@ -26,7 +26,9 @@ import {
   MOVEMENT_ORDERING_OPTIONS,
   WAREHOUSE_NAMESPACES,
   dateText,
+  nameResolver,
   shortId,
+  warehouseLabel,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
@@ -35,6 +37,8 @@ function MovementsContent() {
   const errors = useWarehouseError();
   const list = useMovementList();
   const warehouses = useWarehouseOptions();
+
+  const warehouseName = nameResolver(warehouses.data?.results ?? [], warehouseLabel);
 
   const columns: ReadonlyArray<WarehouseColumn<StockMovement>> = [
     {
@@ -69,7 +73,7 @@ function MovementsContent() {
       key: "warehouse",
       header: t("warehouse.stock.movement.warehouse"),
       hideOnMobile: true,
-      render: (row) => <code>{shortId(row.warehouse)}</code>,
+      render: (row) => warehouseName(row.warehouse),
     },
     {
       key: "lines",

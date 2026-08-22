@@ -21,7 +21,7 @@
                               i18n, auth, permissions, ui  Mailpit (почта)
 ```
 
-**Modular monolith:** як лоиҳаи Django бо 20 app. App-ҳо тавассути сервисҳо
+**Modular monolith:** як лоиҳаи Django бо **29 app**. App-ҳо тавассути сервисҳо
 муошират мекунанд, на тавассути модели ҳамдигар.
 
 ## 2. Multi-tenancy
@@ -70,9 +70,18 @@ backend/
 │   ├── projects, properties, reservations       (Phase 2)
 │   ├── crm, public_site                         (Phase 3–4)
 │   ├── construction                             (Phase 5)
-│   └── procurement, warehouse, equipment        (Phase 6)
+│   ├── procurement, warehouse, equipment        (Phase 6)
+│   ├── finance                                  (Phase 7)
+│   ├── workforce                                (Phase 8)
+│   ├── portal                                   (Phase 9)
+│   ├── executive                                (Phase 10)
+│   ├── platform_admin                           (Phase 11)
+│   ├── integrations                             (Phase 12)
+│   ├── documents                                (Phase 13)
+│   ├── field                                    (Phase 15)
+│   └── compliance                               (Phase 17)
 ├── config/              settings (base/local/test/prod), urls, celery, asgi
-├── tests/               133 файли тест + tests/manual (performance)
+├── tests/               257 файли тест + tests/manual (performance)
 └── requirements/
 ```
 
@@ -94,8 +103,8 @@ frontend/
 ├── apps/dashboard/      барномаи асосӣ (App Router, feature-based)
 │   └── app/(protected)/<домен>/…   саҳифаҳо
 │   └── app/features/<домен>/…      hook, компонент, доимӣ
-├── apps/public-site/    сайти оммавии tenant-ҳо
-├── apps/customer-portal, super-admin
+├── apps/public-site/    сайти оммавии tenant-ҳо (23 саҳифа)
+├── apps/customer-portal (26 саҳифа), super-admin (17 саҳифа)
 ├── packages/types       типҳо (пул/миқдор ҳамчун `string`)
 ├── packages/api-client  як клиенти typed; ҳар домен зермодул
 ├── packages/i18n        tg/ru/en, реестри DOMAIN_DICTIONARIES

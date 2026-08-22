@@ -17,7 +17,6 @@ export {
   NOTIFICATION_CHANNEL_CODES,
   NOTIFICATION_DELIVERY_REASONS,
   NOTIFICATION_ERROR_CODES,
-  NOTIFICATION_FILTER_PROBE_VALUE,
   NOTIFICATION_QUIET_HOURS_EVENT_TYPE,
   NOTIFICATION_STATUSES,
   isNotificationChannelCode,
@@ -26,13 +25,15 @@ export {
 } from "./common";
 
 export type {
+  MarketingUnsubscribeStatus,
   Notification,
   NotificationChannel,
   NotificationChannelRegistry,
-  NotificationFilterCapability,
   NotificationListFilters,
   NotificationPreference,
   NotificationPreferenceUpsertBody,
+  NotificationReadAllResponse,
+  NotificationUnreadCountResponse,
 } from "./notification";
 export { isChannelOfferable, notificationTargetId } from "./notification";
 

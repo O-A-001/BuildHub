@@ -70,6 +70,8 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.common import exceptions as err
+from apps.crm import meta as crm_meta
+from apps.crm.meta import LABEL_FALLBACK_LOCALE
 
 from .models import (
     CRMActivity,
@@ -208,6 +210,12 @@ class AnalyticsQuery:
     assigned_to_id: Any | None = None
     lead_source_id: Any | None = None
     deal_stage_id: Any | None = None
+    #: Локали НАМОИШ — танҳо ба матн таъсир дорад, на ба ҳисоб ва на ба филтр.
+    #:
+    #: Ба ``pipeline()`` лозим аст: он номи марҳиларо бармегардонад, ва номи
+    #: марҳилаи СИСТЕМАВӢ дар пойгоҳ холист (ниг. ``ensure_system_deal_stages``).
+    #: Бе ин майдон қубури analytics сатрҳои беном медод.
+    locale: str = LABEL_FALLBACK_LOCALE
 
 
 def resolve_scope(
@@ -266,6 +274,7 @@ def build_query(
     assigned_to: Any = None,
     lead_source: Any = None,
     deal_stage: Any = None,
+    locale: str = LABEL_FALLBACK_LOCALE,
 ) -> AnalyticsQuery:
     """``AnalyticsQuery`` месозад; давраи пешфарз — 90 рӯзи охир.
 
@@ -289,6 +298,7 @@ def build_query(
         assigned_to_id=getattr(assigned_to, "pk", assigned_to),
         lead_source_id=getattr(lead_source, "pk", lead_source),
         deal_stage_id=getattr(deal_stage, "pk", deal_stage),
+        locale=locale,
     )
 
 
@@ -634,7 +644,11 @@ def pipeline(query: AnalyticsQuery) -> dict[str, Any]:
         row = by_stage.get(stage.pk, {})
         stage_rows.append(
             {
-                "stage": {"id": str(stage.pk), "code": stage.code, "name": stage.name},
+                "stage": {
+                    "id": str(stage.pk),
+                    "code": stage.code,
+                    "name": crm_meta.deal_stage_name(stage, query.locale),
+                },
                 "deal_count": row.get("deal_count", 0),
                 "total_value": _money(row.get("total_value")),
                 "weighted_value": _money(row.get("weighted_value")),

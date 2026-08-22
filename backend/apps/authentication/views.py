@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.serializers import UserSerializer
+from apps.accounts.serializers import UserPreferencesSerializer, UserSerializer
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.throttling import (
@@ -26,6 +26,7 @@ from .serializers import (
     LoginResponseSerializer,
     LoginSerializer,
     LogoutAllResponseSerializer,
+    MePreferencesResponseSerializer,
     MeResponseSerializer,
     OTPRequestResponseSerializer,
     OTPRequestSerializer,
@@ -205,6 +206,57 @@ class MeView(APIView):
                 "companies": _companies_payload(request.user),
             }
         )
+
+
+class MePreferencesView(APIView):
+    """``PATCH /auth/me/preferences/`` — афзалиятҳои ШАХСИИ корбари ҷорӣ.
+
+    *** ЧАРО САРҲАДИ ҶУДО, НА ``PATCH`` ДАР ``/auth/me/`` ***
+
+    1. **Амният аз рӯи сохт.** Худи URL рӯйхати сафедро эълон мекунад. ``/auth/me/``
+       бошад як view-и ХОНИШИ контексти сессия аст, ва илова кардани ``patch()``
+       ба он маънои онро дошт, ки объекти ``UserSerializer`` (email, is_active,
+       ``*_verified_at``) дар ҳамон синф ҳам хонда ва ҳам навишта мешавад — як
+       қадам аз хатои mass assignment.
+    2. **Қарордоди мувофиқ.** ``GET /auth/me/`` НЕ профил, балки контексти
+       мураккаби сессия мегардонад (``user`` + ``current_company_id`` +
+       ``permissions`` + ``companies``). ``PATCH`` аз рӯи RFC ҳамон намоишро
+       қисман иваз мекунад — вале аз ин чор калид се-тояш умуман
+       навишташаванда нест ва ҳеҷ гоҳ нахоҳад шуд. ``PATCH``-и он қарордоди
+       дурӯғ мебуд.
+
+    *** ЧАРО ИН СИСТЕМА МУҲИМ АСТ ***
+
+    ``apps.common.locale.resolve_locale`` зинаи 2-и худро аз
+    ``user.preferred_language`` мегирад, вале то ин ҷо ҲЕҶ endpoint онро
+    навишта наметавонист: ягона ҷои навишт ``serializers_signup`` буд. Яъне
+    забони корбар як бор ҳангоми сабти ном муайян мешуд ва ТО АБАД мемонд —
+    корбар онро иваз карда наметавонист, ва ҳар мактуб/огоҳиномаи ӯ ҳамон
+    забони лаҳзаи сабти номро мегирифт.
+
+    Хуруҷи забон аз браузер низ ҳамин ҷо баста мешавад: интихобкунаки dashboard
+    танҳо ``localStorage``-ро менавишт, бинобар ин сервер интихоби корбарро ҳеҷ
+    гоҳ намедид ва ҳар канали БЕРУН аз браузер (почта, SMS, PDF) забони
+    кӯҳнаро истифода мебурд.
+    """
+
+    permission_classes = [IsAuthenticated]
+    # Сатили умумии навиштан (120/дақ). Scope-и НАВ сохта нашуд: он ба
+    # ``DEFAULT_THROTTLE_RATES`` таҳрир талаб мекард, дар ҳоле ки ин сарҳад аз
+    # ҷиҳати хатар ҳамон навиштани оддист — на вуруд, на сирри крипто.
+    throttle_scope = "default_write"
+
+    @extend_schema(
+        tags=["auth"],
+        summary="Навсозии афзалиятҳои шахсии корбари ҷорӣ (забон)",
+        request=UserPreferencesSerializer,
+        responses={200: MePreferencesResponseSerializer},
+    )
+    def patch(self, request):
+        data = UserPreferencesSerializer(instance=request.user, data=request.data, partial=True)
+        data.is_valid(raise_exception=True)
+        user = data.save()
+        return Response({"user": UserSerializer(user).data})
 
 
 class CompaniesView(APIView):

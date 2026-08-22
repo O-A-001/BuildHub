@@ -32,6 +32,7 @@ from apps.construction import services_location, services_wbs
 from apps.construction.models import (
     MAX_WBS_DEPTH,
     ConstructionLocation,
+    ConstructionRoleAssignment,
     ConstructionStatusHistory,
     WorkBreakdownNode,
 )
@@ -1047,12 +1048,25 @@ def test_cross_tenant_node_not_in_list(make_company, auth_client):
     assert str(foreign.id) not in ids
 
 
+def _assign(company, user, project, role) -> ConstructionRoleAssignment:
+    """Таъиноти лоиҳа — БЕ он доираи корбари бе ``project.view_all`` ``()`` аст.
+
+    Тестҳои поён саволи ИҶОЗАТ мепурсанд («кӣ метавонад нақша кашад?»), на
+    саволи доира. Таъинот ба ЯГОНА лоиҳаи тест доираро бетаъсир мекунад ва
+    ҷавоби 403/201-и интизорӣ бетағйир мемонад.
+    """
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def test_engineer_can_view_but_cannot_plan(make_company, make_user, auth_client):
     company, owner, _ = make_company("Алфа", slug="alfa")
     project = _project(company)
     _node(project, "01")
     engineer = make_user("engineer@example.com")
     _member(company, engineer, "engineer")
+    _assign(company, engineer, project, ConstructionRoleAssignment.Role.ENGINEER)
     client = auth_client(engineer, company)
     assert client.get(_project_wbs_url(project.id)).status_code == 200
     denied = client.post(_project_wbs_url(project.id), {"code": "02", "name": "Ду"}, format="json")
@@ -1066,6 +1080,7 @@ def test_project_manager_cannot_archive(make_company, make_user, auth_client):
     node = _node(project, "01")
     manager = make_user("pm@example.com")
     _member(company, manager, "project_manager")
+    _assign(company, manager, project, ConstructionRoleAssignment.Role.PROJECT_MANAGER)
     client = auth_client(manager, company)
     assert (
         client.post(
@@ -1097,6 +1112,7 @@ def test_contractor_can_read_only(make_company, make_user, auth_client):
     node = _node(project, "01")
     contractor = make_user("sub@example.com")
     _member(company, contractor, "contractor")
+    _assign(company, contractor, project, ConstructionRoleAssignment.Role.CONTRACTOR)
     client = auth_client(contractor, company)
     assert client.get(f"{WBS_URL}{node.id}/").status_code == 200
     assert (

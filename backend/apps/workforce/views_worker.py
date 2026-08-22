@@ -31,7 +31,7 @@ from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
 from apps.common.mixins import AuditContextMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
@@ -62,6 +62,23 @@ def _wants_archived(request) -> bool:
     return str(request.query_params.get("include_archived", "")).lower() in _TRUTHY
 
 
+# *** ЧАРО ПАРВАНДАИ КАДРӢ ДОИРАИ ЛОИҲА НАМЕГИРАД ***
+#
+# ``WorkerProfile`` ва сатрҳои тобеи он (суроға, шахси тамос, малака,
+# шаҳодатнома, ҳуҷҷат, изофакорӣ, рухсатӣ) майдони ``project`` НАДОРАНД ва
+# худи корбари корӣ низ надоранд: коргар КАДРи ШИРКАТ аст, на объект. Ӯ
+# метавонад имрӯз дар лоиҳаи А, пагоҳ дар Б бошад ё умуман дар резерв.
+# Маҳдуд кардани феҳристи кадрӣ аз рӯи таъинот шӯъбаи кадрҳоро (``hr_manager``
+# ``project.view_all`` надорад) аз ҳисоби худи кормандон маҳрум мекард.
+#
+# PII-и ин ҷадвалҳо бо қабати ИҶОЗАТ ҳимоя мешавад, на бо доира:
+# ``workforce.view_sensitive`` барои суроға/тамос ва ``manage_documents``/
+# ``verify_documents`` барои ҳуҷҷат — ``engineer``/``foreman`` (``_WF_OPERATE``)
+# ҳеҷ яке аз онҳоро НАДОРАНД.
+#
+# Он чи КОРГАР дар ЛОИҲА мекунад — таъинот, ҳозирӣ, баст, табел, инструктаж —
+# доира ДОРАД ва маҳз аз он ҷо PII-и рӯзона (вақти омад/рафт, ҳайати объект)
+# баста мешавад.
 class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Корманд: CRUD + гузаришҳои ҳолат.
 
@@ -144,9 +161,11 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
             request=request,
             **write.validated_data,
         )
-        # ``safe_json``: ҷавоб метавонад дар IdempotencyRecord (JSONField)
+        # ``json_safe``: ҷавоб метавонад дар IdempotencyRecord (JSONField)
         # захира шавад — UUID/date-ҳои хоми serializer он ҷо TypeError медоданд.
-        rendered = safe_json(self._render(worker))
+        # Ниқоби ``safe_json`` ин ҷо НАДУРУСТ буд: он ``code``-и корманд ва
+        # монандашро ба ``***`` табдил медод.
+        rendered = json_safe(self._render(worker))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def perform_update(self, serializer):
@@ -189,7 +208,7 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
                 reason=reason,
                 request=request,
             )
-        return Response(safe_json(self._render(worker)))
+        return Response(json_safe(self._render(worker)))
 
     @extend_schema(
         tags=["workforce-workers"],
@@ -241,7 +260,7 @@ class WorkerViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelView
         with transaction.atomic():
             worker = self.locked_instance(expected_version=expected)
             services_worker.restore_worker(worker, membership=request.membership, request=request)
-        return Response(safe_json(self._render(worker)))
+        return Response(json_safe(self._render(worker)))
 
 
 class _WorkerPiiChildViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):

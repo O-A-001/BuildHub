@@ -427,6 +427,15 @@ export default function CrmLeadsPage() {
           </CrmField>
         </CrmFilters>
 
+        {/*
+          *** ЧАРО МАТНИ ҲОЛАТИ ХОЛӢ БА ФИЛТР ВОБАСТА АСТ ***
+          `CrmEmptyState` сарлавҳаи ОШКОРОро аз `variant` боло мегузорад.
+          Матни доимии «ҳанӯз lead нест» ҳангоми филтри фаъол дурӯғ мебуд:
+          рӯйхат холӣ НЕСТ, танҳо ин филтр чизе намеёбад.
+          Бинобар ин ҳамон ифодаи `filtered` матнро низ интихоб мекунад ва
+          тугмаи «Lead-и нав» дар ин ҳолат пинҳон мешавад — вагарна он
+          холӣ будани пойгоҳро тасдиқ мекард.
+        */}
         <CrmDataTable<LeadListItem>
           columns={columns}
           rows={list.items}
@@ -438,14 +447,20 @@ export default function CrmLeadsPage() {
           ordering={list.filters.ordering === "" ? null : list.filters.ordering}
           onOrderingChange={(ordering) => list.setFilters({ ordering })}
           filtered={list.hasActiveFilters}
-          emptyTitle={t("crm.leads.empty.title")}
-          emptyHint={t("crm.leads.empty.hint")}
+          emptyTitle={
+            list.hasActiveFilters
+              ? t("crm.leads.empty.filteredTitle")
+              : t("crm.leads.empty.title")
+          }
+          emptyHint={
+            list.hasActiveFilters ? t("crm.leads.empty.filteredHint") : t("crm.leads.empty.hint")
+          }
           emptyAction={
-            canCreate ? (
+            list.hasActiveFilters || !canCreate ? null : (
               <Link href={leadRoutes.create} className="crm-focusable">
                 {t("crm.leads.new")}
               </Link>
-            ) : null
+            )
           }
         />
 

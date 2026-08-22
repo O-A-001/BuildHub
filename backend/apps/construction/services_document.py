@@ -179,7 +179,6 @@ FINALIZED_STATUSES: frozenset[str] = frozenset({DocumentStatus.SUPERSEDED, Docum
 #: Навъҳои огоҳиномаи дохилӣ (provider-и берунӣ сохта НАМЕШАВАД —
 #: `apps.notifications.services.notify` аллакай қубури ягонаи мавҷуда аст).
 NOTIFY_TRANSMITTAL_ISSUED = "construction.transmittal_issued"
-NOTIFY_REVIEW_REQUESTED = "construction.document_review_requested"
 
 
 def allowed_transitions(current: str) -> list[str]:
@@ -1074,14 +1073,6 @@ def submit_review(
                     "updated_by": actor,
                 },
             )
-            notifications.notify(
-                company=locked.company,
-                recipient=approver,
-                type=NOTIFY_REVIEW_REQUESTED,
-                title=f"Баррасии ҳуҷҷат {locked.document_number}",
-                body=locked.title,
-                data={"document_id": str(locked.pk), "project_id": str(locked.project_id)},
-            )
         _audit(
             "review_requested",
             locked,
@@ -1091,8 +1082,30 @@ def submit_review(
             new_values={"approvers": [str(user.pk) for user in approvers]},
         )
         # Рӯйдод ПАС АЗ commit — ниг. ``services_task``.
+        #
+        # *** ЧАРО ИН ҶО ФАҚАТ ЯК МЕХАНИЗМ АСТ ***
+        #
+        # То ин ислоҳ ҳамин ҷо ДУ роҳи мустақил кор мекард: ҳалқаи болоӣ барои
+        # ҳар тасдиқкунанда ``notifications.notify(...)``-и мустақимро даъват
+        # мекард ва ин ҷо қубури рӯйдод боз як сатр месохт. Тасдиқкунандаи
+        # аввал ҳамзамон ``reviewer`` мешавад, яъне дар ҳарду рӯйхат буд — ва
+        # ДУ огоҳинома бо ДУ мактуб мегирифт. ``dedupe_key`` кӯмак намекард,
+        # зеро навъҳо фарқ мекарданд (``construction.document_review_requested``
+        # ва ``construction.document.review_requested``).
+        #
+        # Қубур механизми МЕЪМОРӢ аст — каталоги рӯйдод, пахши realtime,
+        # webhook ва калиди дедупликатсия дорад — бинобар ин маҳз он монд.
+        # Ягона чизе, ки роҳи мустақим иловатар медод, ТАСДИҚКУНАНДАГОНИ ДУЮМ
+        # ВА МИНБАЪДА буданд: рӯйхати пешфарзи қубур аз майдонҳои ҳуҷҷат сохта
+        # мешавад ва онҳоро намедид. Акнун онҳо ОШКОРО дода мешаванд.
+        approver_ids = [user.pk for user in approvers]
         transaction.on_commit(
-            lambda: emit_document(locked, events.DOCUMENT_REVIEW_REQUESTED, actor=actor)
+            lambda: emit_document(
+                locked,
+                events.DOCUMENT_REVIEW_REQUESTED,
+                actor=actor,
+                extra_recipient_ids=approver_ids,
+            )
         )
     return locked
 

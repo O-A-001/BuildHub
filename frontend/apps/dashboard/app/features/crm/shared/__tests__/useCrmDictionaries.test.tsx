@@ -553,3 +553,70 @@ describe("useCrmDictionaries — ҳолатҳои ноком", () => {
     expect(result.current.label("lead", "qualified")).toBe(UNKNOWN);
   });
 });
+
+// =============================================================================
+// Забон: ярлыкҳои enum аз СЕРВЕР меоянд, пас локал бояд ба он бирасад
+// =============================================================================
+//
+// *** ЧАРО ИН БЛОК ВУҶУД ДОРАД ***
+//
+// `/crm/meta/enums/` акнун ярлыкҳои ба ЗАБОН вобастаро бармегардонад. То ин
+// ислоҳ ду камбудӣ буд:
+//   1. `meta.enums()` ҳеҷ параметр намегирифт — сервер ба забони ПРОФИЛ
+//      бармегашт ва ивази забони интерфейс ҳеҷ таъсир надошт;
+//   2. кэши сатҳи модул калиди танҳо `companyId` дошт — забони БОРИ ЯКУМ то
+//      навсозии браузер мемонд.
+//
+// Дар зинда ин чунин менамуд: корбар забонро ба русӣ мегардонд, тамоми
+// интерфейс тарҷума мешуд, вале ҳолати lead ва сарчашма тоҷикӣ мемонданд.
+
+describe("забони луғатҳо", () => {
+  it("локали ҷориро ба сарҳади сервер мефиристад", async () => {
+    window.localStorage.setItem("bh.locale", "ru");
+    const api = makeApi({});
+    setAuth(api);
+
+    const { result } = renderHook(() => useCrmDictionaries(), { wrapper });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+
+    expect(api.meta.enums).toHaveBeenCalledWith("ru");
+    expect(api.meta.statuses).toHaveBeenCalledWith("ru");
+  });
+
+  it("кэш ба ЗАБОН баста аст — забони дигар дархости НАВ мегирад", async () => {
+    // Кэш ҚАСДАН тоза карда НАМЕШАВАД: маҳз ин исбот мекунад, ки калиди он
+    // забонро дар бар мегирад. Бо калиди танҳо `companyId` дархости дуюм аз
+    // кэш меомад ва корбар ярлыкҳои забони пешинро мегирифт.
+    window.localStorage.setItem("bh.locale", "tg");
+    const api = makeApi({});
+    setAuth(api);
+
+    const first = renderHook(() => useCrmDictionaries(), { wrapper });
+    await waitFor(() => expect(first.result.current.ready).toBe(true));
+    expect(api.meta.enums).toHaveBeenCalledTimes(1);
+    expect(api.meta.enums).toHaveBeenLastCalledWith("tg");
+    first.unmount();
+
+    window.localStorage.setItem("bh.locale", "en");
+    const second = renderHook(() => useCrmDictionaries(), { wrapper });
+    await waitFor(() => expect(second.result.current.ready).toBe(true));
+
+    expect(api.meta.enums).toHaveBeenCalledTimes(2);
+    expect(api.meta.enums).toHaveBeenLastCalledWith("en");
+  });
+
+  it("ҳамон забон кэшро истифода мебарад (муҳофиз аз дархости зиёдатӣ)", async () => {
+    window.localStorage.setItem("bh.locale", "tg");
+    const api = makeApi({});
+    setAuth(api);
+
+    const first = renderHook(() => useCrmDictionaries(), { wrapper });
+    await waitFor(() => expect(first.result.current.ready).toBe(true));
+    first.unmount();
+
+    const second = renderHook(() => useCrmDictionaries(), { wrapper });
+    await waitFor(() => expect(second.result.current.ready).toBe(true));
+
+    expect(api.meta.enums).toHaveBeenCalledTimes(1);
+  });
+});

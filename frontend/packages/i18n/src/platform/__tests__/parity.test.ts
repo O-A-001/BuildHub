@@ -146,6 +146,13 @@ const BILLING_ERROR_CODES = [
   "subscription_payment_required",
   "subscription_unpaid_invoices",
   "subscription_not_live",
+  // Се РАДи `record_payment`, ки пардохти ДАСТИИ консол ба он меравад
+  // (`platform_admin/services_billing_ops.record_manual_payment` →
+  // `subscriptions/services_billing.record_payment`, сатрҳои 485–505).
+  // Оператор ҳар серо ВОҚЕАН мебинад ҳангоми сабти варақаи бонкӣ.
+  "billing_invoice_not_found",
+  "billing_invoice_not_payable",
+  "billing_currency_mismatch",
 ];
 
 /** Кодҳои умумии транспорт, ки консол ҳар рӯз мебинад. */

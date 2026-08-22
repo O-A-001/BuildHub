@@ -558,37 +558,39 @@ export function DocumentBarList({
         })}
       </div>
 
-      <table className="bhd-table">
-        <caption style={srOnly}>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
-              {labelHeader}
-            </th>
-            <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
-              {valueHeader}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.key}>
-              <td style={{ fontSize: 13 }}>
-                <span className="bhd-cell-label" aria-hidden="true">
-                  {labelHeader}
-                </span>
-                <span>{item.label}</span>
-              </td>
-              <td style={{ fontSize: 13, fontWeight: 600 }}>
-                <span className="bhd-cell-label" aria-hidden="true">
-                  {valueHeader}
-                </span>
-                <span>{item.value}</span>
-              </td>
+      <div className="bhd-table-wrap">
+        <table className="bhd-table">
+          <caption style={srOnly}>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
+                {labelHeader}
+              </th>
+              <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
+                {valueHeader}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.key}>
+                <td style={{ fontSize: 13 }}>
+                  <span className="bhd-cell-label" aria-hidden="true">
+                    {labelHeader}
+                  </span>
+                  <span>{item.label}</span>
+                </td>
+                <td style={{ fontSize: 13, fontWeight: 600 }}>
+                  <span className="bhd-cell-label" aria-hidden="true">
+                    {valueHeader}
+                  </span>
+                  <span>{item.value}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

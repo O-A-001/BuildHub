@@ -39,9 +39,10 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -54,6 +55,7 @@ from .models_attendance import (
     ShiftTemplate,
     WorkShift,
 )
+from .scope import require_project_in_scope
 from .serializers_attendance import (
     AttendanceCheckInSerializer,
     AttendanceCheckOutSerializer,
@@ -72,6 +74,9 @@ MANAGE_ATTENDANCE = "workforce.manage_attendance"
 CORRECT_ATTENDANCE = "workforce.correct_attendance"
 
 
+# *** ЧАРО ``ShiftTemplateViewSet`` ДОИРА НАМЕГИРАД ***
+# Шаблони баст («смена 08:00–17:00») танзимоти УМУМИШИРКАТӢ аст ва майдони
+# ``project`` надорад. Худи БАСТ (``WorkShift``) доира мегирад.
 class ShiftTemplateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
     """Қолиби баст: CRUD-и одӣ (валидатсияи соатҳо дар serializer)."""
 
@@ -106,9 +111,13 @@ class ShiftTemplateViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
-class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class WorkShiftViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Баст: сохтан аз service (planned_* ҳисобшуда) + bulk-schedule."""
 
+    #: Басти нақшавӣ ҳамеша дар ЯК объект аст — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = WorkShift.objects.select_related("worker", "team", "project", "template").all()
     serializer_class = WorkShiftSerializer
     detail_serializer_class = WorkShiftSerializer
@@ -151,7 +160,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             request=request,
             **write.validated_data,
         )
-        rendered = safe_json(self._render(shift))
+        rendered = json_safe(self._render(shift))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     def update(self, request, *args, **kwargs):
@@ -168,7 +177,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             # Хато ин ҷо тамоми transaction-ро бармегардонад.
             services_attendance.revalidate_shift_update(updated)
             self._record("updated", updated, new={"fields": sorted(write.validated_data.keys())})
-            data = safe_json(self._render(updated))
+            data = json_safe(self._render(updated))
         return Response(data)
 
     @extend_schema(tags=["workforce-attendance"], responses={204: None})
@@ -199,7 +208,7 @@ class WorkShiftViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelV
             dates=payload.validated_data["dates"],
             request=request,
         )
-        return Response(safe_json(result))
+        return Response(json_safe(result))
 
 
 class AttendanceRecordFilter(filters.FilterSet):
@@ -278,7 +287,10 @@ class AttendanceRecordFilter(filters.FilterSet):
 
 
 class AttendanceRecordViewSet(
-    AuditContextMixin, InventoryViewSetMixin, viewsets.ReadOnlyModelViewSet
+    AuditContextMixin,
+    ProjectScopedViewSetMixin,
+    InventoryViewSetMixin,
+    viewsets.ReadOnlyModelViewSet,
 ):
     """Сабти ҳозирӣ: танҳо хондан + action-и ``correct``.
 
@@ -286,6 +298,9 @@ class AttendanceRecordViewSet(
     (service) пайдо мешавад ва танҳо тавассути correction тағйир меёбад.
     """
 
+    #: ҲОЗИРИИ КОРГАР — вақти омад/рафт, яъне PII-и рӯзона. Сабт ҳамеша ба
+    #: як объект баста аст, бинобар ин роҳ бевосита ``project_id``.
+    project_scope_field = "project_id"
     queryset = AttendanceRecord.objects.select_related(
         "worker", "project", "shift", "shift__template"
     ).all()
@@ -327,7 +342,7 @@ class AttendanceRecordViewSet(
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(self._render(record)))
+        return Response(json_safe(self._render(record)))
 
     @extend_schema(
         tags=["workforce-attendance"], responses=AttendanceCorrectionSerializer(many=True)
@@ -336,7 +351,7 @@ class AttendanceRecordViewSet(
     def corrections(self, request, pk=None):
         record = self.get_object()
         rows = record.corrections.order_by("-created_at")
-        return Response(safe_json(AttendanceCorrectionSerializer(rows, many=True).data))
+        return Response(json_safe(AttendanceCorrectionSerializer(rows, many=True).data))
 
 
 # =============================================================================
@@ -350,6 +365,10 @@ def _resolve_project(request) -> Project:
     project = Project.objects.for_company(request.company).filter(pk=project_id).first()
     if project is None:
         raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project_id)})
+    # ``?project=`` аз ПАРАМЕТР меояд — ``get_queryset`` ба ``presence/`` ва
+    # ``daily-report-comparison/`` намерасад. Ҳарду рӯйхати номи коргаронро
+    # медиҳанд, бинобар ин доира ҳамин ҷо гузошта мешавад.
+    require_project_in_scope(request, project)
     return project
 
 
@@ -387,7 +406,7 @@ class AttendanceCheckInView(APIView):
             request=request,
             moment=data.get("at"),
         )
-        return Response(safe_json(AttendanceRecordSerializer(record).data), status=201)
+        return Response(json_safe(AttendanceRecordSerializer(record).data), status=201)
 
 
 class AttendanceCheckOutView(APIView):
@@ -414,7 +433,7 @@ class AttendanceCheckOutView(APIView):
             request=request,
             moment=data.get("at"),
         )
-        return Response(safe_json(AttendanceRecordSerializer(record).data))
+        return Response(json_safe(AttendanceRecordSerializer(record).data))
 
 
 class AttendanceTodayView(APIView):
@@ -430,10 +449,20 @@ class AttendanceTodayView(APIView):
     @extend_schema(tags=["workforce-attendance"], responses=AttendanceRecordSerializer(many=True))
     def get(self, request):
         today = timezone.localdate()
+        # ``today/`` рӯйхати сабтҳои ҳозирист (номи коргар + вақти омад).
+        # Он ``?project=``-ро ИХТИЁРӢ мегирад, яъне бе доира рӯйхати ПУРРАИ
+        # ширкатро медод. Доира аз ҳамон эвалюатори ягона гирифта мешавад.
+        scope_q = authz.project_scope_q(
+            authz.project_scope_ids(getattr(request, "membership", None))
+        )
         rows = (
             AttendanceRecord.objects.for_company(request.company)
+            .filter(scope_q)
             .filter(date=today)
-            .select_related("worker", "project", "shift")
+            # `shift__template` барои `shift_name` — бе он ҳар сатр як дархости
+            # иловагӣ мезад, ва маҳз ин рӯйхат дар PWA-и саҳроӣ дар як экран
+            # даҳҳо сатр нишон медиҳад.
+            .select_related("worker", "project", "shift", "shift__template")
             .order_by("worker__worker_number", "pk")
         )
         project_id = request.query_params.get("project")
@@ -443,7 +472,7 @@ class AttendanceTodayView(APIView):
         if worker_id:
             rows = rows.filter(worker_id=worker_id)
         return Response(
-            safe_json(
+            json_safe(
                 {
                     "date": today.isoformat(),
                     "results": AttendanceRecordSerializer(rows, many=True).data,
@@ -463,7 +492,7 @@ class SitePresenceView(APIView):
     def get(self, request):
         project = _resolve_project(request)
         rows = services_attendance.site_presence(project, moment=timezone.now())
-        return Response(safe_json({"project_id": str(project.pk), "results": rows}))
+        return Response(json_safe({"project_id": str(project.pk), "results": rows}))
 
 
 class DailyReportComparisonView(APIView):
@@ -485,4 +514,4 @@ class DailyReportComparisonView(APIView):
             raise err.ValidationError(
                 "Санаи нодуруст (YYYY-MM-DD).", details={"field": "date", "received": raw_date}
             ) from None
-        return Response(safe_json(services_attendance.daily_report_comparison(project, day)))
+        return Response(json_safe(services_attendance.daily_report_comparison(project, day)))

@@ -103,7 +103,17 @@ class ReportSpec:
 
 
 def _project_q(query: analytics.AnalyticsQuery, field: str = "project_id") -> Q:
-    return Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    """Ҳамон шарти ``services_analytics`` — филтри ``?project=`` ВА ДОИРА.
+
+    *** ЧАРО ДЕЛЕГАТСИЯ, НА НУСХА ***
+
+    Пештар ин ҷо нусхаи мустақил меистод ва танҳо ``?project=``-ро мефаҳмид.
+    Вақте ки ба analytics доираи лоиҳа илова шуд, нусхаи ин ҷо ҲАМОН тавр
+    мемонд — яъне ҳамон рақамҳое, ки dashboard пинҳон мекунад, аз файли
+    CSV мебаромаданд. Содирот дари фарохтарини маълумот аст ва бояд АЙНАН
+    ҳамон шартро гирад, ки экран.
+    """
+    return analytics._project_q(query, field)
 
 
 def _cost_code_q(query: analytics.AnalyticsQuery, field: str = "cost_code_id") -> Q:
@@ -125,10 +135,7 @@ def _window(field: str, query: analytics.AnalyticsQuery) -> Q:
 def _project_budget_rows(query: analytics.AnalyticsQuery) -> Iterator[Row]:
     rows = (
         BudgetLine.objects.for_company_id(query.company_id)
-        .filter(
-            _cost_code_q(query)
-            & (Q(budget__project_id=query.project_id) if query.project_id else Q())
-        )
+        .filter(_cost_code_q(query) & _project_q(query, "budget__project_id"))
         .values(
             "budget__project__code",
             "budget__number",

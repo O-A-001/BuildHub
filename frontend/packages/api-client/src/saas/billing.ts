@@ -15,9 +15,12 @@
 // Ҳарду ба ҳамон домени пул тааллуқ доранд, вале решаи URL-и ҷудо доранд.
 
 import type {
+  BillingCheckout,
+  BillingCheckoutBody,
   BillingInvoice,
   BillingInvoiceDetail,
   BillingPayment,
+  BillingPaymentDeclareBody,
   BillingProfile,
   BillingProfileWriteBody,
   BillingProviderInfo,
@@ -75,6 +78,43 @@ export function createSaasBillingApi(http: SaasHttp) {
      */
     downloadInvoice: (id: UUID) =>
       http.get<unknown>(`${SAAS_BILLING_ROOT}invoices/${id}/download/`),
+
+    /**
+     * `POST /api/v1/billing/invoices/{id}/checkout/` — иҷозати `billing.manage`.
+     *
+     * *** ЧАРО ИН МЕТОД ТО ҲОЛ НАБУД ВА ЧАРО ИН МУҲИМ БУД ***
+     * `checkout` ва `declare-payment` ду ЯГОНА сарҳади пули муштарӣ мебошанд.
+     * Ҳарду дар backend кор мекарданд, вале ҳеҷ методи мизоҷ ва ҳеҷ тугма
+     * надоштанд — яъне муштарӣ ҳисобномаи SaaS-и худро пардохт карда
+     * НАМЕТАВОНИСТ. Дар як вақт занҷири dunning ҳамон муштариро ба
+     * `past_due → grace_period → suspended` мебурд.
+     *
+     * *** ЧАРО ҶАВОБ `checkout_url: null` ДОШТА МЕТАВОНАД ***
+     * Provider-и дастӣ (боҷи бонкӣ) саҳифаи пардохт НАДОРАД. `null` ба UI
+     * мегӯяд «ба ҷои тугмаи гузариш матни `instructions`-ро нишон деҳ» —
+     * даъваткунанда бояд ҳарду роҳро дастгирӣ кунад.
+     */
+    checkout: (id: UUID, body: BillingCheckoutBody = {}) =>
+      http.post<BillingCheckout>(`${SAAS_BILLING_ROOT}invoices/${id}/checkout/`, body),
+
+    /**
+     * `POST /api/v1/billing/invoices/{id}/declare-payment/` — иҷозати `billing.manage`.
+     *
+     * ЭЪЛОМИЯ аст, на тасдиқ: ҷавоб ҳамеша `status: "pending"` дорад ва
+     * ҳисобнома КУШОДА мемонад. Пӯшидани онро танҳо оператори платформа
+     * мекунад — маҳз ин сарҳад хидмати ройгонро бо ду зеркунӣ пешгирӣ мекунад.
+     *
+     * `Idempotency-Key` ҲАТМИСТ (backend `@idempotent` дорад): зеркунии
+     * дукаратаи тугма набояд ду эъломияи ҳамон боҷро созад. Қабати ДУЮМ дар
+     * база аст — `external_id` детерминистӣ мебошад, яъне такрор ҳатто бо
+     * калиди дигар `409 billing_payment_already_processed` мегирад.
+     */
+    declarePayment: (id: UUID, body: BillingPaymentDeclareBody, idempotencyKey: string) =>
+      http.post<BillingPayment>(
+        `${SAAS_BILLING_ROOT}invoices/${id}/declare-payment/`,
+        body,
+        idempotencyKey
+      ),
 
     /** `GET /api/v1/billing/payments/` — саҳифабандишуда. */
     payments: (params?: QueryParams) =>

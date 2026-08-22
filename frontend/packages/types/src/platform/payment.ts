@@ -114,3 +114,24 @@ export interface PlatformPaymentCreateBody {
   status?: Extract<PlatformPaymentStatus, "pending" | "succeeded" | "failed">;
   failure_reason?: string;
 }
+
+/**
+ * `POST /platform/payments/{id}/reject/` ва `…/refund/` — сабаб ҲАТМИСТ.
+ *
+ * *** ЧАРО ИН ТИПИ ҶУДОСТ, НА ТАКРОРИ `PlatformVoidInvoiceBody` ***
+ * Ду шакл ҳозир АЙНАН якхелаанд ва маҳз ҳамин ҳилаи хатарнок аст: якхелии
+ * ШАКЛ якхелии САРҲАД нест. Он ҷо `PlatformVoidInvoiceSerializer` ҳисобномаро
+ * бекор мекунад, ин ҷо `PlatformPaymentReasonSerializer` пардохтро рад ё
+ * баргардонида. Ду serializer-и ҶУДО дар backend мебошанд ва ҳар кадом
+ * метавонад мустақилона тағйир ёбад (масалан, рӯзе рад кардани пардохт коди
+ * бонкии сохторӣ талаб кунад). Агар як тип ба ҳарду хизмат мекард, ҳамон рӯз
+ * тағйири як сарҳад сарҳади дигарро хомӯшона мешикаст ва `tsc` ҳеҷ чиз
+ * намегуфт.
+ *
+ * Сабаб дар сервер `allow_blank=False` ва `max_length=255` аст — сатри холӣ
+ * 400-и валидатсия мегирад, на 422-и қоидаи домен. UI аз ҳамин сабаб тугмаро
+ * то пур шудани сабаб қулф нигоҳ медорад.
+ */
+export interface PlatformPaymentReasonBody {
+  reason: string;
+}

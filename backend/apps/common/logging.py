@@ -45,6 +45,55 @@ class RequestContextFilter(logging.Filter):
         return True
 
 
+class QueryStringScrubber(logging.Filter):
+    """Аз сатрҳои access-и ASGI query string-ро мебарорад.
+
+    *** МАСЪАЛАИ ВОҚЕӢ ***
+
+    Логгери access-и uvicorn роҳро бо query-и ПУРРА чоп мекунад::
+
+        WebSocket /ws/notifications/?token=eyJhbGciOi… [accepted]
+
+    Роҳи `?token=` дар WebSocket баста шуд ва пайвастшавӣ акнун `403`
+    мегирад — вале худи ТОКЕН ба ҳар ҳол ба лог меафтад ва он барои REST
+    ҳанӯз кор мекунад. Яъне як хондани лог = сессияи корӣ.
+
+    Ҳамон вектор бо `?ticket=` низ ҳаст: тикет якдафъаина аст, вале дар
+    тирезаи то истифода лог онро дорад.
+
+    nginx ин доми ҳамонро дар қабати худ аллакай мебандад (`$bh_path` —
+    роҳ БЕ query), вале логи ASGI ҷараёни ҶУДОст ва ҳимояи он то ин ҷо
+    вуҷуд надошт.
+
+    *** ЧАРО `record.args`, НА МАТНИ ТАЙЁР ***
+
+    uvicorn паёмро бо `%s` месозад ва роҳ дар `record.args` меистад. Тоза
+    кардани матни тайёр маънои дубора формат кардани сатри бегонаро дошт;
+    ин ҷо танҳо аргумент иваз мешавад ва формат даст намехӯрад.
+
+    Query ПУРРА бурида мешавад, на танҳо калидҳои маълум: рӯйхати сафед дар
+    лог ҳамеша аз рӯйхати сиёҳ бехатартар аст — параметри нави сирдор
+    фардо бе ҳеҷ огоҳӣ пайдо мешавад.
+    """
+
+    #: Ҷои query дар аргумент — танҳо аломати аввал муҳим аст.
+    _MARK = "?"
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if not isinstance(args, tuple):
+            return True
+        cleaned = tuple(
+            item.split(self._MARK, 1)[0]
+            if isinstance(item, str) and self._MARK in item and item.startswith("/")
+            else item
+            for item in args
+        )
+        if cleaned != args:
+            record.args = cleaned
+        return True
+
+
 class JsonLogFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {

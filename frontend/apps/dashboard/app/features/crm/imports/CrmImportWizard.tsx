@@ -300,7 +300,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
                   value={option}
                   checked={target === option}
                   onChange={() => setTarget(option)}
-                  style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+                  style={{ padding: 0, margin: 0 }}
                 />
                 <span>{t(`crm.imports.target.${option}`)}</span>
               </label>
@@ -505,7 +505,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
                             type="checkbox"
                             checked={mapping.overwrite.includes(field)}
                             onChange={(event) => toggleOverwrite(field, event.target.checked)}
-                            style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+                            style={{ padding: 0, margin: 0 }}
                           />
                           <span>{t("crm.imports.overwrite")}</span>
                         </label>
@@ -546,7 +546,7 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
                     checked={strategy === option}
                     aria-describedby={`${strategyId}-${option}-hint`}
                     onChange={() => setStrategy(option)}
-                    style={{ width: 16, height: 16, minWidth: 16, padding: 0, margin: 0 }}
+                    style={{ padding: 0, margin: 0 }}
                   />
                   <label htmlFor={`${strategyId}-${option}`}>
                     {t(`crm.imports.strategy.${option}`)}

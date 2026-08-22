@@ -15,6 +15,8 @@ from __future__ import annotations
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.common import exceptions as err
+
 from . import dns_check
 from .models import CompanyDomain, PublicNavigationItem, PublicSiteSettings
 
@@ -109,6 +111,12 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
     вагарна «ACME» пеш аз normalization рад мешуд.
     """
 
+    #: ``expected_version`` майдони ин serializer НЕСТ — онро
+    #: ``LockedVersionMixin.get_expected_version()`` мустақиман аз
+    #: ``request.data`` мехонад. Вале он дар ҲАМОН бадан меояд, бинобар ин
+    #: санҷиши «майдони номаълум» бояд онро иҷозат диҳад.
+    _ALLOWED_EXTRA_KEYS = frozenset({"expected_version"})
+
     subdomain = serializers.CharField(max_length=63, required=False, allow_blank=True)
     logo = serializers.UUIDField(required=False, allow_null=True)
     logo_dark = serializers.UUIDField(required=False, allow_null=True)
@@ -169,8 +177,43 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {name: {"required": False} for name in fields}
 
+    # --- Доменҳо -------------------------------------------------------------------
 
-# --- Доменҳо -------------------------------------------------------------------
+    def validate(self, attrs):
+        """Майдони НОМАЪЛУМ рад мешавад, на хомӯшона партофта.
+
+        *** ХАТОИ ВОҚЕӢ, КИ ИН САНҶИШ МЕБАНДАД ***
+
+        `features` дар serializer-и ХОНИШ майдони ҳақиқист, вале `read_only`
+        аст; майдонҳои НАВИШТАН бошанд `feature_projects`,
+        `feature_apartments` ва ғайра мебошанд. Дар стеки зинда чунин чен
+        шуд::
+
+            PATCH /public-site/settings/
+            {"features": {"projects": true, "apartments": true}, "tagline": "…"}
+            -> 200
+
+            GET /public-site/settings/
+            -> "feature_projects": false, "feature_apartments": false
+
+        Яъне `tagline` навишта шуд, `features` ба хомӯшӣ партофта шуд, ва
+        ҷавоб `200` буд. Оператор мутмаин мешавад, ки бахшҳои сайтро фаъол
+        кард — вале сайт онҳоро нишон намедиҳад, ва ҳеҷ чиз инро намегӯяд.
+
+        Дар боқимондаи API қарордодҳо сахтанд (`services_wbs`,
+        `services_imports` ҳамин корро мекунанд) — пас ин ҷо дом буд, на
+        қоида.
+        """
+        unknown = set(getattr(self, "initial_data", None) or {}) - set(self.fields)
+        unknown -= self._ALLOWED_EXTRA_KEYS
+        if unknown:
+            raise err.ValidationError(
+                "Майдони номаълум.",
+                details={"fields": sorted(unknown), "reason": "unknown_field"},
+            )
+        return super().validate(attrs)
+
+
 class CompanyDomainSerializer(serializers.ModelSerializer):
     """Намоиши домейн бо натиҷаи санҷиш ва дастури DNS.
 

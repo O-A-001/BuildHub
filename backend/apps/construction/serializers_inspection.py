@@ -348,6 +348,27 @@ class InspectionUpdateSerializer(InspectionExpectedVersionSerializer):
         queryset=_user_queryset(), required=False, allow_null=True
     )
     scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
+    #: То ОҒОЗ иваз мешавад; сервис баъд аз оғоз ``template_locked_after_start``
+    #: медиҳад. Бе ин майдон санҷиши бе шаблон ба бунбаст меафтод.
+    template = serializers.PrimaryKeyRelatedField(
+        queryset=InspectionTemplate.objects.all(), required=False, allow_null=True
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        """Калиди номаълумро РАД мекунад.
+
+        ``services_inspection.update_inspection`` муҳофизати ``unknown`` дорад,
+        вале он ба он ҳеҷ гоҳ намерасид: ``Serializer`` калидҳои эълоннашударо
+        хомӯшона мепартояд, бинобар ин ``set(data) - editable`` ҳамеша холӣ буд
+        ва муҳофизат КОДИ МУРДА. Натиҷа барои корбар аз ҳама бадтарин шакли
+        нокомӣ буд — HTTP 200 ва ҳеҷ тағйирот.
+        """
+        unknown = sorted(set(self.initial_data) - set(self.fields))
+        if unknown:
+            raise serializers.ValidationError(
+                dict.fromkeys(unknown, "Ин майдон баъд аз сохтан таҳрир намешавад.")
+            )
+        return attrs
 
 
 class InspectionScheduleSerializer(InspectionExpectedVersionSerializer):

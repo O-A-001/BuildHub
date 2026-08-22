@@ -39,8 +39,13 @@ from apps.accounts.models import User
 from apps.audit.models import AuditEvent
 from apps.authentication import services as auth_services
 from apps.common import exceptions as err
+from apps.construction import events as construction_events
 from apps.construction import services_document as services
-from apps.construction.models import ConstructionLocation, ConstructionStatusHistory
+from apps.construction.models import (
+    ConstructionLocation,
+    ConstructionRoleAssignment,
+    ConstructionStatusHistory,
+)
 from apps.construction.models_document import (
     ConstructionDocument,
     ConstructionDocumentApproval,
@@ -136,7 +141,37 @@ def _member(company, user, role: str) -> Membership:
 def _project(company, name: str | None = None) -> Project:
     _SEQ["project"] += 1
     tag = name or f"P{_SEQ['project']}"
-    return Project.objects.create(company=company, name=tag, code=tag)
+    project = Project.objects.create(company=company, name=tag, code=tag)
+    _assign_existing_members(company, project)
+    return project
+
+
+def _assign_existing_members(company, project) -> None:
+    """Ҳар узви МАВҶУДАи ширкатро ба лоиҳаи нав таъин мекунад.
+
+    *** ЧАРО ***
+    Аз лаҳзаи ба кор даромадани доираи ЛОИҲА
+    (``authz.project_scope_ids``) корбари бе ``project.view_all`` ва бе
+    ``ConstructionRoleAssignment`` доираи ``()`` мегирад — яъне ҲАР ҳуҷҷат
+    барояш 404 мешавад.
+
+    Тестҳои ин файл дар бораи МАХФИЯТ ва ИҶОЗАТанд («оё
+    ``document_controller`` ҳуҷҷати ``confidential``-ро мебинад?»). Агар
+    доира онҳоро пеш аз он гейт рад кунад, тест ҳамоно сабз мемонад, вале
+    дигар ҳеҷ чизро исбот намекунад — 404-и «доира» аз 404-и «махфият» фарқ
+    намекунад. Таъинот маҳз ин омехташавиро бармедорад: доира кушода мешавад
+    ва ҳар 404-и боқимонда воқеан аз филтри махфият меояд.
+
+    Тартиб муҳим аст — тестҳо аввал узвҳоро месозанд, баъд лоиҳаро, бинобар
+    ин таъинот маҳз дар ``_project`` ҷойгир аст.
+    """
+    for membership in Membership.objects.filter(company=company).select_related("user"):
+        ConstructionRoleAssignment.objects.get_or_create(
+            company=company,
+            project=project,
+            user=membership.user,
+            role=ConstructionRoleAssignment.Role.ENGINEER,
+        )
 
 
 def _zone(company, project, zone=ConstructionLocation.Zone.FOUNDATION) -> ConstructionLocation:
@@ -666,8 +701,16 @@ def test_revision_list_is_scoped_to_document(make_company, auth_client):
 # =============================================================================
 # D) Ҷараёни тасдиқ ва барорад
 # =============================================================================
-def test_submit_review_creates_pending_approvals_and_notifies(make_company, auth_client, make_user):
-    """Фиристодан ба баррасӣ сатрҳои интизорӣ ва огоҳиномаи дохилӣ месозад."""
+def test_submit_review_creates_pending_approvals_and_notifies(
+    make_company, auth_client, make_user, django_capture_on_commit_callbacks
+):
+    """Фиристодан ба баррасӣ сатрҳои интизорӣ ва огоҳиномаи дохилӣ месозад.
+
+    Огоҳинома аз қубури рӯйдод меояд — ин ягона механизми ин гузариш аст (ниг.
+    шарҳи ``submit_review``). Қубур дар ``transaction.on_commit`` аст, бинобар
+    ин ``django_capture_on_commit_callbacks(execute=True)`` ҲАТМӢ мебошад:
+    вагарна тест «огоҳинома нест» мегуфт, дар ҳоле ки дар маҳсулот ҳаст.
+    """
     company, owner, _ = make_company("Alpha", slug="alpha")
     reviewer = make_user()
     # Нақш маҳз `director` аст, зеро тасдиқкунанда бояд `construction.approve`
@@ -679,11 +722,12 @@ def test_submit_review_creates_pending_approvals_and_notifies(make_company, auth
     document_id, revision_id = _ready_document(client, project)
     version = _reload(document_id).row_version
 
-    resp = client.post(
-        _doc(document_id, "submit-review"),
-        {"expected_version": version, "approver_ids": [str(reviewer.pk)]},
-        format="json",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        resp = client.post(
+            _doc(document_id, "submit-review"),
+            {"expected_version": version, "approver_ids": [str(reviewer.pk)]},
+            format="json",
+        )
 
     assert resp.status_code == 200, resp.json()
     assert resp.json()["status"] == DocumentStatus.UNDER_REVIEW
@@ -691,8 +735,52 @@ def test_submit_review_creates_pending_approvals_and_notifies(make_company, auth
     assert rows.count() == 1
     assert rows.first().decision == DocumentApprovalDecision.PENDING
     assert Notification.objects.filter(
-        recipient=reviewer, type=services.NOTIFY_REVIEW_REQUESTED
+        recipient=reviewer, type=construction_events.DOCUMENT_REVIEW_REQUESTED
     ).exists()
+
+
+def test_submit_review_notifies_each_approver_exactly_once(
+    make_company, auth_client, make_user, django_capture_on_commit_callbacks
+):
+    """ЯК фиристодан → ба ҳар тасдиқкунанда ДАҚИҚАН ЯК огоҳинома.
+
+    Ин тест камбудии зиндаи QA-ро мебандад: `submit_review` ду роҳи мустақилро
+    якбора медавонд — `notifications.notify(...)`-и мустақим ва қубури рӯйдод
+    (`emit_document`). Тасдиқкунандаи аввал ҳамзамон `reviewer` мешавад, яъне
+    дар ҳарду рӯйхат буд ва ДУ сатри огоҳинома (ва ДУ мактуб) мегирифт.
+    `dedupe_key` кӯмак намекард, зеро навъҳо фарқ мекарданд
+    (`construction.document_review_requested` ва `construction.document.review_requested`).
+
+    `transaction.on_commit` дар тести транзаксионӣ худ аз худ намедавад,
+    бинобар ин қубур бо `django_capture_on_commit_callbacks(execute=True)`
+    маҷбуран иҷро мешавад — вагарна тест роҳи ДУЮМро тамоман намедид ва
+    ҳамеша сабз мемонд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha")
+    first, second = make_user(), make_user()
+    _member(company, first, "director")
+    _member(company, second, "director")
+    client = auth_client(owner, company)
+    project = _project(company)
+    document_id, _revision_id = _ready_document(client, project)
+    version = _reload(document_id).row_version
+
+    with django_capture_on_commit_callbacks(execute=True):
+        resp = client.post(
+            _doc(document_id, "submit-review"),
+            {
+                "expected_version": version,
+                "approver_ids": [str(first.pk), str(second.pk)],
+            },
+            format="json",
+        )
+
+    assert resp.status_code == 200, resp.json()
+    for approver in (first, second):
+        rows = Notification.objects.filter(recipient=approver, company=company)
+        assert rows.count() == 1, [(row.type, row.title) for row in rows]
+    # Ва иҷрокунанда огоҳиномаи амали ХУДРО намегирад.
+    assert Notification.objects.filter(recipient=owner, company=company).count() == 0
 
 
 def test_submit_review_requires_current_revision(make_company, auth_client):

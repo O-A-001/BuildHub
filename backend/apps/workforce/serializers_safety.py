@@ -21,7 +21,10 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from apps.common import exceptions as err
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
 from apps.projects.models import Project
 
@@ -93,6 +96,10 @@ class WorkerDocumentSerializer(serializers.ModelSerializer):
     # Ҳамон намунаи `worker_display`-и модул — реестр сутуни «корманд» дорад.
     # Бе дархости иловагӣ: viewset `select_related("worker")` дорад.
     worker_display = serializers.CharField(source="worker.display_name", read_only=True)
+    # Реестр сутуни «навъи ҳуҷҷат» дорад; `document_type` ҳатмист (бе null),
+    # пас `CharField(source=...)` бехатар аст. `select_related("document_type")`-и
+    # viewset (``views_safety.py``) N+1-ро мебандад.
+    document_type_name = serializers.CharField(source="document_type.name", read_only=True)
 
     class Meta:
         model = WorkerDocument
@@ -101,6 +108,7 @@ class WorkerDocumentSerializer(serializers.ModelSerializer):
             "worker",
             "worker_display",
             "document_type",
+            "document_type_name",
             "document_number",
             "issued_date",
             "expiry_date",
@@ -171,16 +179,24 @@ class WorkerDocumentTransitionSerializer(serializers.Serializer):
 # =============================================================================
 class SafetyInductionSerializer(serializers.ModelSerializer):
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
     evidence = TenantPrimaryKeyRelatedField(FileObject, required=False, allow_null=True)
     status = serializers.CharField(read_only=True)
+    # Ҳарду FK ҳатмианд (бе null) — реестри инструктажҳо ном мехоҳад, на UUID.
+    # `select_related("worker", "project")`-и viewset N+1-ро мебандад.
+    worker_display = serializers.CharField(source="worker.display_name", read_only=True)
+    worker_number = serializers.CharField(source="worker.worker_number", read_only=True)
+    project_name = serializers.CharField(source="project.name", read_only=True)
 
     class Meta:
         model = SafetyInduction
         fields = [
             "id",
             "worker",
+            "worker_display",
+            "worker_number",
             "project",
+            "project_name",
             "induction_type",
             "completed_at",
             "expires_at",
@@ -189,7 +205,14 @@ class SafetyInductionSerializer(serializers.ModelSerializer):
             "status",
             *_AUDIT_FIELDS,
         ]
-        read_only_fields = ["id", "status", *_AUDIT_FIELDS]
+        read_only_fields = [
+            "id",
+            "worker_display",
+            "worker_number",
+            "project_name",
+            "status",
+            *_AUDIT_FIELDS,
+        ]
 
     def validate(self, attrs: dict) -> dict:
         completed = _field_value(self, attrs, "completed_at")
@@ -205,12 +228,14 @@ class SafetyInductionSerializer(serializers.ModelSerializer):
 # Талаботи СИЗ
 # =============================================================================
 class PPERequirementSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    # `project` ҳатмист (бе null); `select_related("project")`-и viewset ҳаст.
+    project_name = serializers.CharField(source="project.name", read_only=True)
 
     class Meta:
         model = PPERequirement
-        fields = ["id", "project", "item", "is_mandatory", *_AUDIT_FIELDS]
-        read_only_fields = ["id", *_AUDIT_FIELDS]
+        fields = ["id", "project", "project_name", "item", "is_mandatory", *_AUDIT_FIELDS]
+        read_only_fields = ["id", "project_name", *_AUDIT_FIELDS]
         # 409-и хушсифати худамон ба ҷои validator-и худкори DRF (400-и умумӣ).
         validators: list = []
 
@@ -233,7 +258,9 @@ class PPERequirementSerializer(serializers.ModelSerializer):
 # Қоидаи дастрасӣ ба объект
 # =============================================================================
 class SiteAccessRuleSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(Project)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    # Як қоида ба ҳар лоиҳа — ҷадвал маҳз бо номи лоиҳа хонда мешавад.
+    project_name = serializers.CharField(source="project.name", read_only=True)
     required_certification_types = TenantPrimaryKeyRelatedField(
         CertificationType, many=True, required=False
     )
@@ -246,13 +273,14 @@ class SiteAccessRuleSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "project",
+            "project_name",
             "require_active_assignment",
             "require_safety_induction",
             "required_certification_types",
             "required_document_types",
             *_AUDIT_FIELDS,
         ]
-        read_only_fields = ["id", *_AUDIT_FIELDS]
+        read_only_fields = ["id", "project_name", *_AUDIT_FIELDS]
 
     def validate(self, attrs: dict) -> dict:
         project = _field_value(self, attrs, "project")

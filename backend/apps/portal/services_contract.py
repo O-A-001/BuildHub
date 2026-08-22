@@ -327,6 +327,72 @@ def _ensure_signature_evidence(contract: CustomerContract) -> None:
         )
 
 
+def _advance_property_link(
+    contract: CustomerContract, to_status: str, *, actor=None, request: Any = None
+) -> None:
+    """Ҳолати алоқаи объектро ҳамроҳи шартнома пеш мебарад.
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ ШУД ***
+
+    Матритсаи алоқа занҷири пурра дорад:
+
+        reserved → contract_pending → contracted → active → handover_pending
+                 → handed_over
+
+    ``convert_reservation_to_contract`` ҳалқаи ЯКУМро мебандад
+    (``reserved → contract_pending``), ва ``_sync_property_status``-и
+    ``services_handover`` ду ҳалқаи ОХИРро (``active → … → handed_over``).
+    Байни онҳо — ``contract_pending → contracted → active`` — ҲЕҶ ронанда
+    набуд: ``grep PropertyLinkStatus.ACTIVE`` берун аз ``services_property``
+    танҳо як ХОНИШ медод.
+
+    Оқибати воқеӣ, ки дар ширкати санҷишӣ ба даст омад: супоридан пурра
+    анҷом меёфт, давраи кафолат сохта мешуд ва муштарӣ онро дар кабинети худ
+    МЕДИД — вале ``POST /portal/warranty/`` ``422
+    property_not_handed_over`` медод, зеро алоқа ҳанӯз дар
+    ``contract_pending`` буд. ``_sync_property_status`` бошад танҳо аз
+    ``active`` оғоз мекунад ва дар ин ҳолат хомӯшона ҳеҷ кор намекард.
+
+    *** ЧАРО ДАР ҲАМИН ТРАНЗАКСИЯ, НА BEST-EFFORT ***
+
+    Ҳамон асосе, ки дар ``convert_reservation_to_contract`` навишта шудааст:
+    маҳз ин ҳолат ба муштарӣ дар портал нишон дода мешавад ва дарвозаи
+    кафолат аз он вобаста аст. Нокомии хомӯш маҳз ҳамон камбудиеро месозад,
+    ки ин функсия мебандад.
+
+    *** ЧАРО ДУ ҚАДАМИ ҶУДО ***
+
+    Матритса гузариши якбораи ``contract_pending → active``-ро иҷозат
+    намедиҳад. ``signed`` ҳуҷҷати имзошударо тасдиқ мекунад
+    (``contracted``), ва ``active`` шартномаи амалкунандаро (``active``).
+    """
+    from . import services_property
+
+    link = contract.property
+    if link is None:
+        return
+    Status = CustomerProperty.Status
+    # Калидҳо ошкоро `str`-анд: `to_status` аз API ҳамчун сатр меояд ва
+    # `TextChoices` дар муқоиса ба сатр баробар аст, вале навъаш дигар.
+    targets: dict[str, tuple[str, str]] = {
+        str(CustomerContractStatus.SIGNED): (Status.CONTRACT_PENDING, Status.CONTRACTED),
+        str(CustomerContractStatus.ACTIVE): (Status.CONTRACTED, Status.ACTIVE),
+    }
+    pair = targets.get(to_status)
+    if pair is None:
+        return
+    expected_from, target = pair
+    if link.status != expected_from:
+        return
+    services_property.transition_property(
+        link=link,
+        to_status=target,
+        expected_version=link.row_version,
+        actor=actor,
+        request=request,
+    )
+
+
 def transition_contract(
     *,
     contract: CustomerContract,
@@ -387,6 +453,8 @@ def transition_contract(
 
         if to_status == CustomerContractStatus.SENT_TO_CUSTOMER:
             _announce_contract(locked)
+
+        _advance_property_link(locked, to_status, actor=actor, request=request)
 
     audit.record(
         f"{ENTITY_TYPE}.status_changed",
@@ -769,6 +837,107 @@ def document_download_url(document: CustomerContractDocument) -> str:
     return get_storage().presign_download(file.object_key)
 
 
+# =============================================================================
+# Банд -> шартнома (P0-1)
+# =============================================================================
+def create_contract_from_reservation(
+    *,
+    reservation,
+    expected_version: int,
+    contract_type: str = CustomerContractType.SALE_CONTRACT,
+    contract_value: Decimal | str | int | None = None,
+    external_number: str = "",
+    effective_date=None,
+    internal_note: str = "",
+    actor=None,
+    request: Any = None,
+) -> tuple[CustomerContract, CustomerProperty]:
+    """Аз банди ТАСДИҚШУДА шартномаи ``draft`` месозад ва бандро мебандад.
+
+    *** ЧӢ БУД ***
+
+    Байни ``Reservation`` ва ``CustomerContract`` ҲЕҶ роҳ набуд: на FK, на
+    endpoint, на гузариш. Ҳолати ``converted_to_contract`` дар ТАМОМИ код
+    танҳо дар ``seed_sales_crm`` гузошта мешуд. Дар амал корманд пас аз тасдиқи
+    банд шартномаро ДАСТӢ месохт ва воҳид, нарх ва муштариро аз НАВ ворид
+    мекард — се ҷои нусхабардории дастӣ дар маркази давраи фурӯш.
+
+    *** СЕ ҚИСМ ДАР ЯК ТРАНЗАКСИЯ ***
+
+    1. алоқаи муштарӣ ↔ объект (``link_from_reservation``, ИДЕМПОТЕНТӢ) —
+       он аллакай вуҷуд дошт, вале ҲЕҶ КАС онро даъват намекард;
+    2. худи шартнома (``create_contract``) — бо ҳамон валидатсия, ҳамон
+       рақамгузорӣ ва ҳамон сатри ``CustomerContractParty``;
+    3. гузариши банд (``reservations.services.mark_converted_to_contract``).
+
+    Ҳар се бояд ё якҷоя рӯй диҳанд, ё ҳеҷ кадом: шартномаи бе банди
+    басташуда объектро дар ``allowed-actions`` ҳамчун «ҳанӯз тасдиқшуда»
+    мемонд ва корманд онро дуюмбора табдил дода метавонист.
+
+    *** ЧАРО НАРХ АЗ SNAPSHOT МЕОЯД ***
+
+    ``confirm_reservation`` маҳз барои ҳамин ``final_price_snapshot``-ро дар
+    лаҳзаи тасдиқ қайд мекунад: нархи объект баъдтар тағйир меёбад, вале ба
+    муштарӣ ҳамон рақами тасдиқшуда ваъда дода шудааст. ``contract_value``-и
+    ошкор танҳо он гоҳ қабул мешавад, ки корманд онро БОШУУРОНА нависад
+    (тахфифи иловагӣ, яклухт кардан).
+    """
+    from apps.reservations import services as reservation_services
+
+    from . import services_property
+
+    company = reservation.company
+    value = (
+        contract_value
+        if contract_value is not None
+        else (reservation.final_price_snapshot or _ZERO)
+    )
+
+    with transaction.atomic():
+        # ``link_from_reservation`` худаш ҳолати ``confirmed``-ро талаб мекунад
+        # ва профили муштариро меёбад — такрори он санҷишҳо ин ҷо ду ҷои
+        # ҳақиқат месохт. Он ДАРУНИ транзаксия аст: агар шартнома баъдтар
+        # ноком шавад (масалан рақамгузорӣ ё валидатсия), алоқаи «нимкора»
+        # набояд боқӣ монад — вагарна такрори амал ``Conflict``-и
+        # «алоқаи фаъол аллакай ҳаст» медод ва корманд ба бунбаст мерасид.
+        link = services_property.link_from_reservation(
+            reservation=reservation, actor=actor, request=request
+        )
+        contract = create_contract(
+            company=company,
+            customer=link.customer,
+            property=link,
+            contract_type=contract_type,
+            contract_value=value,
+            currency=reservation.currency or "TJS",
+            external_number=external_number,
+            effective_date=effective_date,
+            internal_note=internal_note,
+            actor=actor,
+            request=request,
+        )
+        # Алоқа акнун «шартнома дар кор» аст. Best-effort НЕСТ: маҳз ҳамин
+        # ҳолат ба муштарӣ дар портал нишон дода мешавад ва бе он алоқа дар
+        # ``reserved`` мемонад, гарчанде банд аллакай баста шудааст.
+        if link.status == CustomerProperty.Status.RESERVED:
+            link = services_property.transition_property(
+                link=link,
+                to_status=CustomerProperty.Status.CONTRACT_PENDING,
+                expected_version=link.row_version,
+                actor=actor,
+                request=request,
+            )
+        reservation_services.mark_converted_to_contract(
+            reservation=reservation,
+            actor=actor,
+            expected_version=expected_version,
+            contract_id=contract.pk,
+            contract_number=contract.contract_number,
+            request=request,
+        )
+    return contract, link
+
+
 __all__ = [
     "CHANGEABLE_VERSION_FIELDS",
     "DOCUMENT_ENTITY_TYPE",
@@ -779,6 +948,7 @@ __all__ = [
     "attach_document",
     "check_tenant",
     "create_contract",
+    "create_contract_from_reservation",
     "create_version",
     "customer_visible_contracts",
     "customer_visible_documents",

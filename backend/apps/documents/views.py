@@ -28,6 +28,10 @@
 маҳдудияти план ин ҷо нест — навъе, ки модули он дар план нест, сатр ҳам
 надорад ва худ ба худ дар ҷавоб намеояд.
 
+Истиснои ЯГОНА ``/documents/export/`` аст: он на МОДУЛ, балки ХУСУСИЯТИ
+``Feature.EXPORTS``-ро месанҷад (``starter`` содирот намехарад). ХОНИШ
+кушода мемонад, содирот — не. Ниг. ``DocumentExportView.get``.
+
 *** ЧАРО РОҲҲОИ СОБИТ ВА БЕ ROUTER ***
 
 ``kinds/`` ва ``search/`` роҳҳои СОБИТанд. Ҳамон қарордоди Phase 5–10: агар
@@ -51,6 +55,8 @@ from rest_framework.views import APIView
 
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.subscriptions.feature_registry import Feature
+from apps.subscriptions.permissions_saas import require_feature_gate
 
 from . import services_export, services_index
 from .models_index import DocumentIndexEntry
@@ -134,6 +140,18 @@ def _apply_date_aliases(request: Request) -> None:
     request._request.GET = mutable  # type: ignore[assignment]
 
 
+def _project_scope(request: Request) -> tuple[Any, ...] | None:
+    """Доираи лоиҳаи даъваткунанда — ЯГОНА ҷои ҳисоби он дар сарҳади ҳуҷҷат.
+
+    ``None`` = тамоми ширкат, ``()`` = ҳеҷ лоиҳа. Ҳар се endpoint (феҳрист,
+    ҷустуҷӯ, содирот) маҳз ҳаминро ба ``services_index.index_queryset``
+    медиҳанд — ниг. сабаб дар docstring-и ҳамон функсия.
+    """
+    from apps.permissions.services import authz
+
+    return authz.project_scope_ids(getattr(request, "membership", None))
+
+
 def _allowed_kinds(request: Request) -> dict[str, bool]:
     """``код -> оё сатрҳои махфӣ низ равоянд`` барои узвияти дархост.
 
@@ -200,7 +218,9 @@ class DocumentRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self) -> Any:
-        return services_index.index_queryset(self.request.company, _allowed_kinds(self.request))
+        return services_index.index_queryset(
+            self.request.company, _allowed_kinds(self.request), _project_scope(self.request)
+        )
 
     def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
         super().initial(request, *args, **kwargs)
@@ -252,7 +272,9 @@ class DocumentSearchView(mixins.ListModelMixin, viewsets.GenericViewSet):
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self) -> Any:
-        queryset = services_index.index_queryset(self.request.company, _allowed_kinds(self.request))
+        queryset = services_index.index_queryset(
+            self.request.company, _allowed_kinds(self.request), _project_scope(self.request)
+        )
         return services_index.search_index(queryset, self.request.query_params.get("q", ""))
 
     def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
@@ -294,7 +316,7 @@ class _RawFileNegotiation(BaseContentNegotiation):
 class DocumentExportView(APIView):
     """``GET /documents/export/`` — ҲАМОН феҳрист ҳамчун CSV-и ҷараёнӣ.
 
-    *** СЕ ҚАРОРИ ИН SARҲАД ***
+    *** ЧОР ҚАРОРИ ИН САРҲАД ***
 
     1. **Ҳамон дарвозаи иҷозат бо феҳрист.** ``_allowed_kinds`` →
        ``services_export.export_queryset`` → ``services_index.index_queryset``
@@ -303,6 +325,7 @@ class DocumentExportView(APIView):
     2. **Throttle-и ҶУДО (``document_export``, 10/дақ).** Содирот аз ҷустуҷӯ
        низ гаронтар аст: он тамоми маҷмӯаро мехонад, на як саҳифаро.
     3. **Аудит ПЕШ аз ҷараён.** Ниг. ``services_export.record_export``.
+    4. **Дарвозаи ``Feature.EXPORTS``** — ниг. шарҳи ``get`` дар поён.
     """
 
     permission_classes = [HasPermission]
@@ -334,10 +357,30 @@ class DocumentExportView(APIView):
         ],
         responses={(200, "text/csv"): bytes},
     )
+    # *** ЧАРО ДАРВОЗАИ ``EXPORTS`` МАҲЗ ИН ҶО ***
+    #
+    # Маркази ҳуҷҷат ҳастаи маҳсул аст ва дар ҲАМАИ планҳо кушода мемонад —
+    # барои ҳамин на ин синф ва на ягон view-и дигари модул ``RequiresFeature``
+    # НАДОРАД — сабаби пурра дар docstring-и модул («ЧАРО ``RequiresFeature``
+    # НЕСТ»). Худи СОДИРОТ бошад имконияти ҷудогонаи фурӯхташаванда аст: план
+    # ``starter`` (490 сомонӣ) онро НАДОРАД, ва ``professional`` (1490 сомонӣ)
+    # маҳз бо ҷумлаи «Ҳамаи модулҳо, содирот ва таҳлили амиқ» фурӯхта мешавад.
+    #
+    # 【ЧЕНИ ВОҚЕӢ】``grep -rn "EXPORTS" apps/`` то ин тағйир: ``finance``,
+    # ``executive`` ва ``crm`` дарвоза доштанд, вале ``/documents/export/`` —
+    # НЕ. Яъне ҳар ширкати ``starter`` тамоми реестри 27 навъи ҳуҷҷатро як CSV
+    # карда мебаровард — ҳамон чизе, ки барои он 1000 сомонии иловагӣ талаб
+    # мешавад, ва аз ҳисоботи молия ҳам васеътар.
+    #
+    # ⚠️ ВОРИДОТ (``ImportJobViewSet`` дар ``apps/properties``) дарвоза
+    # НАМЕГИРАД ва набояд бигирад: он маълумоти ХУДИ корбарро ба система
+    # меорад, на аз он мебарорад. Боргирии файли ба система бор кардаи худи
+    # корбар низ содирот нест.
+    @require_feature_gate(Feature.EXPORTS)
     def get(self, request: Request) -> StreamingHttpResponse:
         filters = services_export.parse_filters(request.query_params)
         queryset = services_export.export_queryset(
-            request.company, _allowed_kinds(request), filters
+            request.company, _allowed_kinds(request), filters, _project_scope(request)
         )
         total = queryset.count()
         limit = services_export.max_export_rows()

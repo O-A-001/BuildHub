@@ -25,7 +25,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 
 from . import services_contract, services_installment, services_payment, services_upload
 from .mixins import CustomerScopedViewSetMixin
@@ -120,7 +120,7 @@ class PortalContractViewSet(CustomerScopedViewSetMixin, viewsets.ReadOnlyModelVi
             )
         ).count()
         payload = build_contract_detail(contract, documents_count=documents)
-        return Response(safe_json(PortalContractDetailSerializer(payload).data))
+        return Response(json_safe(PortalContractDetailSerializer(payload).data))
 
 
 class PortalDocumentViewSet(CustomerScopedViewSetMixin, viewsets.ReadOnlyModelViewSet):
@@ -231,7 +231,7 @@ class PortalInstallmentViewSet(CustomerScopedViewSetMixin, viewsets.ReadOnlyMode
     )
     def retrieve(self, request, *args, **kwargs):
         return Response(
-            safe_json(PortalInstallmentPlanSerializer(self._payload(self.get_object())).data)
+            json_safe(PortalInstallmentPlanSerializer(self._payload(self.get_object())).data)
         )
 
 
@@ -309,7 +309,7 @@ class PortalPaymentViewSet(CustomerScopedViewSetMixin, viewsets.ReadOnlyModelVie
                 details={"payment_id": str(payment.pk), "status": payment.status},
             )
         document = services_payment.receipt_document(receipt)
-        return Response(safe_json(PortalReceiptSerializer(document).data))
+        return Response(json_safe(PortalReceiptSerializer(document).data))
 
 
 class PortalBalanceViewSet(CustomerScopedViewSetMixin, viewsets.GenericViewSet):
@@ -334,7 +334,7 @@ class PortalBalanceViewSet(CustomerScopedViewSetMixin, viewsets.GenericViewSet):
     def list(self, request, *args, **kwargs):
         profile = self.get_customer_profile()
         balance = services_payment.customer_balance(profile)
-        return Response(safe_json(PortalBalanceSerializer(balance).data))
+        return Response(json_safe(PortalBalanceSerializer(balance).data))
 
 
 class PortalPaymentProofViewSet(
@@ -431,5 +431,5 @@ class PortalPaymentProofViewSet(
             request=request,
         )
         return Response(
-            safe_json(PortalPaymentProofSerializer(build_proof_row(proof)).data), status=201
+            json_safe(PortalPaymentProofSerializer(build_proof_row(proof)).data), status=201
         )

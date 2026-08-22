@@ -231,13 +231,20 @@ export interface RfqLineNestedBody {
   source_request_line?: UUID | null;
 }
 
-/** `RFQCreateSerializer`. */
+/**
+ * `RFQCreateSerializer`.
+ *
+ * `lines` ва `suppliers` ҲАТМӢ ва нохолӣ мебошанд: `RFQViewSet`-и backend
+ * `patch` надорад ва ҳеҷ сарҳади «сатр илова кун» вуҷуд надорад, пас сохтан
+ * ЯГОНА лаҳзаи додани онҳост. Вақте инҳо ихтиёрӣ буданд, RFQ-и холӣ сохта
+ * мешуд, ки ҳеҷ гоҳ issue намешуд ва пур карда намешуд.
+ */
 export interface RfqCreateBody {
   currency?: string;
   response_deadline?: ISODate | null;
   terms?: string;
-  lines?: RfqLineNestedBody[];
-  suppliers?: UUID[];
+  lines: RfqLineNestedBody[];
+  suppliers: UUID[];
 }
 
 /** `RFQRecordResponseSerializer` бе `expected_version`. */

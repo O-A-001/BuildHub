@@ -29,7 +29,7 @@ from rest_framework.views import APIView
 from apps.audit import services as audit
 from apps.common.permissions_drf import HasPermission
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresFeature, require_feature_gate
 
 from . import services_reports as reports
 from .views_analytics import _BaseWorkforceAnalyticsView
@@ -123,6 +123,27 @@ class WorkforceReportDownloadView(_BaseWorkforceAnalyticsView):
         ],
         responses={(200, "text/csv"): bytes},
     )
+    # *** ЧАРО ДАР ИН ҶО ДАРВОЗАИ ДУЮМ ***
+    #
+    # Дарвозаи синф (`required_feature = Feature.WORKFORCE`) МОДУЛРО месанҷад.
+    # Худи СОДИРОТ имконияти ҷудогонаи фурӯхташаванда аст: `starter`
+    # (490 сомонӣ) онро НАДОРАД, ва `professional` (1490 сомонӣ) маҳз бо
+    # ҷумлаи «Ҳамаи модулҳо, содирот ва таҳлили амиқ» фурӯхта мешавад
+    # (`seed_plans.py`).
+    #
+    # 【ЧЕНИ ВОҚЕӢ】`grep -rn "Feature.EXPORTS" backend/apps/` дар ин домен ҲЕҶ
+    # истифода надошт: файли CSV/XLSX-и ҳозирӣ, табел ва ҳайат ба ҳар ширкате
+    # мерафт, ки модули `workforce`-ро харидааст — новобаста аз он ки содирот
+    # дар плани ӯ ҳаст ё не.
+    #
+    # Декоратори МАВҶУДА истифода мешавад, на абстраксияи нав: `RequiresFeature`
+    # ЯК код мегирад ва ин ҷо ДУ лозим аст (модул ВА содирот). Ҳамон қолиби
+    # `finance/views_reports.py`, `crm/views_exports.py`, `executive/views_reports.py`.
+    #
+    # ``reports/`` (КАТАЛОГ) қасдан дарвозаи дуюм НАМЕГИРАД: он танҳо номи
+    # ҳисоботҳо ва сутунҳоро медиҳад, ягон сатри маълумот надорад, ва UI бояд
+    # тавонад рӯйхатро нишон дода бартарии планро пешниҳод кунад.
+    @require_feature_gate(Feature.EXPORTS)
     def get(self, request: Request, slug: str, *args: Any, **kwargs: Any) -> HttpResponse:
         """Slug-и номаълум -> 404 бо рӯйхати иҷозатдодашуда (на 500)."""
         from apps.permissions.services import authz

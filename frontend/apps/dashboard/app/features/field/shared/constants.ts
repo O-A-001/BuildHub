@@ -39,6 +39,17 @@ export const FIELD_PERMISSIONS = {
   attendance: "workforce.view_attendance",
   /** Огоҳиномаҳо — ҳамон коди зангӯлаи dashboard. */
   notifications: "notification.view",
+  /**
+   * Мавод ва техника — ҳамон коди бахши анбори dashboard.
+   *
+   * *** ЧАРО ИН БАНД ИЛОВА ШУД ***
+   * То ин лаҳза сатри `"warehouse.view"` дар СЕ ҷои ҷудо такрор мешуд:
+   * `materials-view.tsx`, `equipment-view.tsx` ва реестри бахшҳои
+   * `today-view.tsx`. Реестри навигатсия (`navigation.ts`) чорумӣ мешуд — ва
+   * маҳз ҳамин лаҳза вақти бастани такрор аст, на баъдтар. Ҳоло ҳар се ҷой ба
+   * ҳамин қимат ишора мекунанд.
+   */
+  warehouse: "warehouse.view",
 } as const;
 
 export type FieldPermission = (typeof FIELD_PERMISSIONS)[keyof typeof FIELD_PERMISSIONS];

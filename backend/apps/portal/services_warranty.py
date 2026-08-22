@@ -35,6 +35,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.common.company_time import company_localdate
 from apps.common.versioning import lock_and_check
 
 from . import events, notifications
@@ -278,6 +279,86 @@ def create_period(
         request=request,
     )
     return row
+
+
+def start_period_for_handover(
+    handover, *, actor=None, request: Any = None
+) -> WarrantyPeriod | None:
+    """Давраи кафолатро ҳангоми АНҶОМИ супоридан оғоз мекунад — ИДЕМПОТЕНТӢ.
+
+    *** ЧАРО ИН ФУНКСИЯ ЛОЗИМ ШУД ***
+
+    ``WarrantyPeriod`` ду роҳи сохтан дошт: endpoint-и кормандӣ (ки дар
+    dashboard ҳеҷ саҳифа надошт) ва ``seed_portal``. Ба анҷоми супоридан он
+    УМУМАН васл набуд — калимаи ``WarrantyPeriod`` дар ``services_handover``
+    ҳатто вуҷуд надошт. Натиҷа: дар ҳар насби воқеӣ
+    ``GET /portal/warranty/periods/`` холӣ буд ва ҳар даъвои муштарӣ
+    ``WarrantyExpired`` мегирифт — яъне тамоми домени 9.8 мурда буд, дар ҳоле
+    ки ҳамаи қисмҳои он навишта шуда буданд.
+
+    *** ЧАРО ИН ТАФСИРИ ҲУҚУҚӢ НЕСТ ***
+
+    Docstring-и ``models_warranty`` муҳаррики тафсири қонунро рад мекунад ва
+    ин функсия онро вайрон намекунад: ҳеҷ навъи бино, ҳеҷ банди шартнома ва
+    ҳеҷ истиснои «фарсудашавии табиӣ» ҳисоб намешавад. Ягона рақами
+    истифодашаванда ``policy["warranty_months"]``-и ЭЪЛОНШУДАИ ҳамин ширкат
+    аст, ва ҳосил ҳамон сатрест, ки корманд дастӣ месохт — бо ҳамон
+    ``create_period``, бо ҳамон валидатсия ва бо ҳамон сабти audit. Ислоҳи он
+    аз ``/customers/warranty-periods/{id}/`` дар дасти корманд мемонад.
+
+    *** ЧАРО ИДЕМПОТЕНТӢ АЗ РӮИ ФАРОГИРӢ, НА АЗ РӮИ ҲОЛАТИ HANDOVER ***
+
+    Такрори гузариш ба ``completed`` ғайриимкон аст (матритса онро мебандад),
+    вале давра метавонад аллакай аз ҷои ДИГАР омада бошад: корманд онро дастӣ
+    сохтааст, ё сатри тамоми ЛОИҲА аллакай ин квартираро мепӯшонад. Сохтани
+    сатри дуюм ҳеҷ хатои техникӣ намедод, вале муштарӣ ду мӯҳлати гуногунро
+    медид ва ``active_period`` дарозтаринро мегирифт — ваъдаи тасодуфӣ.
+    """
+    company = handover.company
+    link = handover.property
+
+    from .services_handover import resolve_policy
+
+    policy = resolve_policy(company)
+    if not policy.get("auto_start_warranty", True):
+        return None
+
+    today = company_localdate(company)
+    existing = active_period(link, on=today)
+    if existing is not None:
+        log.debug(
+            "portal_warranty_period_already_active",
+            extra={"handover_id": str(handover.pk), "period_id": str(existing.pk)},
+        )
+        return existing
+
+    months = max(1, int(policy.get("warranty_months", 24)))
+    # `relativedelta` ба лоиҳа илова карда намешавад: ҳамон ҳисоб бо арифметикаи
+    # оддии моҳ иҷро мешавад ва рӯзи «31»-и моҳи кӯтоҳ ба рӯзи охирини он моҳ
+    # маҳкам мешавад — ҳамон рафтори интизории тақвим.
+    ends_at = _add_months(today, months)
+    return create_period(
+        company=company,
+        starts_at=today,
+        ends_at=ends_at,
+        warranty_type=policy.get("warranty_type", WarrantyType.OTHER),
+        property=link,
+        terms=policy.get("warranty_terms", ""),
+        actor=actor,
+        request=request,
+    )
+
+
+def _add_months(day: dt.date, months: int) -> dt.date:
+    """``day + months`` бе вобастагии беруна; рӯзи барзиёд ба охири моҳ мечаспад."""
+    import calendar
+
+    total = day.month - 1 + months
+    year = day.year + total // 12
+    month = total % 12 + 1
+    return day.replace(
+        year=year, month=month, day=min(day.day, calendar.monthrange(year, month)[1])
+    )
 
 
 # =============================================================================

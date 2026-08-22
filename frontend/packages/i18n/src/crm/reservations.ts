@@ -24,6 +24,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.emptyTitle": "Ҳанӯз ягон банд нест",
     "crm.reservations.emptyHint":
       "Банди аввалро гузоред — объект то анҷоми мӯҳлат барои муштариёни дигар пешниҳод намешавад.",
+    "crm.reservations.emptyFilteredTitle": "Бо ин филтрҳо банд ёфт нашуд",
+    "crm.reservations.emptyFilteredHint":
+      "Ҳолат, лоиҳа ё ҷустуҷӯро тағйир диҳед — бандҳо дар ҷояшон ҳастанд.",
     "crm.reservations.searchPlaceholder": "Рақами банд, эзоҳ ё ёддошт",
     "crm.reservations.backToList": "Бозгашт ба рӯйхати бандҳо",
     "crm.reservations.newHold": "Банди нав",
@@ -122,6 +125,7 @@ export const reservations: CrmNamespace = {
     "crm.reservations.action.extend": "Дароз кардан",
     "crm.reservations.action.cancel": "Бекор кардани банд",
     "crm.reservations.action.release": "Озод кардани объект",
+    "crm.reservations.action.convert": "Сохтани шартнома",
     "crm.reservations.action.openUnit": "Кушодани саҳифаи объект",
 
     // --- диалогҳо ---
@@ -138,6 +142,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.cancelTitle": "Бекоркунии банд",
     "crm.reservations.dialog.cancelMessage":
       "Объект ба бозор бармегардад. Ин амал бебозгашт аст.",
+    "crm.reservations.dialog.convertTitle": "Сохтани шартнома аз банд",
+    "crm.reservations.dialog.convertMessage":
+      "Аз ҳамин банд шартномаи лоиҳавӣ сохта мешавад: объект, муштарӣ ва нархи тасдиқшуда худкор мегузаранд. Банд баста мешавад, вале объект дар бозор барнамегардад.",
     "crm.reservations.dialog.releaseTitle": "Озодкунии объект",
     "crm.reservations.dialog.releaseMessage":
       "Банд хотима меёбад ва объект фавран барои муштариёни дигар дастрас мешавад.",
@@ -212,6 +219,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.emptyTitle": "Броней пока нет",
     "crm.reservations.emptyHint":
       "Поставьте первую бронь — до конца срока объект не будет предлагаться другим клиентам.",
+    "crm.reservations.emptyFilteredTitle": "По этим фильтрам броней нет",
+    "crm.reservations.emptyFilteredHint":
+      "Измените статус, проект или поиск — брони никуда не пропали.",
     "crm.reservations.searchPlaceholder": "Номер брони, комментарий или заметка",
     "crm.reservations.backToList": "Назад к списку броней",
     "crm.reservations.newHold": "Новая бронь",
@@ -303,6 +313,7 @@ export const reservations: CrmNamespace = {
     "crm.reservations.action.extend": "Продлить",
     "crm.reservations.action.cancel": "Отменить бронь",
     "crm.reservations.action.release": "Освободить объект",
+    "crm.reservations.action.convert": "Создать договор",
     "crm.reservations.action.openUnit": "Открыть страницу объекта",
 
     "crm.reservations.dialog.confirmTitle": "Подтверждение брони",
@@ -318,6 +329,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.cancelTitle": "Отмена брони",
     "crm.reservations.dialog.cancelMessage":
       "Объект вернётся в продажу. Действие необратимо.",
+    "crm.reservations.dialog.convertTitle": "Создание договора из брони",
+    "crm.reservations.dialog.convertMessage":
+      "Из этой брони будет создан черновик договора: объект, клиент и подтверждённая цена перенесутся автоматически. Бронь закроется, но объект не вернётся в продажу.",
     "crm.reservations.dialog.releaseTitle": "Освобождение объекта",
     "crm.reservations.dialog.releaseMessage":
       "Бронь завершится, объект сразу станет доступен другим клиентам.",
@@ -391,6 +405,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.emptyTitle": "No reservations yet",
     "crm.reservations.emptyHint":
       "Place the first hold — until it expires the unit is not offered to other buyers.",
+    "crm.reservations.emptyFilteredTitle": "No reservations match these filters",
+    "crm.reservations.emptyFilteredHint":
+      "Change the status, the project or the search — your reservations are still there.",
     "crm.reservations.searchPlaceholder": "Reservation number, comment or note",
     "crm.reservations.backToList": "Back to reservations",
     "crm.reservations.newHold": "New hold",
@@ -482,6 +499,7 @@ export const reservations: CrmNamespace = {
     "crm.reservations.action.extend": "Extend",
     "crm.reservations.action.cancel": "Cancel the reservation",
     "crm.reservations.action.release": "Release the unit",
+    "crm.reservations.action.convert": "Create a contract",
     "crm.reservations.action.openUnit": "Open the unit page",
 
     "crm.reservations.dialog.confirmTitle": "Confirm the reservation",
@@ -497,6 +515,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.cancelTitle": "Cancel the reservation",
     "crm.reservations.dialog.cancelMessage":
       "The unit goes back on the market. This action cannot be undone.",
+    "crm.reservations.dialog.convertTitle": "Create a contract from the reservation",
+    "crm.reservations.dialog.convertMessage":
+      "A draft contract is created from this reservation: the unit, the customer and the confirmed price carry over automatically. The hold closes, but the unit does not return to the market.",
     "crm.reservations.dialog.releaseTitle": "Release the unit",
     "crm.reservations.dialog.releaseMessage":
       "The reservation ends and the unit becomes available to other buyers immediately.",

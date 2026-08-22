@@ -183,11 +183,20 @@ function ShiftsContent() {
     {
       key: "target",
       header: t("workforce.common.field.worker"),
+      // Ном/рақам, на UUID: serializer `worker_display`/`worker_number` ва
+      // `team_code`/`team_name`-ро медиҳад (ҳамаашон аз `select_related`).
+      // UUID танҳо дар `title` барои дастгирӣ мемонад.
       render: (row) =>
         row.worker !== null ? (
-          <span title={row.worker}>{row.worker_number ?? shortId(row.worker)}</span>
+          <span title={row.worker}>
+            {row.worker_display ?? row.worker_number ?? shortId(row.worker)}
+          </span>
         ) : row.team !== null ? (
-          <span title={row.team}>{`${t("workforce.teams.singular")}: ${shortId(row.team)}`}</span>
+          <span title={row.team}>
+            {`${t("workforce.teams.singular")}: ${row.team_code ?? shortId(row.team)}${
+              row.team_name === null || row.team_name === undefined ? "" : ` — ${row.team_name}`
+            }`}
+          </span>
         ) : (
           t("workforce.common.notSet")
         ),
@@ -593,7 +602,6 @@ function ShiftsContent() {
               type="checkbox"
               aria-describedby={describedBy}
               checked={tplNight}
-              style={{ width: 16, height: 16 }}
               onChange={(event) => setTplNight(event.target.checked)}
             />
           )}
@@ -699,8 +707,10 @@ function ShiftsContent() {
             {bulkResult.skipped.length > 0 ? (
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
                 {bulkResult.skipped.map((row, index) => (
-                  <li key={`${row.worker}-${row.date ?? index}`}>
-                    {`${shortId(row.worker)} · ${row.date ?? ""} · ${row.reason}`}
+                  <li key={`${row.worker}-${row.date ?? index}`} title={row.worker}>
+                    {`${row.worker_display} (${row.worker_number}) · ${row.date ?? ""} · ${
+                      row.reason
+                    }`}
                   </li>
                 ))}
               </ul>

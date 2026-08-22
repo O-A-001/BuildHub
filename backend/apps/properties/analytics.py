@@ -2,13 +2,31 @@
 
 All queries are company-scoped. Money and area are Decimal and rendered as
 strings (matching DRF's COERCE_DECIMAL_TO_STRING) to avoid float precision loss.
+
+*** ДОИРАИ ЛОИҲА: АВВАЛ ФИЛТР, БАЪД ҶАМЪБАНДӢ ***
+
+``inventory_stats`` даҳ ``aggregate``-ро дар ЯК пурсиш ҳисоб мекунад. То ин
+тағйир ҳамаи онҳо рӯи ТАМОМИ ширкат мерафтанд: мудири як лоиҳа ҳамон
+``unit_count``, ҳамон ``value.total`` ва ҳамон ``sell_through_rate``-и соҳибро
+мегирифт — яъне рақами молиявии лоиҳаҳои бегона.
+
+Доира ба ХУДИ ``qs`` пеш аз ``aggregate`` ва пеш аз ``values(...)`` зада
+мешавад, бинобар ин ҳеҷ ҷамъе нест, ки шартро аз даст диҳад.
+
+``building_chessboard`` доираи ҶУДО намегирад ва ин қасдан аст: бино ба он
+аз ``BuildingViewSet.get_object()`` меояд, ки аллакай ба доира маҳдуд аст —
+бинои беруни доира то ин ҷо умуман нарасида **404** мегирад. Такрори филтр
+ин ҷо ду манбаи ҳақиқат месохт.
 """
 
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 from django.db.models import Avg, Count, Q, Sum
+
+from apps.permissions.services import authz
 
 _ZERO = Decimal("0")
 
@@ -67,11 +85,25 @@ def building_chessboard(company, building, *, entrance_id=None, block_id=None) -
     }
 
 
-def inventory_stats(company, *, project=None, building=None) -> dict:
-    """Aggregate inventory metrics for a company, optionally scoped."""
+def inventory_stats(
+    company, *, project=None, building=None, project_scope: tuple[Any, ...] | None = None
+) -> dict:
+    """Aggregate inventory metrics for a company, optionally scoped.
+
+    ``project``/``building`` филтрҳои ИХТИЁРИИ корбаранд; ``project_scope``
+    доираи АВТОРИЗАТСИЯ аст (``authz.project_scope_ids``). Ҳарду бо ``AND``
+    мепайванданд ва ҳарду ПЕШ аз ``aggregate`` меафтанд.
+
+    ``project_scope=()`` (корбари бе ягон таъинот) ба ``building__project_id
+    IN ()`` мубаддал мешавад — сифр сатр, на «филтр нест». Ин фарқи ``None``
+    ва ``()`` ҳастаи тамоми қабат аст (ниг. ``authz.project_scope_ids``).
+    """
     from .models import Unit
 
     qs = Unit.objects.for_company(company).exclude(status=Unit.Status.ARCHIVED)
+    # Роҳ ҳамон роҳи ``UnitViewSet`` аст (``building__project_id``), то экран
+    # ва ҷамъбандӣ ҳеҷ гоҳ ду маҷмӯаи гуногунро нишон надиҳанд.
+    qs = qs.filter(authz.project_scope_q(project_scope, "building__project_id"))
     if project is not None:
         qs = qs.filter(project=project)
     if building is not None:

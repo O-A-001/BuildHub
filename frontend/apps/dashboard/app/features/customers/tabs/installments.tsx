@@ -256,7 +256,23 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
         ) : null}
 
         {!plans.loading && planRows.length === 0 && plans.error === null ? (
-          <CustomersEmptyState compact />
+          /*
+            *** ЧАРО ИН ҶО МАТНИ ДОМЕНӢ, НА МАТНИ УМУМӢ ***
+            Матни пешфарзи `customers.common.*` («ҳанӯз сабте нест») ба корманд
+            ҳеҷ роҳи ҳалро намегӯяд. Нақшаи қист аз ШАРТНОМА сохта мешавад — на
+            аз ин панел (ин ҷо танҳо «тавлиди ҷадвал», «фаъолсозӣ» ва
+            «реструктуризатсия» ҳастанд ва ҳамаашон нақшаи МАВҶУДРО талаб
+            мекунанд). Пас матн бояд ҳамин пайдарпайиро шарҳ диҳад.
+
+            `variant` ҳамон `empty`-и пешфарз мемонад: рӯйхат ФИЛТР надорад
+            (`useCustomersQuery` танҳо бо `customer` даъват мешавад), бинобар
+            ин «натиҷа ёфт нашуд» дурӯғ мебуд.
+          */
+          <CustomersEmptyState
+            compact
+            title={ct("customers.plans.empty")}
+            hint={ct("customers.plans.emptyHint")}
+          />
         ) : (
           <CustomersTable
             columns={planColumns}

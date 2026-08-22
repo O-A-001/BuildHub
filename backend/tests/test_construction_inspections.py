@@ -1068,9 +1068,19 @@ def test_editable_fields_exclude_conditions_due_at(make_company, auth_client):
         },
         format="json",
     )
-    # Serializer майдони номаълумро хомӯшона партофт — сатр бетағйир мемонад.
-    assert resp.status_code == 200, resp.json()
-    assert resp.json()["conditions_due_at"] is None
+    # 【ЧАРО ИН ТЕСТ АЗ 200 БА 400 ГУЗАШТ】
+    # Нусхаи пешин рафтори КАМБУДИРО ҳамчун интизорӣ сабт карда буд:
+    # «serializer майдони номаълумро хомӯшона мепартояд, пас 200». Ҳамон
+    # беэътиноии хомӯш дар QA-и зинда санҷишро ба бунбаст бурд — `template`
+    # низ ҳамин тавр мепарид ва корбар 200-и дурӯғин мегирифт.
+    #
+    # Нияти тест тағйир НАЁФТ: `conditions_due_at` ин ҷо таҳрир намешавад.
+    # Танҳо тарзи ГУФТАНИ он тағйир ёфт — радди ошкоро ба ҷои хомӯшӣ.
+    assert resp.status_code == 400, resp.json()
+    assert resp.json()["error"]["details"][0]["field"] == "conditions_due_at"
+    row = Inspection.objects.get(pk=inspection["id"])
+    assert row.conditions_due_at is None
+    assert row.row_version == inspection["row_version"]
 
 
 def test_passed_outcome_rejected_when_non_critical_item_failed(make_company, auth_client):
@@ -2012,3 +2022,119 @@ def test_expired_certificate_is_reported_by_date(make_company, auth_client):
     assert stored.status == "draft"
     assert stored.is_expired() is True
     assert client.get(_certificate_url(cert["id"])).json()["is_expired"] is True
+
+
+# =============================================================================
+# Таҳрири шаблон то оғоз
+# =============================================================================
+# 【КАМБУДИИ ВОҚЕӢ, КИ ИН ЧОР ТЕСТ МЕБАНДАНД】
+# Дар QA-и зинда санҷиш БЕ шаблон сохта шуд (дар API шаблон ихтиёрист). Баъд:
+#
+#     PATCH /construction/inspections/{id}/ {"template": …}  → HTTP 200 ✅
+#     GET   /construction/inspections/{id}/                  → template: null ❌
+#     POST  /construction/inspections/{id}/start/            → 400 field=template
+#
+# Навсозӣ МУВАФФАҚ гузориш медод ва ҳеҷ кор намекард; санҷиш абадан
+# оғознашаванда мемонд — объекти мурда, ки танҳо бекор карда мешуд.
+#
+# Ду сабаби МУСТАҚИЛ:
+#   1. ``InspectionUpdateSerializer`` майдони ``template`` надошт;
+#   2. ``Serializer`` калиди эълоннашударо ХОМӮШОНА мепартояд, бинобар ин
+#      муҳофизати ``unknown``-и ``update_inspection`` ба худ ҳеҷ гоҳ намерасид
+#      — коди мурда, ки ҳисси бардурӯғи бехатарӣ медод.
+#
+# Ки ин ислоҳ дуруст аст, худи маҳсулот мегӯяд: docstring-и ``start_inspection``
+# ваъда медиҳад «то оғоз шаблон ҳанӯз иваз шуда метавонад» ва маҳз барои ҳамин
+# сатрҳои натиҷа дар ``start`` сохта мешаванд, на ҳангоми сохтани санҷиш.
+def test_template_can_be_attached_after_creation(make_company, auth_client):
+    """Санҷиши бе шаблон сохташуда шаблон мегирад ва оғоз мешавад."""
+    company, owner, _ = make_company("Alpha", slug="alpha-tpl-late")
+    client = auth_client(owner, company)
+    project = _project(company)
+    template = _create_template(client)
+
+    inspection = _create_inspection(client, project)
+    assert inspection["template"] is None
+
+    resp = client.patch(
+        _inspection_url(inspection["id"]),
+        {"expected_version": inspection["row_version"], "template": template["id"]},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.json()
+
+    # Ҷавоб ва база бояд РОЗӢ бошанд — маҳз ин ҷо камбудӣ пинҳон буд.
+    body = resp.json()
+    assert body["template"] == template["id"]
+    row = Inspection.objects.get(pk=inspection["id"])
+    assert str(row.template_id) == template["id"]
+    assert row.template_version == template["version"]
+    # snapshot бандҳоро бо калиди `key` нигоҳ медорад (ниг. `snapshot_items`).
+    assert [item["key"] for item in row.snapshot_items] == ["A1", "A2"]
+
+    # Ва акнун санҷиш воқеан оғоз мешавад — ҳамон чизе, ки баста буд.
+    started = _start(client, _schedule(client, body, owner))
+    assert started["status"] == InspectionStatus.IN_PROGRESS
+    assert len(started["item_results"]) == 2
+
+
+def test_patch_with_unknown_field_is_rejected_not_silently_ignored(make_company, auth_client):
+    """Калиди номаълум 400 мегирад, на 200-и бемаънӣ.
+
+    То ислоҳ ин дархост HTTP 200 мегирифт ва ҳеҷ чиз тағйир намеёфт — аз ҳама
+    бадтарин шакли нокомӣ, зеро корбар бовар мекард, ки кор шуд.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-tpl-unknown")
+    client = auth_client(owner, company)
+    inspection = _create_inspection(client, _project(company))
+
+    resp = client.patch(
+        _inspection_url(inspection["id"]),
+        {"expected_version": inspection["row_version"], "inspection_type": "electrical"},
+        format="json",
+    )
+    assert resp.status_code == 400, resp.json()
+    row = Inspection.objects.get(pk=inspection["id"])
+    assert row.row_version == inspection["row_version"], "версия бе ҳеҷ тағйирот боло рафт"
+    assert row.inspection_type == "structural"
+
+
+def test_template_is_locked_once_the_inspection_starts(make_company, auth_client):
+    """Пас аз оғоз шаблон қулф аст.
+
+    Дар ин лаҳза snapshot аллакай ба сатрҳои НАТИҶА моддӣ шудааст; иваз кардани
+    шаблон ҷавобҳои додашударо аз бандҳояшон ҷудо мекард.
+    """
+    company, owner, _ = make_company("Alpha", slug="alpha-tpl-lock")
+    client = auth_client(owner, company)
+    project = _project(company)
+    started = _ready_inspection(client, project, _create_template(client), owner)
+    other = _create_template(client)
+
+    resp = client.patch(
+        _inspection_url(started["id"]),
+        {"expected_version": started["row_version"], "template": other["id"]},
+        format="json",
+    )
+    assert resp.status_code == 409, resp.json()
+    assert _error(resp)["details"]["reason"] == "template_locked_after_start"
+    row = Inspection.objects.get(pk=started["id"])
+    assert str(row.template_id) != other["id"]
+
+
+def test_template_from_another_company_is_refused(make_company, auth_client):
+    """Шаблони tenant-и бегона қабул намешавад ва санҷиш даст нахӯрда мемонад."""
+    company, owner, _ = make_company("Alpha", slug="alpha-tpl-cross-a")
+    other_company, other_owner, _ = make_company("Beta", slug="beta-tpl-cross-b")
+    client = auth_client(owner, company)
+    foreign = _create_template(auth_client(other_owner, other_company))
+
+    inspection = _create_inspection(client, _project(company))
+    resp = client.patch(
+        _inspection_url(inspection["id"]),
+        {"expected_version": inspection["row_version"], "template": foreign["id"]},
+        format="json",
+    )
+    assert resp.status_code in (400, 404, 422), resp.json()
+    row = Inspection.objects.get(pk=inspection["id"])
+    assert row.template_id is None

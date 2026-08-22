@@ -25,9 +25,12 @@ from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files import services as file_services
 from apps.files.models import FileObject
 from apps.projects.models import Project
@@ -109,7 +112,7 @@ class ProjectMediaSerializer(_AttachmentReadSerializer):
 
 
 class ProjectMediaWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -128,7 +131,7 @@ class ProjectDocumentSerializer(_AttachmentReadSerializer):
 
 
 class ProjectDocumentWriteSerializer(serializers.ModelSerializer):
-    project = TenantPrimaryKeyRelatedField(model=Project)
+    project = ProjectScopedPrimaryKeyRelatedField(model=Project, project_field="id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -147,7 +150,7 @@ class BuildingMediaSerializer(_AttachmentReadSerializer):
 
 
 class BuildingMediaWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -166,7 +169,7 @@ class BuildingDocumentSerializer(_AttachmentReadSerializer):
 
 
 class BuildingDocumentWriteSerializer(serializers.ModelSerializer):
-    building = TenantPrimaryKeyRelatedField(model=Building)
+    building = ProjectScopedPrimaryKeyRelatedField(model=Building, project_field="project_id")
     file = TenantPrimaryKeyRelatedField(model=FileObject)
 
     class Meta:
@@ -178,11 +181,18 @@ class BuildingDocumentWriteSerializer(serializers.ModelSerializer):
 
 
 # --- ViewSet-ҳо --------------------------------------------------------------
-class _AttachmentMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+class _AttachmentMediaViewSet(
+    ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet
+):
     """Асоси муштарак барои медиаи Лоиҳа/Бино.
 
-    Зерсинфҳо ``parent_field`` (номи FK-и волид) ва ҷуфти serializer-ҳоро
-    муайян мекунанд; боқӣ — ҳамон рафтори ``UnitMediaViewSet``.
+    Зерсинфҳо ``parent_field`` (номи FK-и волид), ``project_scope_field`` ва
+    ҷуфти serializer-ҳоро муайян мекунанд; боқӣ — ҳамон рафтори
+    ``UnitMediaViewSet``.
+
+    ``project_scope_field`` дар ин ҷои муштарак эълон НАМЕШАВАД: волиди
+    зерсинфҳо гуногун аст (``project`` vs ``building``) ва «пешфарзи оқилона»
+    маҳз ҳамон хатоест, ки ``ProjectScopedViewSetMixin`` ошкоро манъ мекунад.
     """
 
     #: Номи майдони FK ба волид ("project" ё "building").
@@ -225,8 +235,15 @@ class _AttachmentMediaViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         instance.soft_delete(by=self.request.user)
 
 
-class _AttachmentDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
-    """Асоси муштарак барои ҳуҷҷатҳои Лоиҳа/Бино (бо назорати махфият)."""
+class _AttachmentDocumentViewSet(
+    ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.ModelViewSet
+):
+    """Асоси муштарак барои ҳуҷҷатҳои Лоиҳа/Бино (бо назорати махфият).
+
+    Доира ва махфият ду филтри МУСТАҚИЛанд: ``project_scope_field`` дар
+    зерсинф эълон мешавад (ниг. ``_AttachmentMediaViewSet``), ва
+    ``get_queryset``-и ин ҷо болои он филтри ``is_confidential``-ро мегузорад.
+    """
 
     parent_field: str = ""
     read_serializer_class: type[serializers.ModelSerializer]
@@ -268,6 +285,8 @@ class _AttachmentDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
 class ProjectMediaViewSet(_AttachmentMediaViewSet):
     """Сурат/рендер/мастер-плани лоиҳа."""
 
+    #: FK-и ``project`` ҳатмист → ``nullable`` лозим нест.
+    project_scope_field = "project_id"
     queryset = ProjectMedia.objects.select_related("file", "project").all()
     parent_field = "project"
     read_serializer_class = ProjectMediaSerializer
@@ -286,6 +305,8 @@ class ProjectMediaViewSet(_AttachmentMediaViewSet):
 class ProjectDocumentViewSet(_AttachmentDocumentViewSet):
     """Ҳуҷҷатҳои лоиҳа; махфиҳо иҷозати иловагӣ мехоҳанд."""
 
+    #: FK-и ``project`` ҳатмист → ``nullable`` лозим нест.
+    project_scope_field = "project_id"
     queryset = ProjectDocument.objects.select_related("file", "project").all()
     parent_field = "project"
     read_serializer_class = ProjectDocumentSerializer
@@ -305,6 +326,8 @@ class ProjectDocumentViewSet(_AttachmentDocumentViewSet):
 class BuildingMediaViewSet(_AttachmentMediaViewSet):
     """Сурат/рендер/нақшаи бино."""
 
+    #: Бино тавассути ``building__project`` мерасад — ҳарду hop ҳатмист.
+    project_scope_field = "building__project_id"
     queryset = BuildingMedia.objects.select_related("file", "building").all()
     parent_field = "building"
     read_serializer_class = BuildingMediaSerializer
@@ -323,6 +346,8 @@ class BuildingMediaViewSet(_AttachmentMediaViewSet):
 class BuildingDocumentViewSet(_AttachmentDocumentViewSet):
     """Ҳуҷҷатҳои бино; махфиҳо иҷозати иловагӣ мехоҳанд."""
 
+    #: Ҳамон роҳи ``BuildingMediaViewSet``.
+    project_scope_field = "building__project_id"
     queryset = BuildingDocument.objects.select_related("file", "building").all()
     parent_field = "building"
     read_serializer_class = BuildingDocumentSerializer

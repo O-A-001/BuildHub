@@ -28,6 +28,22 @@ from apps.permissions.models import MembershipRole, MembershipScope, RolePermiss
 EXECUTIVE_VIEW = "executive.view"
 EXECUTIVE_VIEW_COMPANY = "executive.view_company"
 
+#: 【Доираи лоиҳа】 Коди ДОМЕН-НЕЙТРАЛӢ: «ҳамаи лоиҳаҳои ширкатро мебинад».
+#: Он маҳз барои ҳамин қабат сохта шудааст, то молия/харид/анбор барои
+#: муайян кардани доираи худ ба иҷозати Маркази роҳбарият такя накунанд.
+PROJECT_VIEW_ALL = "project.view_all"
+
+#: Кодҳое, ки маънои ЭЪЛОНШУДАИ онҳо «бардоштани маҳдудияти лоиҳа» аст.
+#: Ҳар домен ҳамин рӯйхатро мепурсад — ва ҳеҷ ҷо номи нақш санҷида намешавад.
+#:
+#: ``executive.view_company`` ин ҷо мемонад, зеро вай АЗ Phase 10 маҳз ҳамин
+#: маъноро дорад ва аллакай ба ``director``/``sales_director`` дода шудааст;
+#: берун кардани он ба ин нақшҳо доираи танг медод — регрессияи хомӯш.
+COMPANY_WIDE_PROJECT_CODES: tuple[str, ...] = (
+    PROJECT_VIEW_ALL,
+    EXECUTIVE_VIEW_COMPANY,
+)
+
 
 def _active_role_codes(membership) -> set[str]:
     return set(
@@ -189,7 +205,21 @@ def can_assign_role(actor_membership, role, *, target_membership=None) -> bool:
 
 
 # =============================================================================
-# 【Phase 10】Scope-и ЛОИҲА барои Маркази назорати роҳбарият
+# Scope-и ЛОИҲА — эвалюатори ЯГОНАИ ҳамаи доменҳо
+# =============================================================================
+# 【Phase 10 → умумӣ】 Ин блок ҳамчун scope-и Маркази назорати роҳбарият
+# таваллуд шуд ва то ҳол ЯГОНА истеъмолкунандааш ҳамон Марказ буд. Ҳамаи
+# доменҳои дигар танҳо ``TenantScopedViewSetMixin`` доштанд, яъне савол
+# «кадом ширкат?» буд ва «кадом лоиҳа?» умуман пурсида намешуд.
+#
+# Ҳоло ду масъулият ҶУДО шудаанд:
+#
+#   ``project_scope_ids``      — доира (ҳар домен инро мехонад);
+#   ``accessible_project_ids`` — ҳамон доира + дарвозаи ``executive.view``.
+#
+# Дарвозаи ``executive`` дар функсияи умумӣ намемонад: муҳандисе, ки
+# ҳисобномаи лоиҳаи худро мебинад, набояд иҷозати Маркази роҳбариятро
+# дошта бошад.
 # =============================================================================
 # *** ЧАРО ``MembershipScope.ScopeType.PROJECT`` ИСТИФОДА НАМЕШАВАД ***
 #
@@ -207,39 +237,21 @@ def can_assign_role(actor_membership, role, *, target_membership=None) -> bool:
 # Намунаи тарзи фикр — ``apps/crm/analytics_crm.py::resolve_scope``.
 
 
-def accessible_project_ids(membership) -> tuple[Any, ...] | None:
-    """Лоиҳаҳое, ки ин узвият дар Маркази назорат дида метавонад.
+def assigned_project_ids(membership) -> tuple[Any, ...]:
+    """Лоиҳаҳое, ки ин узвият ВОҚЕАН ба онҳо таъин шудааст.
 
-    ``None`` = БЕ маҳдудият (тамоми ширкат). ``tuple`` = МАҲЗ ҳамин лоиҳаҳо.
+    Ин ЯГОНА хониши ``ConstructionRoleAssignment`` дар қабати авторизатсия
+    аст — ҳеҷ домен ин пурсишро аз нав наменависад. Ҳеҷ дарвозаи иҷозат ин
+    ҷо НЕСТ: функсия танҳо ба саволи «кадом лоиҳаҳо аз они ӯянд» ҷавоб
+    медиҳад, ва «оё ӯ умуман ба ин модул роҳ дорад» кори ``HasPermission``-и
+    худи endpoint аст.
 
-    *** ``None`` ВА ``()`` ДУ ЧИЗИ ГУНОГУНАНД ***
-    ``()`` маънои «ҳеҷ лоиҳа» дорад ва бояд ба ҷамъбандии СИФР оварад, на ба
-    «филтр нест → ҳама сатр». Маҳз ин фарқият хатари асосии ҳар қабати scope
-    аст: як ``if not project_ids:``-и бепарво тамоми ширкатро ба корбари бе
-    ягон лоиҳа мекушояд. Барои ҳамин ин ҷо ``None``-и ошкор бармегардад ва
-    ``project_scope_q`` танҳо ``None``-ро ҳамчун «бе филтр» мефаҳмад.
-
-    Зинанизом:
-
-    1. узвияти ғайрифаъол (ё ``None``) → ``()`` — ҳеҷ чиз;
-    2. ``executive.view_company`` → ``None`` — тамоми ширкат (``owner`` низ
-       ба ин зина меафтад, зеро ӯ ҳамаи кодҳоро дорад);
-    3. бе ``executive.view`` → ``PermissionDenied`` — вай умуман ба Марказ
-       роҳ надорад ва набояд «рӯйхати холӣ» гирад, вагарна UI-и роҳбариятро
-       мекушояд ва танҳо холӣ мебинад;
-    4. вагарна → лоиҳаҳои таъинот аз ``ConstructionRoleAssignment``.
+    Ҳамеша ``tuple`` (ҳатто холӣ) — ҳеҷ гоҳ ``None``. ``None``-и «бе
+    маҳдудият» танҳо аз ``project_scope_ids``/``accessible_project_ids``
+    мебарояд.
     """
     if membership is None or not membership.is_active:
         return ()
-    if has_permission(membership, EXECUTIVE_VIEW_COMPANY):
-        return None
-    if not has_permission(membership, EXECUTIVE_VIEW):
-        raise err.PermissionDenied(
-            details={
-                "required_permission": EXECUTIVE_VIEW,
-                "required_any_of": [EXECUTIVE_VIEW, EXECUTIVE_VIEW_COMPANY],
-            }
-        )
     # Import-и лозим дар дохили функсия: ``apps.permissions`` пойгоҳи
     # ҳамаи app-ҳост ва import-и сатҳи модул ба ``apps.construction`` даври
     # import месохт.
@@ -253,6 +265,126 @@ def accessible_project_ids(membership) -> tuple[Any, ...] | None:
     # ``sorted(..., key=str)``: дар SQLite ``values_list`` метавонад сатр
     # диҳад, дар Postgres ``UUID`` — тартиб бояд дар ҳар ду база як хел бошад.
     return tuple(sorted(set(rows), key=str))
+
+
+def has_company_wide_project_access(membership) -> bool:
+    """Оё ин узвият ҲАМАИ лоиҳаҳои ширкатро мебинад?
+
+    *** ҚАРОР АЗ ИҶОЗАТ МЕБАРОЯД, НА АЗ НОМИ НАҚШ ***
+
+    Ин ҷо ҳеҷ ``if role.code == "accountant"`` нест ва ҳеҷ гоҳ набояд бошад:
+    ширкат метавонад нақши ФАРМОИШӢ созад ва ҳар номро бидиҳад. Ягона
+    сигнали устувор коди ЭЪЛОНШУДА дар ``COMPANY_WIDE_PROJECT_CODES`` аст —
+    маънои ҳар яке дар реестри ``PERMISSIONS`` навишта шудааст.
+
+    ``owner`` алоҳида санҷида намешавад: ӯ ҳамаи кодҳоро дорад ва
+    ``has_permission`` барояш ҳамеша ``True`` медиҳад.
+    """
+    if membership is None or not membership.is_active:
+        return False
+    return any(has_permission(membership, code) for code in COMPANY_WIDE_PROJECT_CODES)
+
+
+def project_scope_ids(membership) -> tuple[Any, ...] | None:
+    """Доираи лоиҳаи УМУМИИ домен — ҳамон қарордод, БЕ дарвозаи ``executive``.
+
+    ``None`` = БЕ маҳдудият (тамоми ширкат). ``tuple`` = МАҲЗ ҳамин лоиҳаҳо.
+
+    *** ``None`` ВА ``()`` ДУ ЧИЗИ ГУНОГУНАНД ***
+    ``()`` маънои «ҳеҷ лоиҳа» дорад ва бояд ба рӯйхати ХОЛӢ ва ҷамъбандии
+    СИФР оварад, на ба «филтр нест → ҳама сатр». Маҳз ин фарқият хатари
+    асосии ҳар қабати scope аст: як ``if not project_ids:``-и бепарво тамоми
+    ширкатро ба корбари бе ягон лоиҳа мекушояд. Барои ҳамин ин ҷо ``None``-и
+    ошкор бармегардад ва ``project_scope_q`` танҳо ``None``-ро ҳамчун «бе
+    филтр» мефаҳмад.
+
+    Зинанизом:
+
+    1. узвияти ғайрифаъол (ё ``None``) → ``()`` — ҳеҷ чиз;
+    2. дорандаи коди умумиширкатӣ → ``None`` — тамоми ширкат;
+    3. вагарна → лоиҳаҳои таъинот (метавонад ``()`` бошад).
+
+    *** ЧАРО «ЯГОН ТАЪИНОТ НЕСТ» = ҲЕҶ ЧИЗ, НА «БЕ МАҲДУДИЯТ» ***
+
+    Ин як бор ба ``None`` иваз карда шуд, зеро 21 тести мавҷуда сурх буданд
+    ва анбордор ҳуҷҷати худро дарҳол гум мекард. Он ислоҳи НОДУРУСТ буд ва
+    баргардонида шуд: он доираро барои ҳама вақте вазифанашаванда мекард ва
+    хилофи 152 тесте буд, ки маҳз ба ҳамин қарордод оварда шуда буданд.
+
+    Сабаби ҲАҚИҚИИ он 21 нокомӣ дигар буд — реестри нақшҳо. `_MANAGER` ва
+    `_ACCOUNTING` `project.view_all` доранд, вале `warehouse_manager`,
+    `hr_manager`, `document_controller` ва нақшҳои фурӯш дар ҳеҷ кадоми он
+    ду рӯйхат набуданд, гарчанде аз рӯи табиати худ умумиширкатианд.
+
+    *** ЧАРО ИН ҶО ``PermissionDenied`` НЕСТ ***
+    ``accessible_project_ids`` (Марказ) бе ``executive.view`` рад мекунад,
+    зеро он ҷо дарвозаи МОДУЛ ва ҳисоби scope як функсия буданд. Барои
+    истифодаи умумӣ ин нодуруст мебуд: дарвозаи ``/finance/invoices/``
+    ``finance.view`` аст ва ба Маркази роҳбарият ҳеҷ рабте надорад. Ин ҷо
+    танҳо scope ҳисоб мешавад; дарвоза дар ``HasPermission``-и худи endpoint
+    мемонад.
+    """
+    if membership is None or not membership.is_active:
+        return ()
+    if has_company_wide_project_access(membership):
+        return None
+    return assigned_project_ids(membership)
+
+
+def accessible_project_ids(membership) -> tuple[Any, ...] | None:
+    """Лоиҳаҳое, ки ин узвият дар МАРКАЗИ НАЗОРАТ дида метавонад.
+
+    Ҳамон қарордоди ``project_scope_ids``, вале бо дарвозаи ИЛОВАГИИ Phase 10:
+
+    1. узвияти ғайрифаъол (ё ``None``) → ``()`` — ҳеҷ чиз;
+    2. ``executive.view_company`` → ``None`` — тамоми ширкат (``owner`` низ
+       ба ин зина меафтад, зеро ӯ ҳамаи кодҳоро дорад);
+    3. бе ``executive.view`` → ``PermissionDenied`` — вай умуман ба Марказ
+       роҳ надорад ва набояд «рӯйхати холӣ» гирад, вагарна UI-и роҳбариятро
+       мекушояд ва танҳо холӣ мебинад;
+    4. вагарна → лоиҳаҳои таъинот аз ``ConstructionRoleAssignment``.
+
+    *** ЧАРО ИН ФУНКСИЯ ҶУДО МОНД ***
+    Банди 3 ба МОДУЛИ ``executive`` тааллуқ дорад, на ба мафҳуми «доираи
+    лоиҳа». Домени дигар (молия, харид, анбор) набояд барои дидани
+    ҳисобномаи ХУДАШ ``executive.view`` дошта бошад. Бинобар ин ҳисоби scope
+    ба ``project_scope_ids`` кӯчид ва ин ҷо танҳо дарвоза монд — рафтори
+    ``executive`` сатр ба сатр ҳамон аст, ки буд.
+    """
+    if membership is None or not membership.is_active:
+        return ()
+    if has_permission(membership, EXECUTIVE_VIEW_COMPANY):
+        return None
+    if not has_permission(membership, EXECUTIVE_VIEW):
+        raise err.PermissionDenied(
+            details={
+                "required_permission": EXECUTIVE_VIEW,
+                "required_any_of": [EXECUTIVE_VIEW, EXECUTIVE_VIEW_COMPANY],
+            }
+        )
+    return assigned_project_ids(membership)
+
+
+def scope_contains(scope: tuple[Any, ...] | None, project_id: Any) -> bool:
+    """Оё ``project_id`` ба доираи аллакай ҳисобшуда дохил аст?
+
+    Муқоиса аз рӯи ``str``: ``values_list`` дар Postgres ``UUID`` медиҳад,
+    дар SQLite сатр, ва параметри URL ҳамеша сатр аст. Муқоисаи мустақим
+    (``UUID == str``) ҳамеша ``False`` медод — филтри «ҳамеша рад мекунад».
+    """
+    if scope is None:
+        return True
+    return str(project_id) in {str(pk) for pk in scope}
+
+
+def project_in_scope(membership, project_id: Any) -> bool:
+    """Оё лоиҳаи мушаххас ба доираи ин узвият дохил аст?
+
+    Барои endpoint-ҳое, ки лоиҳаро на аз queryset, балки аз ПАРАМЕТР
+    мегиранд (``?project=``, ``/projects/<id>/…``). Ҷавоби манфӣ бояд ба
+    **404** оварад, на 403 — вагарна ҷавоб мавҷудияти лоиҳаро тасдиқ мекард.
+    """
+    return scope_contains(project_scope_ids(membership), project_id)
 
 
 def project_scope_q(project_ids: tuple[Any, ...] | None, field: str = "project_id") -> Q:

@@ -22,6 +22,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.models import AuditEvent
+from apps.audit.serializers import AuditActionSerializer
+from apps.audit.services_actions import action_options
 from apps.common import exceptions as err
 from apps.common.pagination import DefaultPageNumberPagination
 from apps.common.throttling import UserScopedRateThrottle
@@ -267,3 +269,43 @@ class PlatformAuditView(PlatformBaseView):
         return paginator.get_paginated_response(
             PlatformAuditEventSerializer(page or [], many=True).data
         )
+
+    @classmethod
+    def platform_queryset(cls):
+        """Ҳамон ду манбаи ``get`` — то каталоги амалҳо аз ҳамон сатрҳо сохта шавад.
+
+        Агар каталог queryset-и ХУДРО месохт, ду таъриф пайдо мешуд ва рӯзи
+        иловашавии манбаи сеюм интихобкунанда коде нишон медод, ки худи журнал
+        онро ҳеҷ гоҳ намебарорад — филтри «холӣ» бе ҳеҷ сабаби намоён.
+        """
+        return AuditEvent.objects.filter(
+            Q(company__isnull=True) | Q(source__in=cls.PLATFORM_SOURCES)
+        )
+
+
+class PlatformAuditActionListView(PlatformBaseView):
+    """``GET /api/v1/platform/audit/actions/`` — каталоги филтри «Амал».
+
+    *** ЧАРО ИН ҶО ТАКРОР МЕШАВАД, НА АЗ ``/audit-events/actions/`` ГИРИФТА ***
+
+    Он сарҳад дарвозаи tenant-ро талаб мекунад ва ТАНҲО рӯйдодҳои ЯК ширкатро
+    мебинад. Ин ҷо бошад сатрҳои ``company IS NULL`` ва сессияи дастгирӣ аз
+    ТАМОМИ ширкатҳо ҷамъ меоянд — ду маҷмӯи тамоман ҷудо. Оператори платформа
+    ҳеҷ ширкати ҷорӣ надорад ва аз он сарҳад 403 мегирифт.
+
+    *** ЧАРО САРЛАВҲАИ ФАЙЛ ЭЪЛОН МЕКАРД, КИ РАМЗ ХОМ МЕМОНАД ***
+
+    Қарори пешин («луғати амалҳо КУШОДА аст, луғати нопурра бадтар аз набудани
+    он») дуруст буд — то он даме, ки ёвари fallback пайдо шуд. Ҳоло ҳар код
+    матни хондашаванда мегирад (ибораи пурра → «объект + феъл» → шакли инсонии
+    худи код), пас ҳолати «як қисми сатрҳо тарҷума, қисми дигар не» вуҷуд
+    надорад. Эътирози дуюм — «матни тарҷумашуда бо қимати филтр рост намеояд»
+    — низ баста шуд: интихобкунанда ``value``-и КАНОНИКӢ мефиристад ва танҳо
+    матни намоишро тарҷума мекунад.
+    """
+
+    required_platform_permission = PlatformPermission.AUDIT_VIEW
+
+    @extend_schema(tags=[PLATFORM_TAG], responses=AuditActionSerializer(many=True))
+    def get(self, request):
+        return Response(action_options(PlatformAuditView.platform_queryset()))

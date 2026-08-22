@@ -37,8 +37,9 @@ from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from apps.common import exceptions as err
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
+from apps.permissions.services import authz
 from apps.projects.models import Project
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
@@ -89,13 +90,25 @@ def _wants_archived(request: Any) -> bool:
 
 
 def _company_project(request: Any, project_id: Any) -> Project:
-    """Лоиҳаро дар доираи ширкат меёбад; вагарна 404-и домен.
+    """Лоиҳаро дар доираи ширкат ВА доираи ТАЪИНОТИ корбар меёбад.
 
     Лоиҳаи ширкати бегона ҳамон хаторо мегирад, ки лоиҳаи набуда — ҷавоб
     мавҷудияти ресурси tenant-и дигарро ошкор намекунад.
+
+    *** ЧАРО ИН ҶО ``authz`` ЛОЗИМ АСТ ***
+
+    Лоиҳа аз ПАРАМЕТРИ роҳ/бадан меояд, на аз ``get_queryset`` — филтри
+    ``ProjectScopedViewSetMixin`` ба ин се даъват ҲЕҶ ГОҲ намерасад. Бе ин
+    сатр муҳандиси як лоиҳа ``POST /construction/templates/<id>/apply/`` бо
+    ``project=<лоиҳаи бегона>`` дарахти WBS-и он лоиҳаро месохт.
+
+    Ҷавоб маҳз ҳамон 404-и «лоиҳа нест» аст, на 403: 403 тасдиқ мекард, ки
+    лоиҳаи бо ин ID вуҷуд дорад (қарордоди 06-api/errors.md §14).
     """
     project = Project.objects.for_company(request.company).filter(pk=project_id).first()
     if project is None:
+        raise err.ConstructionProjectNotFound()
+    if not authz.project_in_scope(getattr(request, "membership", None), project.pk):
         raise err.ConstructionProjectNotFound()
     return project
 
@@ -216,6 +229,7 @@ class ConstructionProjectWbsViewSet(TenantScopedViewSetMixin, viewsets.GenericVi
 
 
 class WbsNodeViewSet(
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -223,6 +237,9 @@ class WbsNodeViewSet(
 ):
     """Амалҳои сатҳи гиреҳ: хондан, PATCH, кӯчонидан, ҳолат ва бойгонӣ."""
 
+    #: Гиреҳи WBS = НАҚШАИ КОРҲО. Он мустақиман ба лоиҳа мебандад, бинобар ин
+    #: роҳ бевосита ``project_id`` аст.
+    project_scope_field = "project_id"
     queryset = WorkBreakdownNode.objects.select_related(
         "project", "parent", "stage", "responsible_user"
     ).all()
@@ -338,6 +355,7 @@ class WbsNodeViewSet(
 
 
 class ConstructionLocationViewSet(
+    ProjectScopedViewSetMixin,
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -345,6 +363,8 @@ class ConstructionLocationViewSet(
 ):
     """Ҷойгиршавии кор — сохтан ҳамеша идемпотент аст."""
 
+    #: Ҷойгиршавӣ (бино/ошёна/хона) сатри лоиҳавист — ``project`` ҳатмист.
+    project_scope_field = "project_id"
     queryset = ConstructionLocation.objects.select_related(
         "project", "building", "block", "entrance", "floor", "unit"
     ).all()
@@ -400,6 +420,13 @@ class WbsTemplateViewSet(
 ):
     """Шаблонҳои WBS — хондан ва татбиқ (сохтан/таҳрир дар ин фаза нест)."""
 
+    # *** ЧАРО ИН ҶО ДОИРАИ ЛОИҲА НЕСТ ***
+    # ``WbsTemplate`` майдони ``project`` НАДОРАД: шаблон маҳз барои он
+    # сохта мешавад, ки ба ҲАР лоиҳаи нав татбиқ шавад (методологияи
+    # ширкат, на маълумоти объект). Маҳдуд кардани он мудири лоиҳаро аз
+    # эҷоди дарахти WBS маҳрум мекард. Дарвозаи хатарнок ТАТБИҚи шаблон
+    # аст — он лоиҳаро аз бадан мегирад ва тавассути ``_company_project``
+    # доира мегирад (ниг. ``apply``).
     queryset = WbsTemplate.objects.all()
     serializer_class = WbsTemplateSerializer
     permission_classes = [HasPermission, RequiresFeature]

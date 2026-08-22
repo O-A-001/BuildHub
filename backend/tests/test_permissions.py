@@ -253,3 +253,186 @@ def test_seeded_memberships_match_the_field_decisions(make_company, make_user):
     foreman_codes = set(authz.permission_codes(foreman_membership))
     assert "file.upload" in foreman_codes
     assert authz.has_permission(foreman_membership, "file.upload") is True
+
+
+# =============================================================================
+# Мутобиқсозии нақшҳои системавӣ
+# =============================================================================
+def test_seeding_removes_permissions_that_left_the_template(db):
+    """`seed_system_roles` бояд МУТОБИҚ кунад, на танҳо илова.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    Нусхаи пешин танҳо `to_add` мешумурд ва ҳеҷ гоҳ `RolePermission`-и
+    зиёдатиро намебаровард. Оқибат: ҳар ТАНГ кардани нақш дар код ба пойгоҳи
+    МАВҶУДА ҳеҷ гоҳ намерасид — иҷозат танҳо боло мерафт.
+
+    Дар пойгоҳи зинда чен шуд: `hr_manager` дар код 41 иҷозат дошт ва дар
+    пойгоҳ 94. Ва ин танҳо назариявӣ набуд — мудири КАДР ҳисобномаи фурӯшанда
+    (`INV-2026-000006`), дархости харид (`PR-2026-000004`) ва лоиҳаи нав
+    (`HR221872`) сохт.
+    """
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services import seed_permissions, seed_system_roles
+
+    seed_permissions()
+    seed_system_roles()
+
+    role = Role.objects.get(company=None, code="hr_manager")
+    template = set(ROLE_TEMPLATES["hr_manager"][1])
+    intruder = Permission.objects.exclude(code__in=template).first()
+    assert intruder is not None
+    RolePermission.objects.create(role=role, permission=intruder)
+    assert RolePermission.objects.filter(role=role, permission=intruder).exists()
+
+    seed_system_roles()
+
+    assert not RolePermission.objects.filter(role=role, permission=intruder).exists()
+    live = set(RolePermission.objects.filter(role=role).values_list("permission__code", flat=True))
+    assert live == template
+
+
+def test_seeding_does_not_touch_company_custom_roles(db, make_company):
+    """Нақши ФАРМОИШИИ ширкат ба ҳалқаи мутобиқсозӣ намеафтад.
+
+    Бе ин муҳофиз мутобиқсозӣ метавонист нақшҳои дастии ширкатро тоза кунад —
+    маҳз ҳамон хатари «ислоҳ аз худи камбудӣ бадтар».
+    """
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services import seed_permissions, seed_system_roles
+
+    seed_permissions()
+    seed_system_roles()
+    company, _owner, _ = make_company()
+
+    custom = Role.objects.create(
+        company=company, code="qa_custom_role", name="Нақши QA", is_system=False, is_custom=True
+    )
+    granted = list(Permission.objects.all()[:3])
+    RolePermission.objects.bulk_create([RolePermission(role=custom, permission=p) for p in granted])
+
+    seed_system_roles()
+
+    assert RolePermission.objects.filter(role=custom).count() == len(granted)
+
+
+def test_every_system_role_in_the_database_matches_its_template(db):
+    """Пойгоҳ ва `constants.py` бояд ДАҚИҚАН баробар бошанд.
+
+    Ин гейти пуррагист: он на як нақш, балки ҳамаи 19-тоашро месанҷад, то
+    drift дар оянда ба таври хомӯш барнагардад.
+    """
+    from apps.permissions.models import Permission, Role, RolePermission
+    from apps.permissions.services import seed_permissions, seed_system_roles
+
+    seed_permissions()
+    seed_system_roles()
+    every = set(Permission.objects.values_list("code", flat=True))
+
+    for code, (_name, grant) in ROLE_TEMPLATES.items():
+        role = Role.objects.get(company=None, code=code)
+        live = set(
+            RolePermission.objects.filter(role=role).values_list("permission__code", flat=True)
+        )
+        expected = every if grant == "*" else set(grant)
+        assert live == expected, f"{code}: зиёдатӣ={sorted(live - expected)[:5]}"
+
+
+def test_reactivating_a_membership_needs_the_same_authority_as_suspending(
+    make_company, make_user, auth_client
+):
+    """Бекор кардани боздорӣ ҳамон салоҳиятро мехоҳад, ки худи боздорӣ.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    `activate` танҳо `membership.update` (хатари `medium`) талаб мекард, дар
+    ҳоле ки `suspend` ва `revoke` `high`-анд. Дар система исбот шуд:
+
+        OWNER          POST /memberships/{id}/suspend/  → 200 suspended
+        BRANCH_MANAGER POST /memberships/{id}/activate/ → 200 active
+
+    Яъне қарори бехатарии соҳибро нақши поёнтар бекор мекард, ва дарвозаи
+    `high`-и `suspend` танҳо як монеаи тезгузар мешуд.
+    """
+    company, owner, _ = make_company(name="Боздорӣ", slug="susp-authority")
+    victim, low = make_user(), make_user()
+    victim_m = _member(company, victim, role="employee")
+    _member(company, low, role="project_manager")
+
+    suspended = auth_client(owner, company).post(
+        f"/api/v1/memberships/{victim_m.pk}/suspend/", {}, format="json"
+    )
+    assert suspended.status_code == 200, suspended.data
+
+    denied = auth_client(low, company).post(
+        f"/api/v1/memberships/{victim_m.pk}/activate/", {}, format="json"
+    )
+    assert denied.status_code == 403, denied.data
+    assert denied.json()["error"]["details"]["required_permission"] == "membership.suspend"
+
+    victim_m.refresh_from_db()
+    assert victim_m.status == Membership.Status.SUSPENDED
+
+    # Соҳиб — ки боздошта буд — ҳанӯз метавонад баргардонад.
+    restored = auth_client(owner, company).post(
+        f"/api/v1/memberships/{victim_m.pk}/activate/", {}, format="json"
+    )
+    assert restored.status_code == 200, restored.data
+
+
+def test_a_wrongly_granted_role_can_be_taken_back(make_company, make_user, auth_client):
+    """Нақши хато таъиншуда бояд бардошта шавад.
+
+    【КАМБУДИИ ВОҚЕИИ ЗИНДА, КИ ИН ТЕСТ МЕБАНДАД】
+    Нақшро танҳо ИЛОВА кардан мумкин буд: `DELETE`/`PATCH` дар
+    `/memberships/{id}/roles/` ва дар худи узвият `405` медоданд. Ва
+    `accept_invitation` ҳамеша `employee`-и заминавиро медиҳад. Оқибат:
+    пудратчии беруна воқеан 21 иҷозат дошт (`employee` ∪ `contractor`) ва
+    ягона роҳи паст кардани ҳуқуқ бекор кардани ТАМОМИ узвият буд.
+    """
+    from apps.permissions.models import MembershipRole
+
+    company, owner, _ = make_company(name="Бардоштан", slug="role-remove")
+    worker = make_user()
+    membership = _member(company, worker, role="employee")
+    assign_role(membership, "contractor")
+    client = auth_client(owner, company)
+    url = f"/api/v1/memberships/{membership.pk}/roles/remove/"
+
+    response = client.post(url, {"roles": ["contractor"]}, format="json")
+    assert response.status_code == 200, response.data
+    assert set(response.data["roles"]) == {"employee"}
+    assert not MembershipRole.objects.filter(
+        membership=membership, role__code="contractor"
+    ).exists()
+
+    # Муҳофизи 3: узвият бе ҳеҷ нақш намемонад.
+    last = client.post(url, {"roles": ["employee"]}, format="json")
+    assert last.status_code == 422, last.data
+    assert last.json()["error"]["details"]["rule"] == "membership.last_role_protected"
+
+
+def test_the_last_owner_cannot_have_the_owner_role_taken_away(make_company, auth_client):
+    """Бардоштани `owner` аз охирин соҳиб ширкатро абадан мебаст."""
+    company, owner, _ = make_company(name="Охирин соҳиб", slug="last-owner-role")
+    membership = Membership.objects.get(company=company, user=owner)
+
+    response = auth_client(owner, company).post(
+        f"/api/v1/memberships/{membership.pk}/roles/remove/", {"roles": ["owner"]}, format="json"
+    )
+    assert response.status_code == 422, response.data
+    assert response.json()["error"]["details"]["rule"] == "membership.last_owner_protected"
+
+
+def test_removing_a_role_needs_the_same_authority_as_granting_it(
+    make_company, make_user, auth_client
+):
+    """Нақши поёнтар нақши болотарро аз каси дигар бардошта наметавонад."""
+    company, _owner, _ = make_company(name="Салоҳият", slug="role-remove-auth")
+    target_user, low_user = make_user(), make_user()
+    target = _member(company, target_user, role="employee")
+    assign_role(target, "accountant")
+    _member(company, low_user, role="project_manager")
+
+    response = auth_client(low_user, company).post(
+        f"/api/v1/memberships/{target.pk}/roles/remove/", {"roles": ["accountant"]}, format="json"
+    )
+    assert response.status_code == 403, response.data

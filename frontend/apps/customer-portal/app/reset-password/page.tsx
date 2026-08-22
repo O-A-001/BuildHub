@@ -30,6 +30,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ApiClientError } from "@buildhub/api-client";
 import { portalErrorKey } from "../errors";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 import { confirmPasswordReset, requestPasswordReset } from "./transport";
 
@@ -59,9 +60,19 @@ const REQUEST_ERROR_KEYS: Readonly<Record<string, string>> = {
 function BackToLogin() {
   const { t } = useLocale();
   return (
-    <p className="muted">
-      <Link href="/login">{t("customerPortal.auth.reset.backToLogin")}</Link>
-    </p>
+    <>
+      <p className="muted">
+        <Link href="/login">{t("customerPortal.auth.reset.backToLogin")}</Link>
+      </p>
+      {/*
+        Интихобкунандаи забон маҳз ин ҷо, зеро `BackToLogin` дар ҲАР ҳолати ин
+        саҳифа render мешавад — як ҷой ба ҷои се нусха. Харидор ба ин саҳифа аз
+        истиноди почта меояд ва ҳанӯз сессия надорад.
+      */}
+      <div className="field">
+        <LocaleSwitcher id="portal-reset-locale" testId="portal-reset-locale-switcher" />
+      </div>
+    </>
   );
 }
 

@@ -1,15 +1,15 @@
-// Номи 136 РӮЙДОДи каталог (Phase 12).
+// Номи 144 РӮЙДОДи каталог (Phase 12; `reservation.converted` дар P0-1 илова шуд).
 //
 // *** ЧАРО ИН ФАЙЛ ЯКБОРА ЧУНИН КАЛОН АСТ ***
 // `event_catalog.py` барои ҳар код калиди `integrations.events.<code>.name`-ро
 // эълон мекунад ва худаш ҳеҷ матн надорад — забон қарори frontend аст.
-// Интихобкунандаи обуна маҳз ҳамин 136 сатрро нишон медиҳад; калиди набуда
-// коди хомро ба экран мебаровард (§127) ва рӯйхати 136-сатра ба тӯдаи
+// Интихобкунандаи обуна маҳз ҳамин 144 сатрро нишон медиҳад; калиди набуда
+// коди хомро ба экран мебаровард (§127) ва рӯйхати 144-сатра ба тӯдаи
 // `crm.showing.no_show` табдил меёфт.
 //
 // *** ЧАРО `description` НЕСТ ***
 // Каталог `description_key` низ дорад, вале UI онро НАМЕХОНАД: дар рӯйхати
-// 136-сатра ҷумлаи дуюм ҳеҷ маълумоти нав намедиҳад (ном аллакай худи амалро
+// 144-сатра ҷумлаи дуюм ҳеҷ маълумоти нав намедиҳад (ном аллакай худи амалро
 // мегӯяд), вале ҳаҷми луғатро ду баробар мекард. Ин қарзи ОШКОР аст ва дар
 // ҳисоботи мавҷ сабт шудааст — на фаромӯшӣ.
 //
@@ -152,6 +152,7 @@ export const events: IntegrationsNamespace = {
     "integrations.events.crm_unit_interest.restored.name": "Таваҷҷуҳ ба объект барқарор шуд",
     "integrations.events.reservation.cancelled.name": "Банди объект бекор шуд",
     "integrations.events.reservation.confirmed.name": "Банди объект тасдиқ шуд",
+    "integrations.events.reservation.converted.name": "Банди объект ба шартнома гузашт",
     "integrations.events.reservation.created.name": "Объект банд карда шуд",
     "integrations.events.reservation.expired.name": "Мӯҳлати банди объект гузашт",
     "integrations.events.reservation.extended.name": "Мӯҳлати банди объект дароз карда шуд",
@@ -302,6 +303,7 @@ export const events: IntegrationsNamespace = {
     "integrations.events.crm_unit_interest.restored.name": "Интерес к объекту восстановлен",
     "integrations.events.reservation.cancelled.name": "Бронь объекта отменена",
     "integrations.events.reservation.confirmed.name": "Бронь объекта подтверждена",
+    "integrations.events.reservation.converted.name": "Бронь объекта переведена в договор",
     "integrations.events.reservation.created.name": "Объект забронирован",
     "integrations.events.reservation.expired.name": "Срок брони объекта истёк",
     "integrations.events.reservation.extended.name": "Срок брони объекта продлён",
@@ -452,6 +454,7 @@ export const events: IntegrationsNamespace = {
     "integrations.events.crm_unit_interest.restored.name": "Unit interest restored",
     "integrations.events.reservation.cancelled.name": "Reservation cancelled",
     "integrations.events.reservation.confirmed.name": "Reservation confirmed",
+    "integrations.events.reservation.converted.name": "Reservation converted to contract",
     "integrations.events.reservation.created.name": "Reservation created",
     "integrations.events.reservation.expired.name": "Reservation expired",
     "integrations.events.reservation.extended.name": "Reservation extended",

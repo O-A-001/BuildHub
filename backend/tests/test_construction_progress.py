@@ -32,6 +32,7 @@ from apps.construction import services_rollup as rollup
 from apps.construction.models import (
     ConstructionLocation,
     ConstructionProjectSettings,
+    ConstructionRoleAssignment,
     ConstructionStatusHistory,
     WorkBreakdownNode,
 )
@@ -259,6 +260,16 @@ def world(make_company, make_user):
     _member(company, engineer, "engineer")
     viewer = make_user(f"con-{uuid.uuid4().hex[:8]}@example.com")
     _member(company, viewer, "contractor")
+    # Ҳарду ``project.view_all`` надоранд — бе таъиноти лоиҳа доираашон ``()``
+    # мешавад ва ҳатто GET-и ҷамъбасти лоиҳа 404 медиҳад. Тестҳо саволи
+    # ИҶОЗАТро мепурсанд, бинобар ин доира кушода мешавад.
+    for user, role in (
+        (engineer, ConstructionRoleAssignment.Role.ENGINEER),
+        (viewer, ConstructionRoleAssignment.Role.CONTRACTOR),
+    ):
+        ConstructionRoleAssignment.objects.create(
+            company=company, project=project, user=user, role=role
+        )
     return {
         "company": company,
         "owner": owner,

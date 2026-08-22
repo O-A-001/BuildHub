@@ -438,3 +438,37 @@ def test_in_app_delivery_is_recorded_as_sent_without_touching_any_provider(notif
     attempt = DeliveryAttempt.objects.get(notification=notification, channel="in_app")
     assert attempt.status == DeliveryAttempt.Status.SENT
     assert mail.outbox == []
+
+
+# =============================================================================
+# Ҳимояи иловагӣ: огоҳиномаи бе ``body`` набояд мактуби ХОЛӢ диҳад
+# =============================================================================
+@override_settings(EMAIL_BACKEND=REAL_SMTP)
+def test_an_empty_body_never_produces_an_empty_email(notification, monkeypatch):
+    """``body=""`` → мактуб ҳамоно матн дорад.
+
+    Ҳафт модули домен (``construction``, ``finance``, ``procurement``,
+    ``warehouse``, ``workforce``, ``equipment``, ``executive``) ҚАСДАН
+    ``body=""`` мегузоранд: матни озод аз назорати дастрасии объект намегузарад
+    ва танҳо ``title`` (номи объект) ва ``data``-и филтршуда иҷозат доранд.
+
+    Ин қарор дуруст аст ва шикаста намешавад. Вале қабати ТАҲВИЛ онро ҳисоб
+    намекард: ``_email_payload`` ``notification.body``-ро айнан бармегардонд ва
+    дар Mailpit мактуби ``Text: ''`` пайдо мешуд — танҳо мавзӯъ, бе ҳеҷ бадан.
+    Ҳамин ҷо ин дом баста мешавад.
+    """
+    sent: list[tuple] = []
+    monkeypatch.setattr(
+        "django.core.mail.send_mail",
+        lambda subject, body, *args, **kwargs: sent.append((subject, body)) or 1,
+    )
+    notification.body = ""
+    notification.save(update_fields=["body"])
+
+    row = delivery.deliver(notification, "email")
+
+    assert row.status == DeliveryAttempt.Status.SENT
+    assert len(sent) == 1
+    subject, body = sent[0]
+    assert subject == notification.title
+    assert body.strip() != ""

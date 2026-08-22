@@ -22,8 +22,16 @@ export const support: PlatformNamespace = {
 
     // --- форма ---
     "platform.support.form.title": "Кушодани сессия",
-    "platform.support.form.company": "Ширкат (UUID)",
-    "platform.support.form.targetUser": "Корбари ҳадаф (UUID)",
+    // Ҳарду майдон интихобгар шуданд — «(UUID)» аз ном бардошта шуд, зеро
+    // оператор дигар рамзро дастӣ намедарорад.
+    "platform.support.form.company": "Ширкат",
+    "platform.support.form.targetUser": "Корбари ҳадаф",
+    "platform.support.form.targetUserHint":
+      "Аввал ширкатро интихоб кунед — рӯйхати корбарони он ҳамин ҷо пайдо мешавад.",
+    "platform.support.form.targetUserEmpty": "Ин ширкат ягон корбар надорад.",
+    // Placeholder-и ҶУДО: интихобгари корбар набояд «ширкатро интихоб кунед»
+    // гӯяд — ин маҳз ҳамон матни нодурустест, ки смоки зинда ошкор кард.
+    "platform.support.form.targetUserSelect": "— корбарро интихоб кунед —",
     "platform.support.form.reason": "Сабаб",
     "platform.support.form.reasonHint": "Рақами тикет ё тавсифи кӯтоҳи масъала.",
     "platform.support.form.consentRef": "Истиноди розигӣ",
@@ -54,6 +62,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Танҳо фаъол",
     "platform.support.action.end": "Бастани сессия",
+    "platform.support.action.endDenied":
+      "Сессияро танҳо операторе мебандад, ки онро кушод — ё super admin.",
     "platform.support.action.ending": "Баста истодааст…",
     "platform.support.endSuccess": "Сессия баста шуд.",
   },
@@ -69,8 +79,12 @@ export const support: PlatformNamespace = {
       "По умолчанию включён режим «только чтение». Запись требует отдельного права.",
 
     "platform.support.form.title": "Открыть сессию",
-    "platform.support.form.company": "Компания (UUID)",
-    "platform.support.form.targetUser": "Целевой пользователь (UUID)",
+    "platform.support.form.company": "Компания",
+    "platform.support.form.targetUser": "Целевой пользователь",
+    "platform.support.form.targetUserHint":
+      "Сначала выберите компанию — список её пользователей появится здесь.",
+    "platform.support.form.targetUserEmpty": "У этой компании нет пользователей.",
+    "platform.support.form.targetUserSelect": "— выберите пользователя —",
     "platform.support.form.reason": "Причина",
     "platform.support.form.reasonHint": "Номер тикета или краткое описание проблемы.",
     "platform.support.form.consentRef": "Ссылка на согласие",
@@ -100,6 +114,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Только активные",
     "platform.support.action.end": "Закрыть сессию",
+    "platform.support.action.endDenied":
+      "Сессию закрывает только открывший её оператор — или super admin.",
     "platform.support.action.ending": "Закрывается…",
     "platform.support.endSuccess": "Сессия закрыта.",
   },
@@ -115,8 +131,12 @@ export const support: PlatformNamespace = {
       "Read-only is enabled by default. Writing requires a separate permission.",
 
     "platform.support.form.title": "Open a session",
-    "platform.support.form.company": "Company (UUID)",
-    "platform.support.form.targetUser": "Target user (UUID)",
+    "platform.support.form.company": "Company",
+    "platform.support.form.targetUser": "Target user",
+    "platform.support.form.targetUserHint":
+      "Pick the company first — its users appear here.",
+    "platform.support.form.targetUserEmpty": "This company has no users.",
+    "platform.support.form.targetUserSelect": "— select a user —",
     "platform.support.form.reason": "Reason",
     "platform.support.form.reasonHint": "Ticket number or a short description of the issue.",
     "platform.support.form.consentRef": "Consent reference",
@@ -146,6 +166,8 @@ export const support: PlatformNamespace = {
 
     "platform.support.filter.liveOnly": "Live only",
     "platform.support.action.end": "End session",
+    "platform.support.action.endDenied":
+      "Only the operator who opened the session can end it — or a super admin.",
     "platform.support.action.ending": "Ending…",
     "platform.support.endSuccess": "The session was ended.",
   },

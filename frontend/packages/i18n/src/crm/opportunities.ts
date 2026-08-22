@@ -191,6 +191,9 @@ export const opportunities: CrmNamespace = {
     "crm.opportunities.closedHint": "Марҳила ва майдонҳо дигар тағйир намеёбанд",
     "crm.opportunities.empty": "Ҳанӯз ягон deal нест",
     "crm.opportunities.emptyHint": "Deal аз lead табдил меёбад ё дастӣ сохта мешавад",
+    "crm.opportunities.emptyFiltered": "Бо ин филтрҳо deal ёфт нашуд",
+    "crm.opportunities.emptyFilteredHint":
+      "Марҳила, масъул ё давраро тағйир диҳед — deal-ҳо дар ҷояшон ҳастанд",
     "crm.opportunities.notFound": "Deal ёфт нашуд",
     "crm.opportunities.notFoundHint": "Шояд он нест карда шуд ё ба ширкати дигар тааллуқ дорад",
     "crm.opportunities.timelineEmpty": "Ҳанӯз рӯйдод нест",
@@ -362,6 +365,9 @@ export const opportunities: CrmNamespace = {
     "crm.opportunities.closedHint": "Стадия и поля больше не меняются",
     "crm.opportunities.empty": "Сделок пока нет",
     "crm.opportunities.emptyHint": "Сделка появляется из лида или создаётся вручную",
+    "crm.opportunities.emptyFiltered": "По этим фильтрам сделок нет",
+    "crm.opportunities.emptyFilteredHint":
+      "Измените стадию, ответственного или период — сделки никуда не пропали",
     "crm.opportunities.notFound": "Сделка не найдена",
     "crm.opportunities.notFoundHint": "Возможно, она удалена или принадлежит другой компании",
     "crm.opportunities.timelineEmpty": "Событий пока нет",
@@ -533,6 +539,9 @@ export const opportunities: CrmNamespace = {
     "crm.opportunities.closedHint": "Stage and fields no longer change",
     "crm.opportunities.empty": "No deals yet",
     "crm.opportunities.emptyHint": "A deal comes from a lead or is created by hand",
+    "crm.opportunities.emptyFiltered": "No deals match these filters",
+    "crm.opportunities.emptyFilteredHint":
+      "Change the stage, the owner or the period — your deals are still there",
     "crm.opportunities.notFound": "Deal not found",
     "crm.opportunities.notFoundHint": "It may be deleted or owned by another company",
     "crm.opportunities.timelineEmpty": "No events yet",

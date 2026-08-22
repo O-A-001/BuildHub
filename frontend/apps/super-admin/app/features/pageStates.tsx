@@ -27,7 +27,10 @@ export interface PlatformErrorViewProps {
  * `role="alert"` ҳатмист: скринридер бояд паёмро БЕ фокус эълон кунад —
  * оператор дар лаҳзаи хато ҳанӯз дар майдони филтр меистад.
  */
-export function PlatformErrorView({ state, t }: PlatformErrorViewProps): React.ReactElement {
+export function PlatformErrorView({
+  state,
+  t,
+}: PlatformErrorViewProps): React.ReactElement {
   const title = state.forbidden
     ? t("platform.errors.platform_access_denied")
     : state.notFound
@@ -52,14 +55,114 @@ export function PlatformErrorView({ state, t }: PlatformErrorViewProps): React.R
   );
 }
 
+export interface PlatformEmptyViewProps {
+  /**
+   * Оё ҳоло ақаллан ЯК филтр фаъол аст.
+   *
+   * Ин на «зебоӣ», балки ду ҳолати комилан ҷудо мебошанд ва оператор аз рӯи
+   * онҳо қарори МУХОЛИФ мегирад: «маълумот нест» маънои «ин ҷо ҳанӯз ҳеҷ чиз
+   * рӯй надод»-ро дорад ва кор ин ҷо тамом мешавад, «филтр ҳамаро бурид»
+   * бошад маънои «маълумот ҲАСТ, шумо онро пинҳон кардед»-ро дорад ва кор
+   * маҳз аз тоза кардани филтр давом мекунад. То ин мавҷ ҳарду як матн
+   * («Ҳоло ягон сабт нест») мегирифтанд ва дар таҳқиқи ҳодиса ин ба хулосаи
+   * «рӯйдод сабт нашуд» мебурд, дар ҳоле ки рӯйдод буд.
+   */
+  filtered: boolean;
+  t: (key: string) => string;
+}
+
+/**
+ * Ҳолати «рӯйхат холист» бо фарқи ОШКОРИ ду сабаб.
+ *
+ * Калидҳои `platform.common.emptyHint`/`noResultsHint` дар луғат аз аввал
+ * буданд ва ҲЕҶ ҶО истифода намешуданд — ин компонент маҳз онҳоро ба кор
+ * меандозад.
+ */
+export function PlatformEmptyView({
+  filtered,
+  t,
+}: PlatformEmptyViewProps): React.ReactElement {
+  return (
+    <div>
+      <p className="muted">
+        {t(filtered ? "platform.common.noResults" : "platform.common.empty")}
+      </p>
+      <p className="muted">
+        {t(
+          filtered
+            ? "platform.common.noResultsHint"
+            : "platform.common.emptyHint",
+        )}
+      </p>
+    </div>
+  );
+}
+
+export interface PlatformTechnicalIdProps {
+  value: string | null | undefined;
+  /** Матни «ин идентификатори техникист» — аз луғат меояд. */
+  label: string;
+}
+
+/**
+ * Идентификатори техникӣ, ки ба НОМ табдил дода НАМЕШАВАД.
+ *
+ * *** ЧАРО ПУРРА, НА БУРИДА ***
+ * `shortId()` «414d0c50…» медод. Он ҳам ном НЕСТ, ҳам ҳамчун идентификатор
+ * бефоида аст: оператор наметавонад онро ба формаи дигар нусхабардорӣ кунад ва
+ * маҷбур мешавад қиматро аз DevTools ё аз `title`-и hover бигирад — дар
+ * телефон `title` умуман вуҷуд надорад. Агар қимат ба ном табдил дода
+ * НАШАВАД, ягона шакли фоиданоки он ПУРРА будани он аст.
+ *
+ * `<code>` ва `aria-label` ошкоро мегӯянд, ки ин рамзи МОШИНӢ аст — маҳз
+ * ҳамон истиснои «UUID-и қасдан техникӣ».
+ */
+export function PlatformTechnicalId({
+  value,
+  label,
+}: PlatformTechnicalIdProps): React.ReactElement {
+  if (value === null || value === undefined || value.trim() === "") {
+    return <span>—</span>;
+  }
+  return (
+    <code className="tech-id" aria-label={`${label}: ${value}`}>
+      {value}
+    </code>
+  );
+}
+
 export interface PlatformPagerProps {
   page: number;
-  count: number;
+  /** `null` = сервер ҷавоб надод. Ниг. эзоҳи компонент. */
+  count: number | null;
   pageSize: number;
   onGo: (target: number) => void;
   t: (key: string) => string;
 }
 
+/**
+ * Саҳифабандии консол.
+ *
+ * *** ЧАРО `count` МЕТАВОНАД `null` БОШАД — ИН ҶО САҲИФА ДУРӮҒ МЕГУФТ ***
+ *
+ * Ҳар нӯҳ рӯйхати консол дар роҳи ХАТО `setCount(0)` мекарданд, ва ин рақам
+ * рост ба экран мерафт. Дар QA-и §20 маҳз ҳамин ҳолат ба даст омад: дархости
+ * рӯйхат `429` гирифт ва саҳифа ҳамзамон ду чиз мегуфт —
+ *
+ *     Хеле зиёд дархост; лутфан интизор шавед.
+ *     Саҳифа 1 аз 1 · Ҳамагӣ: 0
+ *
+ * «0» ДАЪВОст, дар ҳоле ки ҳақиқат «намедонам» аст. Дар консоли платформа ин
+ * махсусан гарон аст: «0 сессияи дастгирӣ» маънои «ҳеҷ кас ба ҳисоби муштарӣ
+ * надаромадааст»-ро дорад, ва маҳз ҳамин саҳифа ҷои санҷиши он аст.
+ *
+ * Лоиҳа ин қоидаро аллакай дар ҷои дигар дорад: `client.notifications
+ * .unreadCount()` ҳангоми ҷавоб надодани сервер `null` бармегардонад ва
+ * зангӯла ҳеҷ рақам нишон намедиҳад. Ин ҷо ҳамон қоида татбиқ мешавад.
+ *
+ * Ҳангоми `null` тугмаҳо низ ғайрифаъол мемонанд: ба саҳифаи 2-и рӯйхате, ки
+ * бор нашуд, гузаштан маъно надорад.
+ */
 export function PlatformPager({
   page,
   count,
@@ -67,17 +170,27 @@ export function PlatformPager({
   onGo,
   t,
 }: PlatformPagerProps): React.ReactElement {
-  const lastPage = Math.max(1, Math.ceil(count / pageSize));
+  const unknown = count === null;
+  const lastPage = unknown ? page : Math.max(1, Math.ceil(count / pageSize));
   return (
     <div className="pager">
-      <button type="button" disabled={page <= 1} onClick={() => onGo(page - 1)}>
+      <button
+        type="button"
+        disabled={unknown || page <= 1}
+        onClick={() => onGo(page - 1)}
+      >
         {t("platform.common.previous")}
       </button>
       <span className="muted">
-        {t("platform.common.page")} {page} {t("platform.common.of")} {lastPage} ·{" "}
-        {t("platform.common.total")}: {count}
+        {t("platform.common.page")} {page} {t("platform.common.of")}{" "}
+        {unknown ? "—" : lastPage} · {t("platform.common.total")}:{" "}
+        {unknown ? "—" : count}
       </span>
-      <button type="button" disabled={page >= lastPage} onClick={() => onGo(page + 1)}>
+      <button
+        type="button"
+        disabled={unknown || page >= lastPage}
+        onClick={() => onGo(page + 1)}
+      >
         {t("platform.common.next")}
       </button>
     </div>

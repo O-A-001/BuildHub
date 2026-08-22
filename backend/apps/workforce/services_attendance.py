@@ -34,6 +34,7 @@ from django.utils.dateparse import parse_datetime
 
 from apps.audit import services as audit
 from apps.common import exceptions as err
+from apps.permissions.services import authz
 
 from .models_assignment import AssignmentStatus, WorkerAssignment
 from .models_attendance import (
@@ -208,6 +209,25 @@ def revalidate_shift_update(shift: WorkShift) -> None:
     shift.save(update_fields=["planned_start", "planned_end", "updated_at"])
 
 
+def _skipped_row(worker, *, reason: str, day: dt.date | None = None) -> dict[str, str]:
+    """Сатри «гузаронидашуд» бо НОМи корманд, на танҳо UUID.
+
+    UUID нигоҳ дошта мешавад (клиент метавонад ба корманд гузарад), вале рӯйхат
+    ба ЧАШМИ корбар нишон дода мешавад — бе ном он рӯйхати UUID-и хонданашаванда
+    буд. Ин ҳеҷ дархости иловагӣ намеорад: даъваткунанда аллакай
+    ``select_related("worker")`` дорад.
+    """
+    row = {
+        "worker": str(worker.pk),
+        "worker_display": worker.display_name,
+        "worker_number": worker.worker_number,
+        "reason": reason,
+    }
+    if day is not None:
+        row["date"] = day.isoformat()
+    return row
+
+
 def bulk_schedule_team(
     company,
     *,
@@ -224,7 +244,26 @@ def bulk_schedule_team(
     мешавад — bulk амали даставӣ аст ва набояд аз як такрор биафтад; рӯйхати
     гузаронидашуда дар натиҷа ва audit сабт мешавад. Узви worker-аш
     ғайрифаъол низ гузаронда мешавад (ҳамон қоидаи 8.4).
+
+    *** ЧАРО ДОИРА МАҲЗ ИН ҶО САНҶИДА МЕШАВАД ***
+
+    Функсия ``membership``-ро аллакай мегирифт (барои ``created_by`` ва
+    audit), вале барои ДОИРА истифода намебурд. Дар аудит чунин чен шуд::
+
+        GET  /workforce/teams/<дастаи лоиҳаи бегона>/ -> 404
+        POST /workforce/shifts/bulk-schedule/ {"team": <ҳамон>, …} -> 200 (2 баст)
+
+    Сериализатор ҳоло ҳам ``team``, ҳам ``project``-ро ба доира маҳдуд
+    мекунад, вале ин ҷо санҷиши ДУЮМ мемонад: сервис аз ``management
+    command``, Celery ва ҳар view-и нав низ даъват шуда метавонад, ва он
+    даъватгарҳо сериализатор надоранд. 404, на 403 — ҳамон қарордоди
+    ``workforce.scope.require_project_in_scope``.
     """
+    if not authz.project_in_scope(membership, project.pk):
+        raise err.NotFound("Лоиҳа ёфт нашуд.", details={"project_id": str(project.pk)})
+    if team.project_id is not None and not authz.project_in_scope(membership, team.project_id):
+        raise err.NotFound("Даста ёфт нашуд.", details={"team_id": str(team.pk)})
+
     members = (
         WorkTeamMember.objects.for_company(company)
         .filter(team=team, left_at__isnull=True)
@@ -237,7 +276,7 @@ def bulk_schedule_team(
         for member in members:
             worker = member.worker
             if worker.status != WorkerProfile.Status.ACTIVE:
-                skipped.append({"worker": str(worker.pk), "reason": "worker_not_active"})
+                skipped.append(_skipped_row(worker, reason="worker_not_active"))
                 continue
             for day in dates:
                 start, end = planned_window(template, day)
@@ -247,9 +286,7 @@ def bulk_schedule_team(
                     .exists()
                 )
                 if exists:
-                    skipped.append(
-                        {"worker": str(worker.pk), "date": day.isoformat(), "reason": "busy"}
-                    )
+                    skipped.append(_skipped_row(worker, reason="busy", day=day))
                     continue
                 shift = WorkShift.objects.create(
                     company=company,

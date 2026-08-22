@@ -1,4 +1,4 @@
-from .masking import mask_sensitive, safe_json
+from .masking import json_safe, mask_sensitive, safe_json
 from .money import Money, to_money
 from .net import client_ip
 from .security import generate_token, hash_token, verify_token
@@ -9,6 +9,7 @@ __all__ = [
     "client_ip",
     "generate_token",
     "hash_token",
+    "json_safe",
     "mask_sensitive",
     "normalize_email",
     "normalize_phone",

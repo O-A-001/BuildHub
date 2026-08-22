@@ -157,7 +157,60 @@ docker compose up -d
 
 # 5. Тасдиқ (банди 3)
 curl -fsS http://127.0.0.1:8081/api/v1/health/ready/
+
+# 6. Аз нав сохтани индекси маркази ҳуҷҷат — ШАРТӢ, ниг. поён ↓
+#    ТАНҲО агар: (а) `DOCUMENT_KINDS` тағйир ёфт (навъи нав, `model_path`-и
+#    иваз, `owner_id`/`title_field`-и дигар), Ё (б) базаи додаҳо аз нусха
+#    барқарор карда шуд. Дар деплойи оддӣ ин қадам ЛОЗИМ НЕСТ.
+docker compose exec -T backend python manage.py rebuild_document_index
 ```
+
+### 🔴 `rebuild_document_index` — қадами ДАСТӢ, ки ҳеҷ скрипт иҷро намекунад
+
+`DocumentIndexEntry` **100% маълумоти ҳосилавӣ** аст: он аз 27 модели воқеии
+ҳуҷҷат ҷамъ мешавад ва барои ҷустуҷӯи FTS-и маркази ҳуҷҷат хизмат мекунад.
+
+**Ҳолати имрӯза (санҷиши 19 августи 2026):** `grep -rn "rebuild_document_index"`
+дар `docs/`, `scripts/`, `infrastructure/` ва `Makefile` → **0 натиҷа**. Яъне:
+
+* `backend/docker-entrypoint.sh` онро **иҷро намекунад** (ҷадвали қадамҳои
+  поён ↓ пурра аст — ин фармон дар он НЕСТ);
+* `infrastructure/backup/restore-postgres.sh` — **аз 20.08.2026 иҷро мекунад**
+  (қадами 6). Барои барқарорсозии ЗИНДА (`--force-live`) фармонро худаш
+  медавонад ва нокомии он деплойро мешиканад; барои базаи САНҶИШӢ фармони
+  дақиқро чоп мекунад, зеро Django ба базаи корӣ пайваст аст ва индекси базаи
+  дигарро аз нав сохта наметавонад. `--skip-index-rebuild` роҳи ошкори гурез;
+* `infrastructure/backup/verify-restore.sh` онро **намесанҷад**.
+
+Ин **холигии ҳозира** аст, на тавсифи як тарҳ. Дар ҳоле ки
+`backend/apps/documents/registry.py:393` рӯирост менависад, ки «пас аз деплой
+`manage.py rebuild_document_index` ҲАТМИСТ» — ҳеҷ автоматика инро иҷро
+намекунад.
+
+**Оқибати амалӣ.** Ягона механизми худкор вазифаи шабонаи beat аст:
+`documents-rebuild-index` → `apps.documents.tasks.rebuild_document_index`,
+`crontab(minute="15", hour="4")` (`backend/config/settings/base.py:709-711`).
+Пас аз барқарорсозии Postgres ё пас аз илова кардани навъи нав маркази ҳуҷҷат
+то **соати 04:15-и рӯзи дигар** хомӯшона нопурра кор мекунад: ҳуҷҷат вуҷуд
+дорад, вале дар ҷустуҷӯ намебарояд. Ҳеҷ хато, ҳеҷ огоҳӣ — танҳо натиҷаи холӣ.
+
+**Иҷро бехатар аст ва такрор кардан мумкин.** Далели идемпотентӣ (иҷрои
+зинда): `177 → run 1 → 177 → run 2 → 177`. Кафолат дар сатҳи БАЗА аст, на дар
+код: `UniqueConstraint(company, kind, object_id)`
+(`backend/apps/documents/models_index.py:126`) + `update_or_create`. Пас
+фармонро дар ҳолати шубҳа бе тарс иҷро кунед.
+
+**Шарти ошкори иҷро:**
+
+| Ҳолат | `rebuild_document_index` лозим аст? |
+|---|---|
+| Деплойи оддӣ (миграция, коди нав, бе тағйири реестр) | не |
+| **Ҳар тағйири `DOCUMENT_KINDS`** — навъи нав, `model_path`/`owner_id`/`title_field`-и иваз | **ҲА, фавран пас аз деплой** |
+| **Ҳар барқарорсозии Postgres** (`restore-postgres.sh`) | **ҲА** — барои `--force-live` скрипт худаш иҷро мекунад; барои базаи санҷишӣ дастӣ |
+| Шубҳа: ҳуҷҷат ҳаст, вале дар ҷустуҷӯ намебарояд | ҳа (бехатар аст) |
+
+Ниг. низ [PHASE_18_BACKUP_RESTORE_TJ.md](./PHASE_18_BACKUP_RESTORE_TJ.md) ва
+банди 8 «Он чи ВУҶУД НАДОРАД».
 
 ### ⚠️ ДИҚҚАТ: миграция ХУДКОР иҷро мешавад
 
@@ -170,9 +223,23 @@ curl -fsS http://127.0.0.1:8081/api/v1/health/ready/
 |---|---|---|---|
 | 1 | интизори Postgres (`DB_WAIT_RETRIES`, пешфарз 60 × 2с = 2 дақ) | ҳамеша | **контейнер меафтад** (exit 1) |
 | 2 | `migrate` таҳти **қулфи маслиҳатии Postgres** (поён ↓) | `RUN_MIGRATIONS=1` | **контейнер меафтад — app УМУМАН сар намешавад** |
-| 3 | `manage.py seed_foundation` | `SEED_ON_START=1` (дар prod **`0`**) | `|| echo` — **бехатар**, нокомӣ фоҷиа нест |
-| 4 | `manage.py collectstatic --noinput` | `COLLECTSTATIC=1` (дар prod **`1`**) | **контейнер меафтад** |
-| 5 | `exec "$@"` → **gunicorn + uvicorn worker** | — | — |
+| 3 | `manage.py bootstrap_buildhub` | `BOOTSTRAP_ON_START=1` (**пешфарз**, аз ҷумла дар prod) | **контейнер меафтад** — насби бе иҷозат ва бе план набояд «сабз» намояд |
+| 4 | `manage.py seed_foundation` | `SEED_ON_START=1` (дар prod **`0`**) | `|| echo` — бехатар; ин қадами МЕРОСӢ аст, қадами 3 ҳамон корро мекунад |
+| 5 | `manage.py collectstatic --noinput` | `COLLECTSTATIC=1` (дар prod **`1`**) | **контейнер меафтад** |
+| 6 | `exec "$@"` → **gunicorn + uvicorn worker** | — | — |
+
+Қадами 3 аз 20.08.2026 илова шуд. Бе он `migrate`-и оддӣ пойгоҳро комилан холӣ
+мемонад (`permissions 0 · roles 0 · plans 0`) ва аввалин `POST /signup/`
+`422 signup_plan_invalid` мегирад — ниг. банди 9.10. Логи ВОҚЕИИ насби тоза:
+
+```
+[entrypoint] bootstrapping system foundation (idempotent, no demo)...
+Ҳолати ҷорӣ: иҷозат=0  нақш=0  план=0
+Иҷозатҳо: 286  ·  нақшҳои системавӣ: 19
+Каталоги план навсозӣ мешавад (каталог холӣ буд)…
+Ҳолати нав:   иҷозат=286  нақш=19  план=5
+BuildHub барои аввалин сабти ном омода аст.
+```
 
 Хулоса: **ҳар `docker compose up -d`-и production як деплойи миграция аст.**
 Нусхаи пеш аз деплой ихтиёрӣ нест. `celery-worker` ва `celery-beat`
@@ -441,7 +508,36 @@ docker compose logs --since 10m minio | tail -30
 ```bash
 docker compose restart minio                            # ⚠️ санҷида нашуд
 docker compose up -d minio-init                         # bucket-ро аз нав тасдиқ мекунад (idempotent)
+docker compose exec nginx nginx -s reload               # 🔴 ҲАТМӢ — сабабро дар поён хонед
 ```
+
+#### 🔴 Пас аз ҲАР азнавсозии MinIO nginx-ро reload кунед
+
+`infrastructure/nginx/nginx.conf` панҷ upstream-ро тавассути `map` +
+`resolver` дар ВАҚТИ ИҶРО ҳал мекунад, вале `/storage/` ЯГОНА истиснои
+ошкор аст ва блоки классикии `upstream storage_upstream { server minio:9000; }`
+-ро нигоҳ медорад. Сабаб дар ҳамон ҷо навишта шудааст: `proxy_pass
+http://storage_upstream/;` бо слэши охир префикси `/storage/`-ро МЕБУРАД,
+ва бо тағйирёбанда ин семантика дигар мешавад — имзои presigned-и MinIO маҳз
+ба РОҲ баста аст, пас хатои ин ҷо ҲАР боркунӣ ва ҲАР боргириро мешиканад.
+
+Нархи ин интихоб: nginx IP-и `minio`-ро як бор ҳангоми бор шудани конфиг
+ҳал мекунад. Агар контейнери MinIO бо IP-и НАВ аз нав сохта шавад, nginx
+ҳамоно ба IP-и кӯҳна мезанад:
+
+```
+PUT /storage/… → 502   upstream_response_time 0.000
+```
+
+`upstream_time 0.000` аломати дақиқ аст: nginx умуман пайваст нашуд.
+`healthcheck`-и nginx инро НАМЕБИНАД — он `/healthz`-и худи nginx-ро
+мепурсад ва ба анбор даст намерасонад, пас контейнер «healthy» мемонад ва
+ҳамаи боркуниҳо хомӯшона меафтанд. Ҳамин ҳолат дар QA-и §20 чен шуд.
+
+`docker compose restart minio` одатан IP-ро нигоҳ медорад ва мушкил
+намедиҳад; хатар маҳз дар `up -d --force-recreate`, тағйири образ ё
+азнавсозии шабака аст. Reload арзон ва бехатар аст — онро ҳамеша иҷро
+кунед, на танҳо ҳангоми шубҳа.
 
 **Тасдиқи ҳалл:** дар `ready` майдони
 `advisory_details.storage.detail` бояд `head_bucket=buildhub` шавад ✅
@@ -959,18 +1055,24 @@ API зери `/api/v1/platform/`.
 
 ### Нақшҳо ва иҷозатҳо (`apps/platform_admin/constants.py`)
 
-11 иҷозат: `platform.access`, `company_view`, `company_manage`,
+12 иҷозат: `platform.access`, `company_view`, `company_manage`,
 `company_suspend`, `impersonate`, `impersonate_write`, `billing_manage`,
-`plan_manage`, `audit_view`, `usage_view`, `operations_view`.
+`plan_manage`, `audit_view`, `usage_view`, `operations_view`,
+`operations_manage`.
 
 | Нақш | Дорад | **НАДОРАД** |
 |---|---|---|
-| `super_admin` | ҳамаи 11 | — |
-| `support` | access, company_view, impersonate, audit_view, usage_view, operations_view | `company_suspend`, `impersonate_write`, billing, plan |
-| `billing` | access, company_view, billing_manage, plan_manage, usage_view, operations_view | **`impersonate`** |
+| `super_admin` | ҳамаи 12 | — |
+| `support` | access, company_view, impersonate, audit_view, usage_view, operations_view, operations_manage | `company_suspend`, `impersonate_write`, billing, plan |
+| `billing` | access, company_view, billing_manage, plan_manage, usage_view, operations_view | **`impersonate`**, **`operations_manage`** |
 
-Барои роҳҳои `operations/*` иҷозати лозим — **`platform.operations_view`**
-(ҳар се нақш онро доранд).
+Барои ХОНИШи роҳҳои `operations/*` иҷозати лозим —
+**`platform.operations_view`** (ҳар се нақш онро доранд). Ягона НАВИШТи он
+сарҳад — `POST …/operations/task-failures/{id}/resolve/` — иҷозати ҶУДОи
+**`platform.operations_manage`** талаб мекунад: қайди «ҳал шуд» сатрро аз
+рӯйхати пешфарз мебарорад ва рақами `task_failures_open`-ро паст мекунад,
+яъне як click метавонад мушкили ҲАНӮЗ зиндаро пинҳон кунад. `billing` онро
+надорад.
 
 ### Сессияи дастгирӣ (impersonation)
 
@@ -982,6 +1084,18 @@ API зери `/api/v1/platform/`.
 cookie `bh_support_refresh` (роҳ `/api/v1/platform/`, `httponly`).
 
 **Анҷом:** `POST /api/v1/platform/support-sessions/<uuid>/end/` (idempotent).
+
+Ҳақи бастан: **СОҲИБИ сессия** (`session.actor`) ё **`super_admin`**. Танҳо
+`platform.impersonate` доштан кофӣ НЕСТ — вагарна ҳар оператор метавонист
+сессияи зиндаи ҳамкори худро дар мобайни кор бибуррад; ҳолати бегона →
+**403 `permission_denied`** бо `details.reason = "not_session_owner"`.
+Клапани бехатарӣ нигоҳ дошта шудааст: `super_admin` ҳар сессияи саркашро
+мебурад.
+
+Бастан **ТАНҲО** токени ҳамон сессияро мекушад: `session.user_session` сатри
+`UserSession`-и корбари ҲАДАФ аст, ки `issue_tokens` махсус барои токени
+impersonation сохта буд. Сессияи худи оператор дар `/platform/**` ва
+сессияҳои дигари корбари ҳадаф даст НАМЕХӮРАНД.
 
 **Мӯҳлат:** пешфарз **30 дақиқа**, ҳадди ниҳоӣ **60 дақиқа**. Қимати
 берун аз ҳад → **422**.
@@ -1054,6 +1168,11 @@ GET /api/v1/platform/support-sessions/?live=true
 
 * Ҳеҷ анбори дурдаст, ҳеҷ рамзгузории нусха, ҳеҷ PITR/WAL, ҳеҷ огоҳӣ
   ҳангоми нокомии нусха, ҳеҷ cron-и воқеан насбшуда. Тафсилот дар банди 6.
+* **Ҳеҷ скрипт `rebuild_document_index`-ро иҷро намекунад.** На
+  `docker-entrypoint.sh`, на `restore-postgres.sh`, на `verify-restore.sh`
+  (`grep` дар `docs/ scripts/ infrastructure/ Makefile` → 0 натиҷа,
+  19 августи 2026). Пас аз restore индекси маркази ҳуҷҷат то соати 04:15
+  нопурра мемонад — қадами ДАСТӢ, ниг. банди 2.
 
 ### Шабака ва амният
 
@@ -1146,7 +1265,13 @@ docker run --rm --entrypoint "" buildhub-backend:local \
 ```
 ✅ ҳарду фармон санҷида шуданд.
 
-### Нуқси маълуми nginx (тасдиқшуда, ислоҳ нашуда)
+### Нуқси маълуми nginx (тасдиқшуда — ✅ **БАСТА ШУД**)
+
+> **БАСТА ШУД (санҷиши 19 августи 2026).** `absolute_redirect off;` акнун дар
+> **ҳар ду** блоки `server` ҳаст: `infrastructure/nginx/nginx.conf:254` ва
+> `:657`. Матни поён ҳолати вақти аудитро тавсиф мекунад ва ҳамчун сабти
+> таърихӣ мемонад; ҷумлаи «ин ислоҳ ҳанӯз ворид нашудааст» дигар ҳақиқат
+> нест.
 
 `absolute_redirect` дар nginx бо пешфарз **фаъол** аст ва дар ин файл
 хомӯш карда нашудааст. Натиҷаи ЧЕНШУДА ✅:
@@ -1165,8 +1290,8 @@ GET /portal?tab=x → Location: http://localhost/customer/?tab=x
 Роҳҳои таъсирдида: `/platform`, `/customer`, `/portal` (ҳама бе слэши
 охир). Роҳҳои бо слэш (`/platform/`, `/customer/`) солиманд.
 Ҳалли эҳтимолӣ — `absolute_redirect off;` дар ҳарду `server` block.
-**Ин ислоҳ ҳанӯз ворид нашудааст** (`infrastructure/` аз доираи ин ҳуҷҷат
-берун аст).
+~~**Ин ислоҳ ҳанӯз ворид нашудааст** (`infrastructure/` аз доираи ин ҳуҷҷат
+берун аст).~~ → **ВОРИД ШУД:** `nginx.conf:254` ва `nginx.conf:657`.
 
 ### Дигар
 
@@ -1338,7 +1463,96 @@ redis://redis:6379/2   → result backend
 | `STRIPE_API_BASE` бояд `https` бошад | калиди зинда ва тамоми муомилот дар матни кушод |
 | `BILLING_CHECKOUT_RETURN_URL_BASE` бе `localhost` | муштарӣ пас аз пардохт ба саҳифаи кушоданашаванда мерафт |
 
-### 9.10 Санҷиши охирин пас аз оғоз
+### 9.10 Маълумоти маълумотӣ — худкор, вале донистанаш лозим
+
+> ✅ **Аз 20.08.2026 ин ХУДКОР аст.** Entrypoint фармони каноникии
+> `bootstrap_buildhub`-ро медавонад (`BOOTSTRAP_ON_START`, пешфарз `1`).
+> Ин банд барои он мемонад, ки шумо бидонед ЧӢ рӯй медиҳад ва чӣ тавр онро
+> дастӣ иҷро ё тафтиш кунед.
+
+**Фармони каноникӣ:**
+
+```bash
+docker compose exec -T backend python manage.py bootstrap_buildhub
+#   Иҷозатҳо: 285  ·  нақшҳои системавӣ: 19
+#   Каталоги план навсозӣ мешавад (каталог холӣ буд)…
+#   BuildHub барои аввалин сабти ном омода аст.
+
+docker compose exec -T backend python manage.py bootstrap_buildhub --check
+#   танҳо гузориш, ҳеҷ навишт
+```
+
+Он идемпотентӣ аст, маълумоти НАМОИШӢ намесозад, ва каталоги планро **танҳо
+ҳангоми холӣ будан** пур мекунад — нархи дастии истеҳсол ҳеҷ гоҳ бознависӣ
+намешавад (`--force-plans` барои қарори ошкори баръакс).
+
+---
+
+#### Пасманзар: чаро ин лозим шуд
+
+Ин дар 20.08.2026 дар стеки production-монанди воқеӣ чен карда шуд.
+
+`migrate` танҳо СХЕМАро месозад. Пас аз он пойгоҳ комилан холӣ аст:
+
+```
+permissions: 0     roles: 0     plans: 0     companies: 0
+```
+
+Ва дар истеҳсол `SEED_ON_START` = **`0`** (ниг. ҷадвали банди 2), яъне
+entrypoint ҳеҷ чизро худаш намесозад. Натиҷаи ченшуда:
+
+```
+POST /api/v1/signup/  →  422 signup_plan_invalid {"plan_code": "starter", "reason": "not_available"}
+```
+
+Яъне **ҳеҷ ширкат сабти ном шуда наметавонад**, ва ҳатто агар мешуд, ҳеҷ
+корбар ҳеҷ иҷозат надошт.
+
+Ду фармони заминавӣ ҳанӯз мустақиланд ва барои ҳолати махсус кор мекунанд:
+
+```bash
+docker compose exec -T backend python manage.py seed_foundation   # иҷозат + нақш
+docker compose exec -T backend python manage.py seed_plans        # каталоги план
+```
+
+`bootstrap_buildhub` зермаҷмӯаи ҳарду аст ва барои насби муқаррарӣ **ягона
+чизест, ки лозим аст**.
+
+Санҷиш:
+
+```bash
+docker compose exec -T postgres psql -U buildhub -d buildhub -c \
+  "select (select count(*) from permissions_permission) perms,
+          (select count(*) from permissions_role) roles,
+          (select count(*) from subscriptions_plan) plans;"
+# perms 285 · roles 19 · plans 5
+```
+
+Пас аз ин `POST /api/v1/signup/` → **201**, ва соҳиби нав 285 иҷозат мегирад.
+
+#### ⚠️ Чаро `seed_plans` ҶУДОСТ ва ба entrypoint дохил НАМЕШАВАД
+
+Ин бехабарӣ нест, балки қарори ошкор аст (ниг. docstring-и худи фармон).
+Каталоги план маълумоти **тиҷоратӣ** аст — нарх, тахфифи солона, кадом модул
+ба кадом план. Он бо ритми маркетинг тағйир меёбад ва дар истеҳсол метавонад
+аз репозиторий фарқ кунад.
+
+Агар он ба `seed_foundation` дохил мешуд, ҳар иҷрои муқаррарии
+`seed_foundation` нархномаро ба қимати репозиторий **бармегардонд** — яъне
+тағйири дастии нарх дар prod бе ҳеҷ огоҳӣ гум мешуд.
+
+Бинобар ин фармон дастӣ аст ва маҳз ин ҷо ҳуҷҷат мешавад.
+
+#### `seed_foundation` дар истеҳсол — бехатар аст
+
+Он ҳеҷ гоҳ `--demo`-ро худаш намедавонад; танҳо реестри иҷозат ва нақшҳои
+системавиро месозад. Аз 20.08.2026 он МУТОБИҚСОЗ аст: иҷозати аз шаблон
+хориҷшударо низ мебарорад, на танҳо илова мекунад. Такрори он бехатар аст ва
+пас аз ҳар навсозии матритсаи иҷозат ТАВСИЯ мешавад.
+
+---
+
+### 9.11 Санҷиши охирин пас аз оғоз
 
 ```bash
 curl -fsS http://127.0.0.1:8081/api/v1/health/live/                 # {"status":"alive"}

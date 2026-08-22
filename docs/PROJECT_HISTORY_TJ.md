@@ -5,6 +5,19 @@
 шуданд ва кадом маҳдудиятҳо мондаанд**. Рақами commit, run-и CI, tag ва шоха
 дигар аҳамият надоранд ва қасдан хориҷ шудаанд.
 
+> **Ин ҳуҷҷат САБТИ ТАЪРИХӢ аст (19 августи 2026).** Матни фазаҳо ҳамон тавре
+> ки навишта шуда буд, мемонад. Он ҷое, ки як маҳдудият баъдтар БАСТА шуд, дар
+> ҳамон банд қайди `→ **ПӮШИДА ШУД**` бо далели `файл:сатр` гузошта шудааст —
+> матни аслӣ хат зада мешавад, вале нест карда намешавад.
+>
+> Фазаҳои **15–18** дар ин ҳуҷҷат нестанд; онҳо ҳуҷҷатҳои ҷудогона доранд:
+> [PHASE_15_FIELD_PWA_TJ.md](./PHASE_15_FIELD_PWA_TJ.md) ·
+> [PHASE_16_CUSTOMER_JOURNEY_TJ.md](./PHASE_16_CUSTOMER_JOURNEY_TJ.md) ·
+> [PHASE_17_PLATFORM_OPERATIONS_TJ.md](./PHASE_17_PLATFORM_OPERATIONS_TJ.md) ·
+> [PHASE_18_OPERATIONS_RUNBOOK_TJ.md](./PHASE_18_OPERATIONS_RUNBOOK_TJ.md) ·
+> [PHASE_18_SECURITY_AUDIT_TJ.md](./PHASE_18_SECURITY_AUDIT_TJ.md) ·
+> [PHASE_18_BACKUP_RESTORE_TJ.md](./PHASE_18_BACKUP_RESTORE_TJ.md).
+
 ---
 
 ## Phase 1 — Foundation
@@ -536,8 +549,11 @@ Phase 13 муҳаррики нав ё модели нави «ҳуҷҷат» Н�
 2. **Обунаи realtime дар UI-и Phase 6** нест: backend рӯйдодҳоро мефиристад
    ва E2E онҳоро мебинад, вале саҳифаҳо ҳанӯз худкор навсозӣ намешаванд.
 3. **Гейти дастрасӣ (axe)** худкор нест — санҷиш дастӣ гузашт.
-4. **Вазифаи даврии Celery барои expiry-и банди захира** нест; ҳоло expiry
-   «танбал» аст (ҳангоми амали навбатӣ ҳисоб мешавад).
+4. ~~**Вазифаи даврии Celery барои expiry-и банди захира** нест; ҳоло expiry
+   «танбал» аст (ҳангоми амали навбатӣ ҳисоб мешавад).~~
+   → **ПӮШИДА ШУД.** `CELERY_BEAT_SCHEDULE["reservations-expire-holds"]` →
+   `apps.reservations.tasks.expire_reservations`, ҳар 5 дақиқа, навбати
+   `maintenance` (`backend/config/settings/base.py:367-371`).
 5. Ledger-и муҳосибии дукарата, андоз, интегратсияи 1C/SAP ва barcode-и
    сахтафзор **қасдан** сохта нашудаанд (берун аз доира).
 6. **Валютаи гуногун** дар як ҳуҷҷат: майдони `currency` ҳаст, вале табдил ва
@@ -564,25 +580,59 @@ Phase 13 муҳаррики нав ё модели нави «ҳуҷҷат» Н�
     арзиш ҳисоб намешавад — ҷамъ аз ҳақиқат пасттар шуда метавонад.
 15. **Сурати роҳбарият рӯзона аст** — тренди дохилирӯзӣ нест; қадами камтарини
     график як рӯз.
-16. **Provider-и воқеии пардохт нест (Phase 11).** Ягона татбиқ
+16. ~~**Provider-и воқеии пардохт нест (Phase 11).** Ягона татбиқ
     `ManualProvider` бо `is_demo=True` мебошад; `create_checkout` ҳеҷ
-    `checkout_url` намедиҳад, `cancel_subscription`/`change_plan` `no-op`-анд.
+    `checkout_url` намедиҳад, `cancel_subscription`/`change_plan` `no-op`-анд.~~
+    → **ПӮШИДА ШУД дар Phase 17:** `class StripeProvider` бо `is_demo = False`
+    (`backend/apps/subscriptions/billing_stripe.py:95,105`) — Stripe Checkout-и
+    мизбонӣ, санҷиши имзои webhook ва роҳи баргардонидани пул.
+    `ManualProvider` ҳамчун провайдери захиравӣ мемонад.
 17. **CSP-и nginx шлюзи берунаро мебандад:** `connect-src 'self'` ва
     `Permissions-Policy: … payment=()` — барои Stripe/Paddle ҳарду бояд
     ошкоро тағйир ёбанд.
 18. ~~**Калидҳои API сохта нашудаанд**~~ — **пӯшида шуд дар Phase 12**:
     модели `ApiKey`, роҳҳои `/api/v1/integrations/api-keys/` ва дарвозаи
     `services_api_access` ҳоло васланд.
-19. **`RequiresFeature`/`consume_slot` ба view-ҳои модулҳои мавҷуда ВАСЛ
+19. ~~**`RequiresFeature`/`consume_slot` ба view-ҳои модулҳои мавҷуда ВАСЛ
     НАШУДААНД.** Синф, декоратор ва дарвозаи ҳад навишта ва тест шудаанд,
     вале гузоштани онҳо дар ҳамон мавҷ API-и муштариёни мавҷударо мебаст —
-    ҳоло дарвоза дар қабати сервис аст, на дар view.
-20. **Саҳифаҳои платформа барои план, обуна ва ҳисобнома ҳанӯз нестанд** —
-    endpoint-ҳо ҳастанд, вале `super-admin` танҳо 8 саҳифа дорад.
+    ҳоло дарвоза дар қабати сервис аст, на дар view.~~
+    → **ПӮШИДА ШУД.** `permission_classes = [HasPermission, RequiresFeature]`
+    дар **160** ҷои `apps/**/views*.py` (масалан
+    `construction/views_analytics.py:142,291`, `construction/views_daily.py:77`,
+    `construction/views_defect.py:149`, `crm/views_analytics.py:53`).
+    `consume_slot` дар роҳи НАВИШТАН даъват мешавад:
+    `projects/views.py:101` (`Limit.PROJECTS`), `properties/views.py:725` ва
+    `properties/bulk.py:107`/`import_units.py:261` (`Limit.UNITS`),
+    `memberships/services.py:213` (`Limit.USERS`).
+20. ~~**Саҳифаҳои платформа барои план, обуна ва ҳисобнома ҳанӯз нестанд** —
+    endpoint-ҳо ҳастанд, вале `super-admin` танҳо 8 саҳифа дорад.~~
+    → **ПӮШИДА ШУД.** `frontend/apps/super-admin` акнун **17 саҳифа** дорад,
+    аз ҷумла маҳз онҳое, ки «нест» гуфта шуда буданд: `plans/`, `plans/new/`,
+    `plans/[planId]/`, `subscriptions/`, `invoices/`, `payments/`, `usage/`,
+    `analytics/`, `operations/`.
 21. **Пропоратсия (proration) ва credit note нестанд** — ивази план
     entitlement-ро фавран медиҳад, пул аз давраи оянда гирифта мешавад.
-22. **Ҳазфи ҳисоби ширкат ва содироти GDPR нестанд** — боздоштан ҳаст,
-    ҳазфи бебозгашт — не.
-23. **`BlocksImpersonatedWrites` дар `DEFAULT_PERMISSION_CLASSES` нест** ва
-    чор scope-и throttle-и платформа ба `DEFAULT_THROTTLE_RATES` илова
-    нашудаанд (то он вақт rate-и эҳтиётии fail-closed кор мекунад).
+22. ~~**Ҳазфи ҳисоби ширкат ва содироти GDPR нестанд** — боздоштан ҳаст,
+    ҳазфи бебозгашт — не.~~
+    → **ПӮШИДА ШУД дар Phase 17:** барномаи пурраи `backend/apps/compliance/`
+    (`services_export.py`, `services_deletion.py`, `registry_export.py`,
+    `registry_anonymize.py`), роҳҳои `/api/v1/compliance/exports/**` ва
+    `/api/v1/compliance/deletion-requests/**`
+    (`apps/compliance/urls.py`, васл дар `apps/common/api/urls_v1.py:76`),
+    иҷозатҳои `compliance.export_company` / `compliance.export_user` /
+    `compliance.request_deletion` (`apps/permissions/constants.py:1207-1222`)
+    ва ду вазифаи beat — `compliance-exports-cleanup-expired`,
+    `compliance-process-due-deletions` (`config/settings/base.py:779-793`).
+    Ниг. [PHASE_17_PLATFORM_OPERATIONS_TJ.md](./PHASE_17_PLATFORM_OPERATIONS_TJ.md).
+23. **`BlocksImpersonatedWrites` дар `DEFAULT_PERMISSION_CLASSES` нест**
+    — ин НИМАИ даъво ҲАНӮЗ ҲАҚИҚАТ аст: `DEFAULT_PERMISSION_CLASSES` танҳо
+    `IsAuthenticated` дорад (`config/settings/base.py:1092`), синф дар
+    `apps/platform_admin/permissions_platform.py:151` мемонад ва ба таври
+    ошкоро дар view-ҳо гузошта мешавад.
+    ~~ва чор scope-и throttle-и платформа ба `DEFAULT_THROTTLE_RATES` илова
+    нашудаанд (то он вақт rate-и эҳтиётии fail-closed кор мекунад).~~
+    → **НИМАИ ДУЮМ ПӮШИДА ШУД:** ҳар чор scope дар
+    `config/settings/base.py:1257-1260` ҳастанд — `platform_read` 120/min,
+    `platform_write` 30/min, `platform_suspend` 10/min,
+    `platform_impersonate` 5/min.

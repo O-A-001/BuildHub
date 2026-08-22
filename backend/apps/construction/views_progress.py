@@ -27,7 +27,7 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import TenantScopedViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin, TenantScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.common.protocols import GenericViewProtocol
 from apps.permissions.services import authz
@@ -107,6 +107,7 @@ def _parse_as_of(value: str | None) -> dt.date | None:
 
 class ProgressUpdateViewSet(
     _PermissionCheckMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -115,6 +116,8 @@ class ProgressUpdateViewSet(
     """`/api/v1/construction/progress-updates/` — эълони пешрафт."""
 
     audit_entity = services.ENTITY_UPDATE
+    #: Эълони пешрафт ба лоиҳа мебандад.
+    project_scope_field = "project_id"
     queryset = ProgressUpdate.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION
@@ -284,6 +287,7 @@ class ProgressUpdateViewSet(
 
 class ProgressMeasurementViewSet(
     _PermissionCheckMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -296,6 +300,8 @@ class ProgressMeasurementViewSet(
     """
 
     audit_entity = services.ENTITY_MEASUREMENT
+    #: Сатри леджери миқдор ба лоиҳа мебандад.
+    project_scope_field = "project_id"
     queryset = ProgressMeasurement.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION
@@ -440,6 +446,7 @@ class ProgressMeasurementViewSet(
 
 class ProgressEvidenceViewSet(
     _PermissionCheckMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -448,6 +455,8 @@ class ProgressEvidenceViewSet(
     """`/api/v1/construction/progress-evidence/` — далели PRIVATE."""
 
     audit_entity = services.ENTITY_EVIDENCE
+    #: Далели PRIVATE (акс/видео аз объект) — сатри лоиҳавӣ.
+    project_scope_field = "project_id"
     queryset = ProgressEvidence.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION
@@ -542,7 +551,9 @@ class ProgressEvidenceViewSet(
         return Response({"url": url, "expires_in": ttl})
 
 
-class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
+class ProjectProgressViewSet(
+    ProjectScopedViewSetMixin, TenantScopedViewSetMixin, viewsets.GenericViewSet
+):
     """`/api/v1/construction/projects/{id}/progress/` — ҷамъбасти лоиҳа.
 
     ViewSet-и БЕ ``list``/``retrieve``: рӯйхати лоиҳаҳо аллакай дар
@@ -560,6 +571,11 @@ class ProjectProgressViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     kwarg-и роҳи ВОҚЕИРО мегиранд.
     """
 
+    #: *** ИН ҶО QUERYSET ХУДИ ``Project`` АСТ ***
+    #: Бинобар ин роҳи доира на ``project_id``, балки ``id``-и худи сатр аст.
+    #: ``get_object`` аз ҳамин queryset мегузарад, яъне
+    #: ``/projects/<лоиҳаи бегона>/progress/`` **404** мегирад, на 403.
+    project_scope_field = "id"
     queryset = Project.objects.all()
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.CONSTRUCTION

@@ -120,12 +120,32 @@ test.describe("расмҳои сайти оммавӣ", () => {
 
       await scrollThroughPage(page);
 
-      // Интизори ҲОЛАТ: ҳар расми намоён `complete` шуд.
+      /*
+        Интизори ҲОЛАТ: ҳар расми намоён `complete` шуд.
+
+        *** ЧАРО СНАПШОТ ДАР ДОХИЛИ POLL ГИРИФТА МЕШАВАД ***
+
+        Пештар poll шартро месанҷид ва баъд `visibleImages()` АЗ НАВ даъват
+        мешуд. Дар байни ин ду даъват маҷмӯа тағйир меёфт: `scrollThroughPage`
+        расмҳои `loading="lazy"`-ро оғоз мекунад ва баъд ба боло бармегардад,
+        пас маҷмӯаи «намоён» дар ҳаракат аст ва расми НАВ метавонад маҳз баъди
+        сабз шудани poll пайдо шавад.
+
+        Натиҷа дар иҷрои воқеӣ:
+            complete: false · naturalWidth: 0
+        барои расме, ки худаш комилан солим аст — ҳамон URL дастӣ 200 ва PNG-и
+        дурусти 1×1 медиҳад, ва имзои он ҳанӯз 824 сония умр дошт.
+
+        Ҳоло массиве assert мешавад, ки МАҲЗ ХУДАШ шартро қонеъ кард. Ин
+        санҷишро суст НАМЕКУНАД: расми ВОҚЕАН шикаста низ `complete: true`
+        мегирад (бо `naturalWidth: 0`), пас интизорӣ онро пинҳон намекунад.
+      */
+      let snapshot: ImageState[] = [];
       await expect
         .poll(
           async () => {
-            const images = await visibleImages(page);
-            return images.every((image) => image.complete);
+            snapshot = await visibleImages(page);
+            return snapshot.every((image) => image.complete);
           },
           {
             timeout: IMAGE_LOAD_TIMEOUT,
@@ -134,7 +154,7 @@ test.describe("расмҳои сайти оммавӣ", () => {
         )
         .toBe(true);
 
-      const images: ImageState[] = await visibleImages(page);
+      const images: ImageState[] = snapshot;
 
       // Муҳофиз аз «санҷиши холӣ»: агар саҳифа умуман расм надошта бошад,
       // ҳамаи assert-ҳои поён бемаъно мешуданд ва тест сабз мемонд.

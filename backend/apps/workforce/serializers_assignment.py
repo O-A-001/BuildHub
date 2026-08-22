@@ -18,7 +18,10 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.construction.models import ConstructionLocation, WorkBreakdownNode
 from apps.construction.models_task import ConstructionTask
 from apps.projects.models import Project
@@ -77,11 +80,19 @@ class WorkerAssignmentWriteSerializer(serializers.ModelSerializer):
     """Сохтан/навсозӣ: ``status`` ҚАСДАН нест — танҳо action-ҳои гузариш."""
 
     worker = TenantPrimaryKeyRelatedField(WorkerProfile)
-    project = TenantPrimaryKeyRelatedField(Project)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
-    task = TenantPrimaryKeyRelatedField(ConstructionTask, required=False, allow_null=True)
-    location = TenantPrimaryKeyRelatedField(ConstructionLocation, required=False, allow_null=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
+    task = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", required=False, allow_null=True
+    )
+    location = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionLocation, project_field="project_id", required=False, allow_null=True
+    )
     trade = TenantPrimaryKeyRelatedField(Trade, required=False, allow_null=True)
     supervisor = TenantPrimaryKeyRelatedField(WorkerProfile, required=False, allow_null=True)
     allocation_percent = serializers.IntegerField(
@@ -118,6 +129,9 @@ class AssignmentTransitionSerializer(serializers.Serializer):
 class TeamAssignmentSerializer(serializers.ModelSerializer):
     team_code = serializers.CharField(source="team.code", read_only=True)
     team_name = serializers.CharField(source="team.name", read_only=True)
+    # `project` ҳатмист (бе null) — ҳамон намунаи `WorkerAssignmentSerializer`.
+    # `select_related("project")`-и viewset N+1-ро мебандад.
+    project_name = serializers.CharField(source="project.name", read_only=True)
 
     class Meta:
         model = TeamAssignment
@@ -127,6 +141,7 @@ class TeamAssignmentSerializer(serializers.ModelSerializer):
             "team_code",
             "team_name",
             "project",
+            "project_name",
             "building",
             "wbs_node",
             "task",
@@ -144,11 +159,17 @@ class TeamAssignmentSerializer(serializers.ModelSerializer):
 class TeamAssignmentWriteSerializer(serializers.ModelSerializer):
     """Сохтан/навсозӣ: ``status``/``members_snapshot`` танҳо аз action-ҳо."""
 
-    team = TenantPrimaryKeyRelatedField(WorkTeam)
-    project = TenantPrimaryKeyRelatedField(Project)
-    building = TenantPrimaryKeyRelatedField(Building, required=False, allow_null=True)
-    wbs_node = TenantPrimaryKeyRelatedField(WorkBreakdownNode, required=False, allow_null=True)
-    task = TenantPrimaryKeyRelatedField(ConstructionTask, required=False, allow_null=True)
+    team = ProjectScopedPrimaryKeyRelatedField(WorkTeam, project_field="project_id", nullable=True)
+    project = ProjectScopedPrimaryKeyRelatedField(Project, project_field="id")
+    building = ProjectScopedPrimaryKeyRelatedField(
+        Building, project_field="project_id", required=False, allow_null=True
+    )
+    wbs_node = ProjectScopedPrimaryKeyRelatedField(
+        WorkBreakdownNode, project_field="project_id", required=False, allow_null=True
+    )
+    task = ProjectScopedPrimaryKeyRelatedField(
+        ConstructionTask, project_field="project_id", required=False, allow_null=True
+    )
 
     class Meta:
         model = TeamAssignment

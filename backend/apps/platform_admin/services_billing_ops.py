@@ -51,12 +51,16 @@ from .services_platform import AUDIT_SOURCE_PLATFORM
 __all__ = [
     "cancel_subscription",
     "change_subscription_plan",
+    "confirm_payment",
     "create_invoice",
     "get_invoice_or_404",
+    "get_payment_or_404",
     "get_subscription_or_404",
     "issue_invoice",
     "reactivate_subscription",
     "record_manual_payment",
+    "refund_payment",
+    "reject_payment",
     "void_invoice",
 ]
 
@@ -77,6 +81,34 @@ def get_invoice_or_404(invoice_id) -> BillingInvoice:
     if invoice is None:
         raise err.BillingInvoiceNotFound(details={"invoice": str(invoice_id)})
     return invoice
+
+
+def get_payment_or_404(payment_id) -> BillingPayment:
+    """Пардохт аз ``all_objects`` — ҳамон мантиқи ``get_invoice_or_404``.
+
+    ``select_related("company", "invoice")`` ҳатмист: ҳар даъваткунанда пас
+    аз ин ҳам ``payment.company``-ро ба аудит медиҳад ва ҳам сатри ҷавобро аз
+    ``payment.invoice`` месозад.
+
+    【ЧАРО ``err.NotFound``, НА ХАТОИ ДОМЕНИИ ``Billing…``】``BillingInvoiceNotFound``
+    коди устувори худро дорад, зеро он ба сарҳади МУШТАРӢ низ мебарояд
+    (``/billing/invoices/…``) ва фронти муштарӣ ба он такя мекунад. Пардохт бо
+    ID ТАНҲО аз панели платформа гирифта мешавад ва ҳамон роҳест, ки
+    ``get_company_or_404``, ``views_support`` ва ``views_operations`` аллакай
+    бо ``err.NotFound`` мебанданд. Коди нави устувор дар реестр ҳеҷ
+    даъваткунандаи дуюм намеёфт — яъне сатҳи API-и оммавӣ бе сабаб калон мешуд.
+    """
+    try:
+        payment = (
+            BillingPayment.all_objects.select_related("company", "invoice")
+            .filter(pk=payment_id)
+            .first()
+        )
+    except (ValueError, TypeError):
+        payment = None
+    if payment is None:
+        raise err.NotFound("Пардохт ёфт нашуд.", details={"payment": str(payment_id)})
+    return payment
 
 
 def get_subscription_or_404(subscription_id) -> Subscription:
@@ -185,6 +217,102 @@ def record_manual_payment(
         request=request,
     )
     return payment
+
+
+# =============================================================================
+# 1b. Эъломияи муштарӣ → қарори ОПЕРАТОР (P0-2)
+# =============================================================================
+#
+# *** МУШКИЛЕ, КИ ИН СЕ ФУНКСИЯ МЕБАНДАНД ***
+#
+# ``services_billing`` аллакай ``confirm_payment``/``reject_payment``/
+# ``refund_payment``-и пурраро дошт ва ҳатто docstring-и он ошкоро менавишт,
+# ки сарҳади онҳо «ба ``apps/platform_admin`` тааллуқ дорад». Он ҷо сохта
+# нашуд. Натиҷа: ``POST /platform/payments/{id}/confirm/`` → 404, ва ягона
+# роҳи кории оператор ``manage.py billing_payment`` мемонд.
+#
+# Дар якҷоягӣ бо занҷири dunning ин маънои воқеӣ дошт: муштарӣ боҷи бонкиро
+# мефиристод, эъломия дар ``pending`` мемонд, ва ``process_past_due`` ӯро ба
+# ``past_due → grace_period → suspended`` мебурд — гарчанде пул расида буд.
+#
+# *** ЧАРО ИН ҶО БОЗ ҲАМ ҲЕҶ МАНТИҚ НЕСТ ***
+#
+# Ҳамон қоидаи модул: қулф, гузариши ҳолат, аз нав ҳисоб кардани ҳисобнома,
+# мактуб ва огоҳинома — ҳама дар ``services_billing`` мемонанд. Ин ҷо танҳо
+# сатри аудити ПЛАТФОРМА илова мешавад, ки ба саволи «кадом корманди
+# платформа ин пулро тасдиқ кард» ҷавоб медиҳад.
+@transaction.atomic
+def confirm_payment(payment: BillingPayment, *, actor, request=None) -> BillingPayment:
+    """``pending`` → ``succeeded`` аз панел. Идемпотентӣ дар сервис аст."""
+    result = sbilling.confirm_payment(payment, actor=actor, request=request)
+    _platform_audit(
+        "platform.payment_confirmed",
+        company=result.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=result.pk,
+        entity_label=result.external_id,
+        new_values={
+            "status": result.status,
+            "amount": str(result.amount),
+            "currency": result.currency,
+            "invoice": getattr(result.invoice, "number", ""),
+        },
+        reason=result.reference,
+        request=request,
+    )
+    return result
+
+
+@transaction.atomic
+def reject_payment(payment: BillingPayment, *, actor, reason: str, request=None) -> BillingPayment:
+    """``pending`` → ``failed``: пул дар дафтари бонк ЁФТ НАШУД.
+
+    Сабаб ҳатмист ва он ба ҳарду сатри аудит меравад — ҳамон қоидаи
+    ``void_invoice``.
+    """
+    result = sbilling.reject_payment(payment, reason=reason, actor=actor, request=request)
+    _platform_audit(
+        "platform.payment_rejected",
+        company=result.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=result.pk,
+        entity_label=result.external_id,
+        new_values={"status": result.status},
+        reason=reason,
+        severity="warning",
+        request=request,
+    )
+    return result
+
+
+@transaction.atomic
+def refund_payment(payment: BillingPayment, *, actor, reason: str, request=None) -> BillingPayment:
+    """Пардохти ``succeeded``-ро ПУРРА бармегардонад.
+
+    ``sbilling.refund_payment`` пеш аз навиштани маҳаллӣ ба provider муроҷиат
+    мекунад; нокомии он тамоми транзаксияро — сатри аудити ин ҷоро низ —
+    бекор мекунад. Маҳз барои ҳамин ``@transaction.atomic`` ин ҷо ҳам ҳаст.
+    """
+    result = sbilling.refund_payment(payment, reason=reason, actor=actor, request=request)
+    _platform_audit(
+        "platform.payment_refunded",
+        company=result.company,
+        actor=actor,
+        entity_type="billing_payment",
+        entity_id=result.pk,
+        entity_label=result.external_id,
+        new_values={
+            "status": result.status,
+            "amount": str(result.amount),
+            "currency": result.currency,
+        },
+        reason=reason,
+        severity="warning",
+        request=request,
+    )
+    return result
 
 
 # =============================================================================

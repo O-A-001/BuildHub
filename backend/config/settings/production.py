@@ -141,7 +141,47 @@ if "localhost" in _PASSWORD_RESET_BASE or "127.0.0.1" in _PASSWORD_RESET_BASE:
     raise RuntimeError(
         "Production startup blocked: PASSWORD_RESET_URL_BASE still points at localhost."
     )
+if "/customer" in _PASSWORD_RESET_BASE:
+    # 【ЧАРО ИН ДАРВОЗАИ КӮЧОНИДАН ҲАСТ】(Phase 19) То ин ҷо `PASSWORD_RESET_URL_BASE`
+    # ЯГОНА калид буд ва ҳар насби мавҷуда онро ба `/customer/reset-password`
+    # гузоштааст (пешфарзи кӯҳна ва `.env.example`-и кӯҳна маҳз ҳамон буд).
+    # Акнун ин калид ба КОРМАНД тааллуқ дорад. Бе ин санҷиш кӯчонидан ХОМӮШ
+    # мешикаст: корманд ҳамоно ба кабинети муштарӣ мерафт ва ҳеҷ хато сабт
+    # намешуд — маҳз ҳамон камбудӣ, ки ин мавҷ ислоҳ мекунад.
+    raise RuntimeError(
+        "Production startup blocked: PASSWORD_RESET_URL_BASE now belongs to the STAFF "
+        "dashboard; move the customer portal link to PORTAL_PASSWORD_RESET_URL_BASE."
+    )
 PASSWORD_RESET_URL_BASE = _PASSWORD_RESET_BASE
+
+# Асоси ҳамон линк барои МУШТАРИИ портал — ҳамон ду санҷиш ва ҳамон сабаб.
+# Ҷудо будани калид маънои онро дорад, ки набудани он низ ошкор мешавад:
+# фолбэки хомӯш ба асоси кормандӣ муштариро ба саҳифаи бегона мебурд.
+_PORTAL_PASSWORD_RESET_BASE = str(env("PORTAL_PASSWORD_RESET_URL_BASE", default="") or "").strip()
+if not _PORTAL_PASSWORD_RESET_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PORTAL_PASSWORD_RESET_URL_BASE must be set "
+        "(the customer reset link must never fall back to the staff dashboard)."
+    )
+if "localhost" in _PORTAL_PASSWORD_RESET_BASE or "127.0.0.1" in _PORTAL_PASSWORD_RESET_BASE:
+    raise RuntimeError(
+        "Production startup blocked: PORTAL_PASSWORD_RESET_URL_BASE still points at localhost."
+    )
+PORTAL_PASSWORD_RESET_URL_BASE = _PORTAL_PASSWORD_RESET_BASE
+
+# Линки ДАЪВАТИ КОРМАНД (Phase 19) — ҳамон намуна ва ҳамон сабаб.
+# Мактуби даъват ғайр аз ин линк ҳеҷ чизи фоиданок надорад: токени хом дар
+# матн барои гиранда бемаъно аст. Аз ин рӯ асоси нодуруст = ҳазор даъвати
+# мурда, ва беҳтар аст, ки насб умуман оғоз нашавад.
+_INVITATION_BASE = str(env("INVITATION_URL_BASE", default="") or "").strip()
+if not _INVITATION_BASE:
+    raise RuntimeError(
+        "Production startup blocked: INVITATION_URL_BASE must be set "
+        "(staff invitations carry the accept link and nothing else)."
+    )
+if "localhost" in _INVITATION_BASE or "127.0.0.1" in _INVITATION_BASE:
+    raise RuntimeError("Production startup blocked: INVITATION_URL_BASE still points at localhost.")
+INVITATION_URL_BASE = _INVITATION_BASE
 
 # --- Provider-и ВОҚЕИИ пардохт (Phase 17.1) ---------------------------------
 # Ҳамаи санҷишҳо ШАРТӢанд: бе ``STRIPE_SECRET_KEY`` provider умуман дар реестр

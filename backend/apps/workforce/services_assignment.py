@@ -19,10 +19,21 @@ construction — ҳамон ``ConstructionTaskAssignee``-и Phase 5. Пул як
 
 Ҷамъи ``allocation_percent``-и таъиноти ФАЪОЛИ worker дар давраи
 ҳамдигарафтода <= 100. Таъиноти ``allocation_percent IS NULL`` (соатбайъ)
-дар ҳисоб намеояд. Сатрҳои иштирокчӣ пеш аз ҷамъ бо тартиби детерминистӣ
-(сорт pk) қулф мешаванд, то ду фаъолсозии ҳамзамон якдигарро набинанд ва
-deadlock-и тартиби қулф пайдо нашавад. Ҳатман дар дохили
-``transaction.atomic()`` даъват шавад.
+дар ҳисоб намеояд. Ҳатман дар дохили ``transaction.atomic()`` даъват шавад.
+
+Дарвозаи ҳамзамонӣ — қулфи сатри ВОЛИДАЙНи ``WorkerProfile``
+(``_lock_worker_for_capacity``), на қулфи сатрҳои таъиноти ҳамсоя. Кӯшиши
+пешин маҳз сатрҳои ҳамсояро қулф мекард ва ду камбудӣ дошт:
+
+* барои корманди БЕ таъиноти фаъол қулф ба ҲЕҶ сатр намеафтод — ду
+  фаъолсозии ҳамзамони 60% ҳарду ҷамъи 0 медиданд ва натиҷа 120% мешуд;
+* view пеш аз он аллакай сатри ХУДИ таъинотро қулф мекард, бинобар ин ду
+  PATCH-и ҳамзамон ба ду таъиноти фаъоли як корманд ҳамдигарро мебастанд —
+  deadlock-и тартиби қулф.
+
+Дарвозаи волидайн ҳарду камбудиро якбора мебандад ва пас аз он хониши ОДДӢ
+басанда аст (``READ COMMITTED``: snapshot пас аз гирифтани қулф гирифта
+мешавад).
 
 *** ТАХАССУС ***
 
@@ -152,6 +163,26 @@ def ensure_dates_valid(start_date: dt.date, end_date: dt.date | None) -> None:
         )
 
 
+def _lock_worker_for_capacity(worker: WorkerProfile) -> None:
+    """Сатри worker-ро қулф мекунад — дарвозаи ЯГОНАи ҳисоби иқтидор.
+
+    Чаро ``select_for_update``-и сатрҳои ҳозирӣ дар поён КИФОЯ НЕСТ: он сатри
+    ҳанӯз НАБУДАРО қулф карда наметавонад. Агар корманд ягон таъиноти ФАЪОЛ
+    надошта бошад, ``SELECT ... FOR UPDATE`` ба ҲЕҶ сатр намеафтод — ду
+    фаъолсозии ҳамзамони 60% ҳарду ҷамъи 0 медиданд ва ҳарду мегузаштанд:
+    натиҷа 120%. Ягон constraint-и DB низ инро намегирифт, зеро ҳадди иқтидор
+    ҷамъи сатрҳост, на ягонагии як сатр.
+
+    Ин ҲАМОН намунаи ``_lock_worker_for_attendance``-и
+    ``services_attendance.py`` аст: сатри ВОЛИДАЙН қулф мешавад, бинобар ин
+    дархостҳо пай дар пай мешаванд ва дуюмаш кори якумро МЕБИНАД.
+
+    Дар SQLite ``select_for_update`` no-op аст (қарордоди
+    ``apps/common/versioning.py``), дар PostgreSQL қулфи воқеии сатр.
+    """
+    WorkerProfile.objects.select_for_update().filter(pk=worker.pk).first()
+
+
 def check_capacity(
     worker: WorkerProfile,
     *,
@@ -162,12 +193,16 @@ def check_capacity(
 ) -> None:
     """Ҷамъи иқтидори давраҳои ҳамдигарафтода <= 100 -> 422.
 
-    Танҳо таъиноти ФАЪОЛ бо ``allocation_percent IS NOT NULL`` ҳисоб мешавад;
-    сатрҳо бо тартиби pk қулф мешаванд (ниг. шарҳи модул). Дар дохили
-    ``transaction.atomic()`` даъват шавад.
+    Танҳо таъиноти ФАЪОЛ бо ``allocation_percent IS NOT NULL`` ҳисоб мешавад.
+    Дар дохили ``transaction.atomic()`` даъват шавад.
+
+    Таъиноти соатбайъ (``allocation_percent IS NULL``) иқтидор намехӯрад,
+    бинобар ин барои он ҳатто қулф лозим нест — бозгашти барвақт.
     """
     if allocation_percent is None:
         return
+    # Аввал ДАРВОЗА, баъд хондан: тартиб ҳалкунанда аст.
+    _lock_worker_for_capacity(worker)
     overlapping = (
         WorkerAssignment.objects.for_company(worker.company)
         .filter(
@@ -181,9 +216,16 @@ def check_capacity(
         overlapping = overlapping.filter(start_date__lte=end_date)
     if exclude_pk is not None:
         overlapping = overlapping.exclude(pk=exclude_pk)
-    # Қулфи детерминистӣ: сорт pk, баъд ҷамъ дар Python (SELECT ... FOR UPDATE
-    # бо aggregate якҷоя намешавад).
-    rows = list(overlapping.order_by("pk").select_for_update())
+    # Ин ҷо ҚАСДАН ``select_for_update`` НЕСТ. Дарвозаи боло ҳамаи ҳисобҳои
+    # иқтидори ҳамин корманд(ро) пай дар пай кард, бинобар ин хониши оддӣ
+    # аллакай кори ғолиби пешинро мебинад (READ COMMITTED: snapshot-и SELECT
+    # пас аз гирифтани қулф гирифта мешавад).
+    #
+    # Илова бар ин, қулфи сатрҳои ҳамсоя ин ҷо ФАЪОЛОНА ЗАРАРНОК буд: view
+    # аввал сатри ХУДИ таъинотро қулф мекунад (``locked_instance``), баъд ин ҷо
+    # сатри таъиноти ДИГАР қулф мешуд. Ду PATCH-и ҳамзамон ба ду таъиноти
+    # фаъоли як корманд ҳамдигарро мебастанд — deadlock-и тартиби қулф.
+    rows = list(overlapping.order_by("pk"))
     total = sum(row.allocation_percent for row in rows if row.allocation_percent)
     if total + allocation_percent > CAPACITY_LIMIT:
         raise err.AssignmentCapacityExceeded(

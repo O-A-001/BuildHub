@@ -37,13 +37,14 @@ from rest_framework.response import Response
 from apps.common import exceptions as err
 from apps.common.idempotency import idempotent
 from apps.common.inventory_views import InventoryViewSetMixin
-from apps.common.mixins import AuditContextMixin
+from apps.common.mixins import AuditContextMixin, ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 from apps.subscriptions.feature_registry import Feature
 from apps.subscriptions.permissions_saas import RequiresFeature
 
 from . import services_invoice, services_payment
+from .filters_scope import SCOPED_FILTER_BACKENDS
 from .models_invoice import (
     InvoiceAttachment,
     PaymentAllocation,
@@ -88,9 +89,13 @@ _INVOICE_CRUD_PERMISSIONS: dict[str, str] = {
 }
 
 
-class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class VendorInvoiceViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Ҳисобномаи таъминкунанда: CRUD-и draft + lifecycle + мутобиқат."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         VendorInvoice.objects.select_related("project", "supplier", "contract", "purchase_order")
         .prefetch_related("lines", "attachments")
@@ -102,6 +107,10 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
     permission_classes = [HasPermission, RequiresFeature]
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = [
         "status",
         "match_status",
@@ -167,7 +176,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
             request=request,
             **data,
         )
-        rendered = safe_json(self._render(invoice))
+        rendered = json_safe(self._render(invoice))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -192,7 +201,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 request=request,
                 **data,
             )
-        return Response(safe_json(self._render(invoice)))
+        return Response(json_safe(self._render(invoice)))
 
     @extend_schema(tags=["finance-invoices"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -219,7 +228,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(invoice)))
+        return Response(json_safe(self._render(invoice)))
 
     @extend_schema(
         tags=["finance-invoices"],
@@ -289,13 +298,13 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         """
         invoice = self.get_object()  # tenant scope: cross-tenant -> 404
         result = services_invoice.match(invoice)
-        return Response(safe_json(result))
+        return Response(json_safe(result))
 
     @extend_schema(tags=["finance-invoices"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР: ҷамъҳо, қарзи боқимонда ва натиҷаи мутобиқат."""
-        return Response(safe_json(services_invoice.invoice_summary(self.get_object())))
+        return Response(json_safe(services_invoice.invoice_summary(self.get_object())))
 
     @extend_schema(
         tags=["finance-invoices"],
@@ -308,7 +317,7 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
         invoice = self.get_object()  # tenant scope: cross-tenant -> 404
         if request.method == "GET":
             rows = InvoiceAttachment.objects.for_company(request.company).filter(invoice=invoice)
-            return Response(safe_json(InvoiceAttachmentSerializer(rows, many=True).data))
+            return Response(json_safe(InvoiceAttachmentSerializer(rows, many=True).data))
 
         if request.method == "DELETE":
             remove = InvoiceAttachmentRemoveSerializer(data=request.data)
@@ -338,12 +347,16 @@ class VendorInvoiceViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.Mo
             membership=request.membership,
             request=request,
         )
-        return Response(safe_json(InvoiceAttachmentSerializer(attachment).data), status=201)
+        return Response(json_safe(InvoiceAttachmentSerializer(attachment).data), status=201)
 
 
-class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+class VendorInvoiceLineViewSet(
+    AuditContextMixin, ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet
+):
     """Сатрҳои ҳисобнома: mutation танҳо дар ``draft``; ``amount`` СЕРВЕР-ҳисоб."""
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "invoice__project_id"
     queryset = VendorInvoiceLine.objects.select_related(
         "invoice", "cost_code", "po_line", "contract_line", "goods_receipt_line", "wbs_node"
     ).all()
@@ -354,6 +367,10 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
     required_feature = Feature.FINANCE
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
     required_permissions = _INVOICE_CRUD_PERMISSIONS
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["invoice", "cost_code", "po_line", "wbs_node"]
     search_fields = ["description"]
     ordering_fields = ["amount", "created_at"]
@@ -375,7 +392,9 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
         write = self.get_serializer(data=request.data)
         write.is_valid(raise_exception=True)
         data = dict(write.validated_data)
-        invoice = services_invoice.load_invoice(request.company, data.pop("invoice"))
+        # Сериализатор аллакай объекти БА ДОИРА маҳдудшударо баргардонд;
+        # ``load_invoice`` барои қулф/404-и tenant ҳамон тавр даъват мешавад.
+        invoice = services_invoice.load_invoice(request.company, data.pop("invoice").pk)
         with transaction.atomic():
             line = services_invoice.add_line(
                 invoice,
@@ -385,7 +404,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **data,
             )
-        rendered = safe_json(self._render(line))
+        rendered = json_safe(self._render(line))
         return Response(rendered, status=201, headers=self.get_success_headers(rendered))
 
     @extend_schema(
@@ -406,7 +425,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
                 request=request,
                 **write.validated_data,
             )
-        return Response(safe_json(self._render(line)))
+        return Response(json_safe(self._render(line)))
 
     @extend_schema(tags=["finance-invoices"], responses={204: None})
     def destroy(self, request, *args, **kwargs):
@@ -421,6 +440,7 @@ class VendorInvoiceLineViewSet(AuditContextMixin, InventoryViewSetMixin, viewset
 
 class PaymentRecordViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -433,6 +453,8 @@ class PaymentRecordViewSet(
     мемонанд, дар ҳоле ки PATCH таърихи пулро хомӯшона иваз мекард.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "project_id"
     queryset = (
         PaymentRecord.objects.select_related("project", "supplier", "invoice", "reversed_by")
         .prefetch_related("allocations")
@@ -455,6 +477,10 @@ class PaymentRecordViewSet(
         "summary": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["status", "project", "supplier", "invoice", "method", "currency"]
     search_fields = ["number", "counterparty_name"]
     ordering_fields = ["number", "payment_date", "amount", "status", "created_at"]
@@ -500,7 +526,7 @@ class PaymentRecordViewSet(
         )
         # ``get_success_headers`` аз ``CreateModelMixin`` меояд, ки ин viewset
         # қасдан НАДОРАД: пардохт танҳо аз ин як роҳ сохта мешавад.
-        return Response(safe_json(self._render(payment)), status=201)
+        return Response(json_safe(self._render(payment)), status=201)
 
     def _transition(self, request, service):
         payload = PaymentTransitionSerializer(data=request.data)
@@ -515,7 +541,7 @@ class PaymentRecordViewSet(
                 reason=payload.validated_data.get("reason", ""),
                 request=request,
             )
-        return Response(safe_json(self._render(payment)))
+        return Response(json_safe(self._render(payment)))
 
     @extend_schema(
         tags=["finance-payments"],
@@ -561,7 +587,7 @@ class PaymentRecordViewSet(
             existing = PaymentAllocation.objects.for_company(request.company).filter(
                 payment=payment
             )
-            return Response(safe_json(PaymentAllocationSerializer(existing, many=True).data))
+            return Response(json_safe(PaymentAllocationSerializer(existing, many=True).data))
 
         payload = PaymentAllocateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -576,17 +602,18 @@ class PaymentRecordViewSet(
                 membership=request.membership,
                 request=request,
             )
-        return Response(safe_json(PaymentAllocationSerializer(written, many=True).data), status=201)
+        return Response(json_safe(PaymentAllocationSerializer(written, many=True).data), status=201)
 
     @extend_schema(tags=["finance-payments"], responses=None)
     @action(detail=True, methods=["get"])
     def summary(self, request, pk=None):
         """Ҷамъбасти СЕРВЕР — бе ҳеҷ маълумоти махфӣ."""
-        return Response(safe_json(services_payment.payment_summary(self.get_object())))
+        return Response(json_safe(services_payment.payment_summary(self.get_object())))
 
 
 class PaymentAllocationViewSet(
     AuditContextMixin,
+    ProjectScopedViewSetMixin,
     InventoryViewSetMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -599,6 +626,8 @@ class PaymentAllocationViewSet(
     тағйир ёбад — ва қарзи таъминкунанда аз ҳаракати пул ҷудо мешуд.
     """
 
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "payment__project_id"
     queryset = PaymentAllocation.objects.select_related("payment", "invoice").all()
     serializer_class = PaymentAllocationSerializer
     detail_serializer_class = PaymentAllocationSerializer
@@ -611,6 +640,10 @@ class PaymentAllocationViewSet(
         "retrieve": VIEW_PERMISSION,
         "default": _PERMISSION_DENY_ALL,
     }
+    # Рӯйхати интихоби ҳар FK-и филтр низ ба ширкат ва доираи лоиҳа бурида
+    # мешавад — вагарна ``?<fk>=<id>`` оракули мавҷудият мемонд
+    # (ниг. ``filters_scope``).
+    filter_backends = SCOPED_FILTER_BACKENDS
     filterset_fields = ["payment", "invoice"]
     ordering_fields = ["amount", "created_at"]
     ordering = ["created_at"]

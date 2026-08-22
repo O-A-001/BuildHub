@@ -369,6 +369,20 @@ class EquipmentDowntimeAttachmentSerializer(serializers.ModelSerializer):
 
 class EquipmentDowntimeSerializer(serializers.ModelSerializer):
     attachments = EquipmentDowntimeAttachmentSerializer(many=True, read_only=True)
+    #: 【ЧАРО ОШКОРО ЭЪЛОН МЕШАВАД】Дар модел `started_at` бе `null`/`blank`/
+    #: `default` аст, бинобар ин `ModelSerializer` онро `required=True` мекард —
+    #: ва экрани корношоямии таҷҳизот 100% меафтод: диалоги сохтан ТАНҲО
+    #: `equipment`, `reason` ва `severity` мефиристад, майдони сана умуман
+    #: надорад. Ҳар пахши «Сабти нав» → 400 `started_at required`.
+    #:
+    #: Се қабат бо ҳам мухолиф буданд: сервис аллакай `started_at or now()`
+    #: мекунад ва view `data.get("started_at")` мефиристад (яъне ҳарду `None`-ро
+    #: интизоранд), ва қарордоди типҳо низ `started_at?: ISODateTime` — ихтиёрӣ
+    #: эълон мекард. Танҳо serializer роҳро мебаст, ва маҳз барои ҳамин
+    #: TypeScript ин номувофиқатиро дида наметавонист.
+    #:
+    #: Ҳоло се қабат розӣ шуданд: набудани сана маънои «ҳозир шикаст»-ро дорад.
+    started_at = serializers.DateTimeField(required=False, allow_null=True)
 
     class Meta:
         model = EquipmentDowntime

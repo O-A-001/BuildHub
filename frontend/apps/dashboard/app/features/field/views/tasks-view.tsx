@@ -38,6 +38,7 @@ import { fieldErrorMessage } from "@buildhub/i18n";
 import {
   CONSTRUCTION_TASK_PRIORITIES,
   CONSTRUCTION_TASK_STATUSES,
+  type ConstructionTaskFilters,
   type ConstructionTaskListItem,
   type ConstructionTaskPriority,
   type ConstructionTaskStatus,
@@ -55,7 +56,29 @@ import {
   fieldRoutes,
   type FieldTone,
 } from "../shared";
-import type { FieldTaskFilters } from "./today-view";
+
+/**
+ * Филтрҳои НАВи `GET /construction/tasks/`.
+ *
+ * `assigned_to_me` ва `overdue` дар `apps/construction/filters_field.py` ҳастанд,
+ * вале `ConstructionTaskFilters`-и `@buildhub/types` ҳанӯз надорад ва он пакет
+ * ба ин мавҷ тааллуқ надорад. Васеъшавии маҳаллӣ ҳамон қарордодро ошкоро
+ * тасвир мекунад ва рӯзи навсозии типҳо ин эълон бе ягон тағйири даъват нест
+ * мешавад.
+ *
+ * *** ЧАРО ИН ҶО, НА ДАР `today-view` ***
+ * Эълон аз рӯзи аввал дар `today-view` буд, зеро экрани «Имрӯз» шумораи
+ * вазифаҳоро ХУДАШ мешумурд. Ҳоло он рақамҳо аз `field/today/` меоянд ва он
+ * экран филтри домениро УМУМАН намебинад — ягона соҳиби ин тип экрани
+ * вазифаҳост.
+ */
+export type FieldTaskFilters = ConstructionTaskFilters & {
+  assigned_to_me?: boolean;
+  overdue?: boolean;
+  status_in?: string;
+  planned_end_date__gte?: string;
+  planned_end_date__lte?: string;
+};
 
 // =============================================================================
 // 1. Ҳолати филтр

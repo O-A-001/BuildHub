@@ -30,7 +30,7 @@ from rest_framework.response import Response
 
 from apps.common import exceptions as err
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
-from apps.common.utils import safe_json
+from apps.common.utils import json_safe
 
 from . import services_handover, services_upload, services_warranty
 from .mixins import CustomerScopedViewSetMixin
@@ -98,7 +98,7 @@ class PortalHandoverViewSet(
         ).data
         if page is not None:
             return self.get_paginated_response(data)
-        return Response(safe_json(data))
+        return Response(json_safe(data))
 
     @extend_schema(
         tags=[PORTAL_HANDOVER_TAG],
@@ -107,7 +107,7 @@ class PortalHandoverViewSet(
     )
     def retrieve(self, request, *args, **kwargs):
         handover = self.get_object()
-        return Response(safe_json(self._detail(handover)))
+        return Response(json_safe(self._detail(handover)))
 
     def _detail(self, handover: PropertyHandover) -> dict[str, Any]:
         # Кэши нуқсҳо ҳамин ҷо нав мешавад: муштарӣ саҳифаро мекушояд ва
@@ -164,7 +164,7 @@ class PortalHandoverViewSet(
             note=payload.validated_data.get("note", ""),
             request=request,
         )
-        return Response(safe_json(self._detail(handover)))
+        return Response(json_safe(self._detail(handover)))
 
 
 class PortalWarrantyRequestViewSet(
@@ -207,7 +207,7 @@ class PortalWarrantyRequestViewSet(
         ).data
         if page is not None:
             return self.get_paginated_response(data)
-        return Response(safe_json(data))
+        return Response(json_safe(data))
 
     @extend_schema(
         tags=[PORTAL_WARRANTY_TAG],
@@ -217,7 +217,7 @@ class PortalWarrantyRequestViewSet(
     def retrieve(self, request, *args, **kwargs):
         row = self.get_object()
         return Response(
-            safe_json(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data)
+            json_safe(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data)
         )
 
     @extend_schema(
@@ -259,7 +259,7 @@ class PortalWarrantyRequestViewSet(
             request=request,
         )
         return Response(
-            safe_json(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data),
+            json_safe(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data),
             status=201,
         )
 
@@ -284,7 +284,7 @@ class PortalWarrantyRequestViewSet(
         )
         row.refresh_from_db()
         return Response(
-            safe_json(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data),
+            json_safe(PortalWarrantyRequestSerializer(services_warranty.request_summary(row)).data),
             status=201,
         )
 
@@ -310,7 +310,7 @@ class PortalWarrantyRequestViewSet(
                         period, is_active=active is not None and active.pk == period.pk
                     )
                 )
-        return Response(safe_json(PortalWarrantyPeriodSerializer(rows, many=True).data))
+        return Response(json_safe(PortalWarrantyPeriodSerializer(rows, many=True).data))
 
 
 def _resolve_evidence_files(request, file_ids) -> list[Any]:

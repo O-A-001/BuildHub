@@ -8,6 +8,10 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .urls_content import content_manage_urlpatterns
+from .views_inquiry_manage import (
+    PublicInquiryManageViewSet,
+    PublicReservationRequestManageViewSet,
+)
 from .views_manage import (
     CompanyDomainViewSet,
     LandingFeaturedOptionsViewSet,
@@ -23,6 +27,14 @@ router.register("domains", CompanyDomainViewSet, basename="public-site-domain")
 # Phase 4.13 — офисҳои оммавӣ (CRUD, тартиб, тарҷума, publish/unpublish).
 router.register("offices", PublicOfficeViewSet, basename="public-site-office")
 router.register("navigation", PublicNavigationItemViewSet, basename="public-site-navigation")
+# P0-4 — сатҳи ИДОРАи дархостҳои оммавӣ. То ин ҷо ҷадвалҳо танҳо МЕНАВИШТАНД:
+# ҳеҷ endpoint, ҳеҷ сатр дар admin, 0 истинод дар dashboard.
+router.register("inquiries", PublicInquiryManageViewSet, basename="public-site-inquiry")
+router.register(
+    "reservation-requests",
+    PublicReservationRequestManageViewSet,
+    basename="public-site-reservation-request",
+)
 router.register("homepage/sections", LandingSectionViewSet, basename="public-site-homepage-section")
 router.register(
     "homepage/featured-options",

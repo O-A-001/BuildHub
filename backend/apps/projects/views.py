@@ -9,13 +9,14 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.common.inventory_views import InventoryViewSetMixin
+from apps.common.mixins import ProjectScopedViewSetMixin
 from apps.common.permissions_drf import HasPermission
 from apps.permissions.services import authz
 from apps.public_site import services as public_site_services
 from apps.subscriptions import services_entitlements as entitlements
 from apps.subscriptions.limit_registry import Limit
 
-from . import public_services
+from . import public_services, services
 from .models import Project
 from .public_serializers import (
     ExpectedVersionSerializer,
@@ -23,10 +24,31 @@ from .public_serializers import (
     ProjectPublicProfileSerializer,
     ProjectPublicProfileUpdateSerializer,
 )
-from .serializers import ProjectListSerializer, ProjectSerializer, ProjectWriteSerializer
+from .serializers import (
+    ProjectChangeStatusSerializer,
+    ProjectListSerializer,
+    ProjectSerializer,
+    ProjectWriteSerializer,
+)
 
 
-class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
+class ProjectViewSet(ProjectScopedViewSetMixin, InventoryViewSetMixin, viewsets.ModelViewSet):
+    """Реестри лоиҳаҳо — САРЧАШМАИ доираи ҳамаи доменҳои дигар.
+
+    *** ЧАРО МАҲЗ ИН ҶО ``project_scope_field = "id"`` ***
+
+    Дар ҳамаи ҷадвалҳои дигар роҳ ба лоиҳа FK аст (``project_id``,
+    ``building__project_id``). Дар ҷадвали ХУДИ лоиҳа роҳ калиди ибтидоист.
+    Бе ин сатр мудири лоиҳае, ки МАҲЗ ба як лоиҳа таъин шудааст, дар
+    ``/projects/`` ҳамаи лоиҳаҳои ширкатро мегирифт ва бо ҳар ``?project=``-и
+    домени дигар ном ва рамзи лоиҳаи бегонаро мехонд — яъне тамоми қабати
+    доира дар як endpoint кушода мемонд.
+
+    ``nullable`` ГУЗОШТА НАМЕШАВАД: «лоиҳаи бе лоиҳа» вуҷуд надорад.
+    """
+
+    #: Доираи лоиҳа (ниг. ``ProjectScopedViewSetMixin``).
+    project_scope_field = "id"
     audit_entity = "project"
     detail_serializer_class = ProjectSerializer
     queryset = Project.objects.all()
@@ -37,6 +59,9 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         "create": "project.create",
         "update": "project.update",
         "partial_update": "project.update",
+        # Гузариш ҳамон дараҷаи `update`-ро мехоҳад; гузаришҳои хатарнок
+        # (бекоркунӣ) дар `services` иҷозати иловагиро талаб мекунанд.
+        "change_status": "project.update",
         "archive": "project.archive",
         "restore": "project.restore",
         "summary": "project.view",
@@ -92,6 +117,41 @@ class ProjectViewSet(InventoryViewSetMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             entitlements.consume_slot(self.request.company, Limit.PROJECTS)
             super().perform_create(serializer)
+
+    def _has_permission(self, code: str) -> bool:
+        return authz.has_permission(self.request.membership, code)
+
+    @extend_schema(
+        tags=["projects"], request=ProjectChangeStatusSerializer, responses=ProjectSerializer
+    )
+    @action(detail=True, methods=["post"], url_path="change-status")
+    def change_status(self, request, pk=None):
+        """Ҳолати лоиҳаро тағйир медиҳад (version ҳатмӣ, қулф дар service).
+
+        Ин ягона роҳи навиштани `status` аст: `PATCH {"status": …}` ошкоро
+        рад мешавад (ниг. `services.assert_status_not_in_payload`).
+        """
+        project = self.get_object()
+        payload = ProjectChangeStatusSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        before = {"status": project.status}
+        project = services.change_project_status(
+            project,
+            to_status=payload.validated_data["to_status"],
+            expected_version=payload.validated_data["expected_version"],
+            actor=request.user,
+            reason=payload.validated_data.get("reason", ""),
+            has_permission=self._has_permission,
+        )
+        self._record(
+            "status_changed",
+            project,
+            old=before,
+            new={"status": project.status},
+            severity="notice",
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response(ProjectSerializer(project).data)
 
     @extend_schema(tags=["projects"], request=None, responses=ProjectSerializer)
     @action(detail=True, methods=["post"])

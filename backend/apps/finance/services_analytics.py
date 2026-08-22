@@ -94,12 +94,18 @@ from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
+from apps.permissions.services import authz
 from apps.projects.models import Project
 
 from .models_budget import BudgetLine, ProjectBudget
 from .models_change_order import ChangeOrder
 from .models_contract import LIVE_CONTRACT_STATUSES, Commitment, ProjectContract
-from .models_cost import LEDGER_STATUSES, CostAllocation, ProjectCostTransaction
+from .models_cost import (
+    ALLOCATABLE_BASES,
+    LEDGER_STATUSES,
+    CostAllocation,
+    ProjectCostTransaction,
+)
 from .models_forecast import OPEN_COMMITMENT_STATUSES, ProjectForecast
 from .models_foundation import CostCode
 from .models_invoice import (
@@ -230,6 +236,16 @@ class AnalyticsQuery:
 
     ``now``/``today`` ошкоро дода мешаванд, то ҳисобҳои «мӯҳлат гузашт» дар
     тест детерминистӣ бошанд (дарси марзи нимашаби Phase 5).
+
+    *** ``project_id`` ВА ``project_scope`` ДУ ЧИЗИ ГУНОГУНАНД ***
+
+    ``project_id`` — ФИЛТРи ихтиёрии корбар (``?project=``).
+    ``project_scope`` — ДОИРАи авторизатсия: ``None`` = тамоми ширкат,
+    ``tuple`` = маҳз ҳамин лоиҳаҳо, ``()`` = ҲЕҶ ЛОИҲА (ҷамъбандии сифр).
+
+    Ҳарду дар ``_project_q`` бо ``AND`` мепайванданд, бинобар ин ҷамъбандӣ
+    ҲАМЕША ПАС аз филтр ҳисоб мешавад: ягон endpoint наметавонад «аввал ҷамъ,
+    баъд буриш» кунад, зеро ҳар пурсиши базавӣ маҳз ҳамон як шартро мегирад.
     """
 
     company_id: Any
@@ -239,6 +255,8 @@ class AnalyticsQuery:
     date_to: dt.date | None = None
     project_id: Any | None = None
     cost_code_id: Any | None = None
+    #: Доираи авторизатсия — ``authz.project_scope_ids``. ``None`` = бе ҳад.
+    project_scope: tuple[Any, ...] | None = None
 
 
 def build_query(
@@ -249,6 +267,7 @@ def build_query(
     date_to: dt.date | None = None,
     project: Any = None,
     cost_code: Any = None,
+    project_scope: tuple[Any, ...] | None = None,
 ) -> AnalyticsQuery:
     moment = now or timezone.now()
     return AnalyticsQuery(
@@ -259,6 +278,7 @@ def build_query(
         date_to=date_to,
         project_id=getattr(project, "pk", project),
         cost_code_id=getattr(cost_code, "pk", cost_code),
+        project_scope=project_scope,
     )
 
 
@@ -290,7 +310,20 @@ def _window(field: str, query: AnalyticsQuery) -> Q:
 
 
 def _project_q(query: AnalyticsQuery, field: str = "project_id") -> Q:
-    return Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    """Филтри ``?project=`` ВА доираи авторизатсия дар ЯК шарт.
+
+    *** ЧАРО ҲАМАИ ПУРСИШҲО МАҲЗ АЗ ИН ҶО МЕГУЗАРАНД ***
+
+    Ин ягона ҷоест, ки дар ин модул лоиҳа маҳдуд мешавад. То даме ки ҳар
+    пурсиши базавӣ ``_project_q``-ро даъват мекунад, «FILTER FIRST → THEN
+    AGGREGATE» на қоидаи иродавӣ, балки хосияти сохторист: ҳеҷ ҷамъе нест,
+    ки шартро аз даст диҳад.
+
+    ``project_scope``-и ``()`` ба ``field__in=[]`` мубаддал мешавад — сифр
+    сатр. Ин ҚАСДАН ``Q()``-и холӣ НЕСТ (ниг. ``authz.project_scope_q``).
+    """
+    condition = Q(**{field: query.project_id}) if query.project_id is not None else Q()
+    return condition & authz.project_scope_q(query.project_scope, field)
 
 
 def _cost_code_q(query: AnalyticsQuery, field: str = "cost_code_id") -> Q:
@@ -586,6 +619,18 @@ def _totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
 # Кэш (танҳо portfolio — ҳамон қарори Phase 5/6)
 # =============================================================================
 def portfolio_cache_key(query: AnalyticsQuery) -> str:
+    """*** ДОИРА ҲАТМАН ҶУЗЪИ КАЛИД АСТ ***
+
+    Бе ``project_scope`` дар калид кэши портфели СОҲИБ ба мудири лоиҳа дода
+    мешуд (ва баръакс): ду корбари як ширкат бо ҳамон филтрҳо ЯК калид
+    медоштанд. Ин ҳамон навъи холигоҳест, ки ҳеҷ тести queryset намебинад —
+    он на дар SQL, балки дар Redis мешавад.
+
+    ``None`` (тамоми ширкат) ва ``()`` (ҳеҷ лоиҳа) ду сатри ГУНОГУН медиҳанд.
+    """
+    scope = (
+        "all" if query.project_scope is None else ",".join(sorted(map(str, query.project_scope)))
+    )
     raw = "|".join(
         (
             "finance-portfolio",
@@ -595,6 +640,7 @@ def portfolio_cache_key(query: AnalyticsQuery) -> str:
             str(query.date_to),
             str(query.project_id),
             str(query.cost_code_id),
+            scope,
         )
     )
     return f"finance:analytics:{hashlib.sha256(raw.encode()).hexdigest()}"
@@ -647,7 +693,7 @@ def cost_code_breakdown(query: AnalyticsQuery) -> list[dict[str, Any]]:
         .filter(
             _cost_code_q(query)
             & Q(budget__status=ProjectBudget.Status.APPROVED)
-            & (Q(budget__project_id=query.project_id) if query.project_id else Q())
+            & _project_q(query, "budget__project_id")
         )
         .values("cost_code_id")
         .annotate(budget=Sum("amount"), contingency=Sum("contingency"))
@@ -749,7 +795,7 @@ def budget_analytics(query: AnalyticsQuery) -> dict[str, Any]:
         .filter(
             _cost_code_q(query)
             & Q(budget__status=ProjectBudget.Status.APPROVED)
-            & (Q(budget__project_id=query.project_id) if query.project_id else Q())
+            & _project_q(query, "budget__project_id")
         )
         .values("category_id", "category__code", "category__name", "category__kind")
         .annotate(budget=Sum("amount"), contingency=Sum("contingency"), lines=Count("pk"))
@@ -1361,7 +1407,7 @@ def commitment_alerts(query: AnalyticsQuery) -> list[dict[str, Any]]:
         .filter(
             _cost_code_q(query)
             & Q(budget__status=ProjectBudget.Status.APPROVED)
-            & (Q(budget__project_id=query.project_id) if query.project_id else Q())
+            & _project_q(query, "budget__project_id")
         )
         .values("budget__project_id", "cost_code_id")
         .annotate(budget=Sum("amount"))
@@ -1408,12 +1454,23 @@ def unallocated_cost_alerts(query: AnalyticsQuery) -> list[dict[str, Any]]:
     Ҷамъ дар сатҳи лоиҳа аст, на ҳар транзаксия: рӯйхати ҳазор сатр ба
     dashboard намеравад, вале «дар ин лоиҳа X сомонӣ бе соҳиб мондааст»
     маҳз ҳамон чизест, ки муҳосиб бояд бубинад. БУҶЕТИ ПУРСИШ: 2.
+
+    ***ЧАРО ФИЛТРИ ``ALLOCATABLE_BASES``***
+
+    То ин ислоҳ ҷамъ ҲАМАИ ченакҳоро мегирифт ва як хариди воқеӣ се бор ба
+    он меафтод: як бор ҳамчун ``accrual`` (қабули мол), як бор ҳамчун
+    ``actual`` (ҳисобнома) ва як бор ҳамчун ``cash`` (пардохт). Корти огоҳӣ
+    се баробар варам мекард — дар маълумоти зинда 495 500 = 61 500 + 328 000
+    + 106 000. Тақсим танҳо ба ченакҳои ХАРОҶОТ маъно дорад.
     """
     company_id = query.company_id
     ledger = (
         ProjectCostTransaction.objects.for_company_id(company_id)
         .filter(
-            _project_q(query) & _window("transaction_date", query) & Q(status__in=LEDGER_STATUSES)
+            _project_q(query)
+            & _window("transaction_date", query)
+            & Q(status__in=LEDGER_STATUSES)
+            & Q(basis__in=ALLOCATABLE_BASES)
         )
         .values("project_id")
         .annotate(total=Sum("amount"))
@@ -1423,9 +1480,10 @@ def unallocated_cost_alerts(query: AnalyticsQuery) -> list[dict[str, Any]]:
         row["transaction__project_id"]: money(row["total"])
         for row in CostAllocation.objects.for_company_id(company_id)
         .filter(
-            (Q(transaction__project_id=query.project_id) if query.project_id else Q())
+            _project_q(query, "transaction__project_id")
             & _window("transaction__transaction_date", query)
             & Q(transaction__status__in=LEDGER_STATUSES)
+            & Q(transaction__basis__in=ALLOCATABLE_BASES)
         )
         .values("transaction__project_id")
         .annotate(total=Sum("amount"))
@@ -1506,7 +1564,7 @@ def alerts(query: AnalyticsQuery) -> dict[str, Any]:
         *unallocated_cost_alerts(query),
         *contract_alerts(query),
     ]
-    by_code = {code: 0 for code in ALERT_CODES}
+    by_code = dict.fromkeys(ALERT_CODES, 0)
     for row in collected:
         by_code[row["code"]] = by_code.get(row["code"], 0) + 1
     return {

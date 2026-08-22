@@ -26,8 +26,9 @@ import type { QueryParams } from "../index";
  *
  * *** ЧАРО `post` КАЛИДИ ИДЕМПОТЕНТӢ МЕГИРАД ***
  * `POST /notifications/{id}/read/` ҳоло `@idempotent` НАДОРАД ва такрори он
- * безарар аст (`mark_read` идемпотент аст). Вале «ҳамаро хондан» як ҲАЛҚАИ
- * дархостҳост ва такрори шабакавии он даҳҳо дархости беҳударо медиҳад; калиди
+ * безарар аст (`mark_read` идемпотент аст). Вале `markAllRead(ids)` ҳанӯз як
+ * ҲАЛҚАИ дархостҳост (барои рӯйхати МУШАХХАС — ниг. `readAll()` барои «ҳамаи
+ * нохондаҳо») ва такрори шабакавии он даҳҳо дархости беҳударо медиҳад; калиди
  * ИХТИЁРӢ ҳамон ҷоро арзон мебандад ва рӯзи васли `@idempotent` дар backend
  * ҳеҷ тағйири мизоҷ талаб намекунад.
  */
@@ -62,17 +63,44 @@ export const NOTIFICATION_PREFERENCES_ROOT = "/notification-preferences/";
 /**
  * `GET /api/v1/notifications/channels/` — реестри каналҳои таҳвил.
  *
- * *** ҚАРЗИ ОШКОР: ИН РОҲ ҲОЛО ВУҶУД НАДОРАД ***
- * `backend/apps/notifications/channels.py` реестри пурраро дорад
- * (`channel_catalog_payload()`), вале он ба ҳеҷ `APIView` васл нашудааст:
- * на дар `views.py`, на дар `urls.py` ва на дар `openapi.yaml`. То он рӯз ин
- * даъват `404` мегирад ва `createNotificationsApi().channels()` ба реестри
- * fallback-и ЭҲТИЁТӢ меафтад, ки email ва SMS-ро НОДАСТРАС эълон мекунад.
+ * Роҳ ВУҶУД ДОРАД: `apps/notifications/urls.py` онро ҳамчун роҳи СОБИТ пеш аз
+ * `router.urls` эълон мекунад (вагарна `retrieve` бо `pk="channels"` онро
+ * мегирифт), ва `NotificationChannelListView` `channel_catalog_payload()`-ро
+ * бармегардонад.
  *
- * Ин маҳз баръакси ваъдаи дурӯғ аст: то тасдиқи сервер мизоҷ ҳеҷ каналро корӣ
- * намешуморад.
+ * Нокомии шабака ҳамоно ба реестри fallback-и БАСТА меафтад (`resolved:
+ * false`) — то тасдиқи сервер мизоҷ ҳеҷ каналро корӣ намешуморад.
  */
 export const NOTIFICATION_CHANNELS_ROOT = `${NOTIFICATIONS_ROOT}channels/`;
+
+/**
+ * `GET /api/v1/notifications/unread-count/` — ЯК рақам, бе кашидани сатрҳо.
+ *
+ * `@action(detail=False)`-и худи viewset аст, бинобар ин `SimpleRouter` онро
+ * ПЕШ аз роҳи `retrieve` месозад ва ҳеҷ сатри ҷудо дар `urls.py` лозим нест.
+ */
+export const NOTIFICATION_UNREAD_COUNT_PATH = `${NOTIFICATIONS_ROOT}unread-count/`;
+
+/**
+ * `POST /api/v1/notifications/read-all/` — ЯК `UPDATE` барои ҳамаи нохондаҳо.
+ *
+ * *** ЧАРО ИН РОҲ МУҲИМ АСТ ***
+ * Бе он мизоҷ ҳалқаи `POST …/read/` мезад: як клики корбари 400-сатра даҳҳо
+ * дархости баробар медод ва throttle-и ширкатро барои ҳамаи ҳамкорон мебаст.
+ * Сарҳад аз рӯзи аввал вуҷуд дошт ва матни UI хилофи онро мегуфт.
+ */
+export const NOTIFICATION_READ_ALL_PATH = `${NOTIFICATIONS_ROOT}read-all/`;
+
+/**
+ * `GET|POST /api/v1/notifications/unsubscribe/` — сарҳади ОММАВӢ (бе auth).
+ *
+ * *** ЧАРО БЕ АУТЕНТИФИКАТСИЯ ***
+ * Истиноди «бекор кардани обуна» ба одаме мерасад, ки метавонад ҳеҷ ҳисоб
+ * надошта бошад (контакти CRM, гирандаи рӯйхати воридотӣ). Талаби вуруд
+ * маҳз ҳамон «роҳи осон ва бемонеаи даст кашидан»-ро вайрон мекард, ки қонун
+ * талаб мекунад. Ҷои auth-ро токени истинод мегирад.
+ */
+export const NOTIFICATION_UNSUBSCRIBE_PATH = `${NOTIFICATIONS_ROOT}unsubscribe/`;
 
 /** `POST /api/v1/notifications/{id}/read/`. */
 export function notificationReadPath(id: string): string {

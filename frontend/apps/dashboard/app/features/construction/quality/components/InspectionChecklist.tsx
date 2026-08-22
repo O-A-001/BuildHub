@@ -234,7 +234,7 @@ export function InspectionChecklist({
                     <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 22 }}>
                       <input
                         type="checkbox"
-                        style={{ width: 16, height: 16, minWidth: 16, margin: 0 }}
+                        style={{ margin: 0 }}
                         checked={answer.corrective_action_required}
                         disabled={disabled}
                         onChange={(event) =>

@@ -77,6 +77,7 @@ from .models_budget import ProjectBudget
 from .models_change_order import ChangeOrder, ChangeOrderImpact, ChangeOrderLine
 from .models_contract import Commitment, ProjectContract
 from .models_foundation import CostCode
+from .services_invoice import finance_settings
 
 __all__ = [
     "CHANGE_ORDER_TRANSITIONS",
@@ -696,7 +697,11 @@ def approve(
                 )
             return change_order
     else:
-        services_approvals.ensure_decision_guards(change_order, membership)
+        services_approvals.ensure_decision_guards(
+            change_order,
+            membership,
+            settings_row=finance_settings(change_order.company),
+        )
 
     old_status = _transition(change_order, _STATUS.APPROVED)
     change_order.approved_by = membership.user

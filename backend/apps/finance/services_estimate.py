@@ -41,6 +41,7 @@ from apps.properties.import_units import sanitize_cell
 from . import services_budget
 from .models_budget import BudgetLine, BudgetLineSource, ProjectBudget
 from .models_estimate import Estimate, EstimateItem, EstimateSection
+from .services_invoice import finance_settings
 
 #: Slug-ҳои audit.
 ESTIMATE_ENTITY = "finance_estimate"
@@ -556,7 +557,11 @@ def approve(estimate: Estimate, *, membership, reason: str = "", request=None) -
         if not chain_complete:
             return estimate
     else:
-        services_approvals.ensure_decision_guards(estimate, membership)
+        services_approvals.ensure_decision_guards(
+            estimate,
+            membership,
+            settings_row=finance_settings(estimate.company),
+        )
 
     estimate.approved_at = timezone.now()
     estimate.approved_by = membership.user

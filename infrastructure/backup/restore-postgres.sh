@@ -9,6 +9,10 @@
 #   infrastructure/backup/restore-postgres.sh --dump backups/x.dump \
 #       --target-db buildhub_check --drop-existing
 #
+# Пас аз барқарорсозии ВОҚЕӢ (`--force-live`) скрипт худаш
+# `rebuild_document_index`-ро иҷро мекунад — ниг. қадами 6. Барои базаи
+# санҷишӣ он танҳо фармони лозимиро чоп мекунад.
+#
 # Ҳимоя аз бознавиштани базаи КОРӢ:
 #   1. `--target-db` ҲАТМӢ аст — пешфарз вуҷуд надорад;
 #   2. агар номи ҳадаф ба базаи корӣ баробар бошад, скрипт бе `--force-live`
@@ -29,6 +33,7 @@ DROP_EXISTING=0
 FORCE_LIVE=0
 JOBS="${BACKUP_RESTORE_JOBS:-2}"
 COUNTS_OUT=""
+SKIP_INDEX_REBUILD=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -37,8 +42,12 @@ while [ $# -gt 0 ]; do
         --counts-out) COUNTS_OUT="${2:?--counts-out қимат мехоҳад}"; shift 2 ;;
         --jobs)       JOBS="${2:?--jobs қимат мехоҳад}"; shift 2 ;;
         --drop-existing) DROP_EXISTING=1; shift ;;
+        --skip-index-rebuild) SKIP_INDEX_REBUILD=1; shift ;;
         --force-live) FORCE_LIVE=1; shift ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        # Диапазони СОБИТ (`2,22p`) буд ва ҳангоми васеъ шудани сарлавҳа
+        # хомӯшона нисфи ҳуҷҷатро мебурид. Ин ҷо то аввалин сатри ХОЛӢ хонда
+        # мешавад — яъне то охири блоки шарҳ, ҳар қадар ки он дароз шавад.
+        -h|--help) sed -n '2,/^$/p' "$0"; exit 0 ;;
         *) die "аргументи номаълум: $1" ;;
     esac
 done
@@ -150,6 +159,49 @@ ok "барқароршуд: $TABLES ҷадвал, $ROWS сатр, $INDEXES ин�
 if [ -n "$COUNTS_OUT" ]; then
     cp "$COUNTS_TMP" "$COUNTS_OUT"
     ok "шумораҳо навишта шуданд: $COUNTS_OUT"
+fi
+
+# --- 6. Индекси ҷустуҷӯи ҳуҷҷат ----------------------------------------------
+#
+# *** ЧАРО ИН ҚАДАМ ВУҶУД ДОРАД ***
+#
+# `documents.DocumentIndexEntry` 100% маълумоти ҲОСИЛАВӢ аст: он аз 27 модели
+# воқеии ҳуҷҷат ҷамъ мешавад ва ба ҷустуҷӯи FTS-и маркази ҳуҷҷат хизмат
+# мекунад. Runbook ошкоро мегӯяд, ки пас аз ҲАР барқарорсозии Postgres
+# `rebuild_document_index` ҲАТМИСТ — вале ҳеҷ автоматика онро иҷро намекард:
+# на entrypoint, на ин скрипт ва на `verify-restore.sh`.
+#
+# Оқибат ХОМӮШ аст ва маҳз бинобар ин хатарнок: ҳуҷҷат дар пойгоҳ ҳаст, вале
+# дар ҷустуҷӯ намебарояд. Ҳеҷ хато, ҳеҷ огоҳӣ — танҳо натиҷаи холӣ, то вазифаи
+# шабонаи соати 04:15 онро худ ба худ ислоҳ кунад.
+#
+# *** ЧАРО ТАНҲО ДАР РОҲИ ЗИНДА ***
+#
+# Барои базаи ЗУДГУЗАРИ санҷишӣ ин фармон маъно надорад: Django ба базаи КОРӢ
+# пайваст аст ва индекси базаи дигарро аз нав сохта наметавонад. Барои он ҷо
+# скрипт фармони ДАҚИҚРО чоп мекунад, то оператор онро аз ёд наёбад.
+#
+# Иҷро бехатар ва такроршаванда аст: кафолат дар сатҳи БАЗА аст
+# (`UniqueConstraint(company, kind, object_id)` + `update_or_create`), ва дар
+# иҷрои зинда `177 -> run 1 -> 177 -> run 2 -> 177` чен шудааст.
+if [ "$SKIP_INDEX_REBUILD" -eq 1 ]; then
+    warn "индекси ҳуҷҷат аз нав сохта НАШУД (--skip-index-rebuild)"
+elif [ "$TARGET_DB" = "$PG_DB" ]; then
+    printf 'индекси ҷустуҷӯи ҳуҷҷат аз нав сохта мешавад…\n' >&2
+    if dc exec -T backend python manage.py rebuild_document_index; then
+        ok "индекси ҷустуҷӯи ҳуҷҷат аз нав сохта шуд"
+    else
+        # Хомӯш нагузаштан: барқарорсозии бе индекс системаи КОРКУНАНДА
+        # медиҳад, ки дар он ҷустуҷӯи ҳуҷҷат хомӯшона холӣ аст — маҳз ҳамон
+        # ҳолате, ки оператор онро то шикояти корбар намебинад.
+        die "rebuild_document_index ноком шуд — ҷустуҷӯи ҳуҷҷат НОПУРРА аст.
+      Онро дастӣ иҷро кунед:
+        docker compose exec -T backend python manage.py rebuild_document_index"
+    fi
+else
+    warn "базаи '$TARGET_DB' санҷишӣ аст — индекси ҳуҷҷат даст нахӯрд."
+    printf '      Пас аз ба кор андохтани ин база ҲАТМАН иҷро кунед:\n' >&2
+    printf '        docker compose exec -T backend python manage.py rebuild_document_index\n' >&2
 fi
 
 printf 'RESTORE OK  db=%s tables=%s rows=%s seconds=%s\n' "$TARGET_DB" "$TABLES" "$ROWS" "$RESTORE_SEC"

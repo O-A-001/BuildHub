@@ -21,7 +21,10 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.crm.models import CRMContact, Opportunity
 from apps.crm.services_contacts import mask_email, mask_phone
 from apps.properties.models import Unit
@@ -182,15 +185,22 @@ class CustomerPropertySerializer(serializers.ModelSerializer):
 class CustomerPropertyCreateSerializer(serializers.Serializer):
     """Сохтани алоқа. ``project`` эълон НАШУДААСТ — аз ``unit`` пур мешавад."""
 
-    unit = TenantPrimaryKeyRelatedField(Unit)
+    unit = ProjectScopedPrimaryKeyRelatedField(Unit, project_field="building__project_id")
     role = serializers.ChoiceField(
         choices=PropertyRole.choices, required=False, default=PropertyRole.BUYER
     )
     status = serializers.ChoiceField(
         choices=PropertyLinkStatus.choices, required=False, default=PropertyLinkStatus.RESERVED
     )
-    reservation = TenantPrimaryKeyRelatedField(
-        Reservation, required=False, allow_null=True, default=None
+    #: ``ReservationViewSet`` бронро аз рӯи ``unit__building__project_id`` ба
+    #: доира маҳдуд мекунад — навишт ҳамон роҳро мегирад, вагарна корманди
+    #: доираш танг брони лоиҳаи бегонаро ба муштарии худ мебаст.
+    reservation = ProjectScopedPrimaryKeyRelatedField(
+        Reservation,
+        project_field="unit__building__project_id",
+        required=False,
+        allow_null=True,
+        default=None,
     )
     opportunity = TenantPrimaryKeyRelatedField(
         Opportunity, required=False, allow_null=True, default=None

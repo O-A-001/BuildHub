@@ -17,6 +17,7 @@ from rest_framework import serializers
 
 from apps.common.serializers import (
     AllowedActionItemSerializer,
+    ProjectScopedPrimaryKeyRelatedField,
     TenantPrimaryKeyRelatedField,
     UserNameField,
 )
@@ -121,7 +122,16 @@ class HoldCreateSerializer(serializers.Serializer):
     бошад.
     """
 
-    unit = TenantPrimaryKeyRelatedField(model=Unit)
+    #: *** ЧАРО ``ProjectScoped…``, НА ``TenantPrimaryKeyRelatedField`` ***
+    #:
+    #: ``ReservationViewSet`` ҳоло доираи лоиҳа дорад ва банди лоиҳаи бегона
+    #: ``404`` мешавад. Вале СОХТАН аз queryset намегузарад: агенти ба ЯК
+    #: лоиҳа маҳдуд метавонист бо ``TenantPrimaryKeyRelatedField`` объекти
+    #: лоиҳаи БЕГОНАРО банд кунад — ва он объектро барои агенти ҳақиқии ҳамон
+    #: лоиҳа қулф мекард (инварианти «як банди фаъол барои як объект»).
+    #: Роҳ ҳамон роҳи ``UnitViewSet`` аст — ``building``-и СОХТОРӢ, на нусхаи
+    #: денормализатсияшудаи ``Unit.project``.
+    unit = ProjectScopedPrimaryKeyRelatedField(Unit, project_field="building__project_id")
     contact = TenantPrimaryKeyRelatedField(model=CRMContact)
     lead = TenantPrimaryKeyRelatedField(model=Lead, required=False, allow_null=True)
     opportunity = TenantPrimaryKeyRelatedField(model=Opportunity, required=False, allow_null=True)
@@ -172,6 +182,40 @@ class TerminateSerializer(serializers.Serializer):
 
     reason = serializers.CharField(max_length=255, allow_blank=False)
     expected_version = serializers.IntegerField(min_value=0)
+
+
+class ConvertToContractSerializer(serializers.Serializer):
+    """Дархости «аз ин банд шартнома соз».
+
+    ``contract_value`` ИХТИЁРӢ аст ва пешфарзаш ``final_price_snapshot``-и
+    ҳамин банд мешавад — маҳз ҳамон рақаме, ки ҳангоми тасдиқ ба муштарӣ гуфта
+    шуд. Дар майдон гузоштани он маънои қарори ОШКОРИ корманд дорад (тахфифи
+    иловагӣ, яклухт кардан), на «аз нав ворид кардан»-и дастӣ.
+    """
+
+    contract_type = serializers.CharField(max_length=32, required=False, default="sale_contract")
+    contract_value = serializers.DecimalField(
+        max_digits=16, decimal_places=2, required=False, allow_null=True, default=None
+    )
+    external_number = serializers.CharField(
+        max_length=64, required=False, allow_blank=True, default=""
+    )
+    effective_date = serializers.DateField(required=False, allow_null=True, default=None)
+    internal_note = serializers.CharField(
+        max_length=4000, required=False, allow_blank=True, default=""
+    )
+    expected_version = serializers.IntegerField(min_value=0)
+
+
+class ConvertToContractResultSerializer(serializers.Serializer):
+    """Ҷавоби ``convert-to-contract`` — банди навшуда + шартномаи нав."""
+
+    reservation = ReservationSerializer()
+    contract_id = serializers.CharField()
+    contract_number = serializers.CharField()
+    contract_status = serializers.CharField()
+    customer_id = serializers.CharField()
+    customer_property_id = serializers.CharField()
 
 
 class ReservationStatusHistorySerializer(serializers.ModelSerializer):

@@ -341,10 +341,15 @@ def notify_trials_ending(
             )
             profile = services_billing.get_profile(company)
             if profile and profile.billing_email:
+                # Забон аз ҳамон суроға ҳисоб мешавад, ки мактуб ба он меравад —
+                # ниг. ``services_billing.billing_locale``. Бе ин аргумент
+                # ``render_email`` ба ``tg`` мефаромад ва тарҷумаҳои қолаб коди
+                # мурда мемонданд.
                 services_email.send_email_after_commit(
                     template_code=services_email.EmailTemplate.TRIAL_ENDING,
                     to=profile.billing_email,
                     context={"company_name": company.name, "days_left": days_left},
+                    locale=services_billing.billing_locale(company, profile.billing_email),
                 )
             return 1
 

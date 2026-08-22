@@ -93,6 +93,8 @@ export interface TeamAssignment extends WorkforceAuditFields {
   team_code: string;
   team_name: string;
   project: UUID;
+  /** `project.name` — ҷадвал номи лоиҳаро нишон медиҳад, на UUID. */
+  project_name: string;
   building: UUID | null;
   wbs_node: UUID | null;
   task: UUID | null;

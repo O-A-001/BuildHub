@@ -254,86 +254,88 @@ export default function BuildingDetailPage() {
       </div>
 
       <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
-      <table>
-        <tbody>
-          <DetailRow
-            label={t("field.buildingNumber")}
-            value={building.building_number}
-          />
-          <DetailRow
-            label={t("field.constructionType")}
-            value={
-              building.construction_type
-                ? t(`constructionType.${building.construction_type}`)
-                : ""
-            }
-          />
-          <DetailRow
-            label={t("field.floorsAboveGround")}
-            value={formatDecimal(
-              locale,
-              String(building.floors_above_ground),
-              0,
-            )}
-          />
-          <DetailRow
-            label={t("field.floorsBelowGround")}
-            value={formatDecimal(
-              locale,
-              String(building.floors_below_ground ?? 0),
-              0,
-            )}
-          />
-          <DetailRow
-            label={t("field.totalArea")}
-            value={formatDecimal(locale, building.total_area, 2)}
-          />
-          <DetailRow
-            label={t("field.saleableArea")}
-            value={formatDecimal(locale, building.saleable_area, 2)}
-          />
-          <DetailRow
-            label={t("field.address")}
-            value={building.address ?? ""}
-          />
-          <DetailRow
-            label={t("field.latitude")}
-            value={formatDecimal(locale, building.latitude, 6)}
-          />
-          <DetailRow
-            label={t("field.longitude")}
-            value={formatDecimal(locale, building.longitude, 6)}
-          />
-          <DetailRow
-            label={t("field.plannedCompletionDate")}
-            value={formatDate(locale, building.planned_completion_date)}
-          />
-          <DetailRow
-            label={t("field.actualCompletionDate")}
-            value={formatDate(locale, building.actual_completion_date)}
-          />
-          <DetailRow
-            label={t("field.sortOrder")}
-            value={formatDecimal(locale, String(building.sort_order), 0)}
-          />
-          <DetailRow
-            label={t("field.description")}
-            value={building.description ?? ""}
-          />
-          <DetailRow
-            label={t("field.createdAt")}
-            value={formatDate(locale, building.created_at)}
-          />
-          <DetailRow
-            label={t("field.updatedAt")}
-            value={formatDate(locale, building.updated_at)}
-          />
-          <DetailRow
-            label={t("field.archivedAt")}
-            value={formatDate(locale, building.archived_at)}
-          />
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table>
+          <tbody>
+            <DetailRow
+              label={t("field.buildingNumber")}
+              value={building.building_number}
+            />
+            <DetailRow
+              label={t("field.constructionType")}
+              value={
+                building.construction_type
+                  ? t(`constructionType.${building.construction_type}`)
+                  : ""
+              }
+            />
+            <DetailRow
+              label={t("field.floorsAboveGround")}
+              value={formatDecimal(
+                locale,
+                String(building.floors_above_ground),
+                0,
+              )}
+            />
+            <DetailRow
+              label={t("field.floorsBelowGround")}
+              value={formatDecimal(
+                locale,
+                String(building.floors_below_ground ?? 0),
+                0,
+              )}
+            />
+            <DetailRow
+              label={t("field.totalArea")}
+              value={formatDecimal(locale, building.total_area, 2)}
+            />
+            <DetailRow
+              label={t("field.saleableArea")}
+              value={formatDecimal(locale, building.saleable_area, 2)}
+            />
+            <DetailRow
+              label={t("field.address")}
+              value={building.address ?? ""}
+            />
+            <DetailRow
+              label={t("field.latitude")}
+              value={formatDecimal(locale, building.latitude, 6)}
+            />
+            <DetailRow
+              label={t("field.longitude")}
+              value={formatDecimal(locale, building.longitude, 6)}
+            />
+            <DetailRow
+              label={t("field.plannedCompletionDate")}
+              value={formatDate(locale, building.planned_completion_date)}
+            />
+            <DetailRow
+              label={t("field.actualCompletionDate")}
+              value={formatDate(locale, building.actual_completion_date)}
+            />
+            <DetailRow
+              label={t("field.sortOrder")}
+              value={formatDecimal(locale, String(building.sort_order), 0)}
+            />
+            <DetailRow
+              label={t("field.description")}
+              value={building.description ?? ""}
+            />
+            <DetailRow
+              label={t("field.createdAt")}
+              value={formatDate(locale, building.created_at)}
+            />
+            <DetailRow
+              label={t("field.updatedAt")}
+              value={formatDate(locale, building.updated_at)}
+            />
+            <DetailRow
+              label={t("field.archivedAt")}
+              value={formatDate(locale, building.archived_at)}
+            />
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

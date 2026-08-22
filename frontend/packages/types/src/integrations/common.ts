@@ -260,6 +260,9 @@ export const WEBHOOK_EVENT_CODES = [
   // --- reservations (6) ---
   "reservation.cancelled",
   "reservation.confirmed",
+  // Банд ба шартнома гузашт — `apps/reservations/events.py:62`
+  // (`LIFECYCLE_EVENTS`, ниг. `:64`). Объект `booked` мемонад.
+  "reservation.converted",
   "reservation.created",
   "reservation.expired",
   "reservation.extended",
@@ -336,7 +339,7 @@ export function isIntegrationErrorCode(code: string): code is IntegrationErrorCo
  * Сабабҳои `webhook_url_forbidden` — `ssrf.ForbidReason`, бо ҳамон тартиби
  * эълони синф.
  *
- * *** ЧАРО ҲАМАИ ПОНЗДАҲ, НА ҲАШТИ «МАЪМУЛӢ» ***
+ * *** ЧАРО ҲАМААШ, НА ҲАШТИ «МАЪМУЛӢ» ***
  * Дарвоза ҳар яке аз инҳоро бармегардонад ва тартиби санҷиш дар Python қасдан
  * ҷудокунанда аст (`loopback` пеш аз `private_ip`, `link_local` пеш аз
  * `private_ip`). Агар UI танҳо ҳашти маъмулро медонист, боқимонда ба паёми
@@ -358,6 +361,14 @@ export const WEBHOOK_FORBID_REASONS = [
   "unspecified",
   "multicast",
   "reserved",
+  // `100.64.0.0/10` (RFC 6598). Python онро на `is_private` ва на
+  // `is_reserved` мешуморад, бинобар ин дарвоза онро ИҶОЗАТ медод — дар ҳоле
+  // ки маҳз ҳамин диапазон дар AWS VPC CNI, шабакаи pod-и Kubernetes ва CGNAT
+  // шабакаи ДОХИЛӢ аст.
+  "shared_address_space",
+  // Тӯри охирин: ҳар чизе, ки `is_global` нест ва ба категорияҳои боло
+  // намеафтад. Бе он ҳар диапазони нави махсуси IANA хомӯшона мегузашт.
+  "not_global",
   "redirect",
 ] as const;
 

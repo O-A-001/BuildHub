@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { errorMessage } from "@buildhub/i18n";
 import { Button, Card, Field } from "@buildhub/ui";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const { t, locale, setLocale } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -60,7 +62,7 @@ export default function LoginPage() {
               />
             </Field>
             {error ? (
-              <div className="error">
+              <div role="alert" className="error">
                 {error}
                 {requestId ? <div className="muted">request_id: {requestId}</div> : null}
               </div>
@@ -69,14 +71,28 @@ export default function LoginPage() {
               {busy ? t("common.loading") : t("auth.login")}
             </Button>
           </form>
+          {/* Линки барқарорсозӣ (Phase 19). То ин ҷо ҳеҷ як аз се саҳифаи
+              вуруд онро надошт: саҳифаи `/reset-password` танҳо дар портали
+              МУШТАРӢ вуҷуд дошт ва корманд ҳатто ҷараёнро оғоз карда
+              наметавонист. */}
           <div className="row" style={{ marginTop: 12 }}>
-            <button onClick={() => setLocale("tg")} className="muted">
-              TJ
-            </button>
-            <button onClick={() => setLocale("ru")} className="muted">
-              RU
-            </button>
+            <Link href="/reset-password" data-testid="login-forgot-password">
+              {t("auth.forgotPassword")}
+            </Link>
           </div>
+          {/*
+            *** ЧАРО ИН ҶО `LocaleSwitcher`, НА ДУ ТУГМАИ САХТКОДШУДА ***
+            Ин экран ду тугма дошт — `TJ` ва `RU`. Маҳсулот СЕ забон дорад
+            (`packages/i18n::LOCALES`), ва ҳам сарлавҳаи `(protected)/layout`,
+            ҳам `signup` ҳар серо нишон медиҳанд. Танҳо саҳифаи ВУРУД англисиро
+            надошт — маҳз ҳамон экране, ки корбари англисзабон ПЕШ аз ҳама
+            мебинад ва дар он ҳанӯз ҳеҷ профил надорад, ки забонашро эълон
+            кунад.
+            Ҳоло худи разметка низ дар як ҷост (`app/LocaleSwitcher.tsx`):
+            ҳамон интихобкунанда ба ҳамаи экранҳои ТО-ВУРУД гузошта шуд ва
+            нусхабардорӣ дигар лозим нест.
+          */}
+          <LocaleSwitcher style={{ marginTop: 12 }} testId="login-locale-switcher" />
         </Card>
       </div>
     </div>

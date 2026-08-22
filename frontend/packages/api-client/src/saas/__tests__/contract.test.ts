@@ -214,9 +214,20 @@ describe("saas · роҳҳо бо `urls*.py` мувофиқанд", () => {
     expect(billing).toContain("`${SAAS_BILLING_ROOT}invoices/${id}/download/`");
     expect(billing).toContain("`${SAAS_BILLING_ROOT}payments/`");
     expect(billing).toContain("`${SAAS_BILLING_ROOT}payments/providers/`");
-    // `download`/`providers` — ду `@action`-и ВОҚЕИИ backend.
+    // *** ДУ ЯГОНА САРҲАДИ ПУЛИ МУШТАРӢ (P0-1) ***
+    // Ин ду сатр аз ҳама муҳиманд ва сабаби ошкор доранд: `checkout` ва
+    // `declare-payment` дар backend аз аввал кор мекарданд, вале дар тамоми
+    // frontend ҳатто як ишора ба онҳо набуд — яъне муштарӣ ҳисобномаи
+    // худро пардохт карда НАМЕТАВОНИСТ. `actionSegments`-и поён
+    // `arrayContaining` аст ва танҳо ҳамин ду сатр набудани методро мегирад.
+    expect(billing).toContain("`${SAAS_BILLING_ROOT}invoices/${id}/checkout/`");
+    expect(billing).toContain("`${SAAS_BILLING_ROOT}invoices/${id}/declare-payment/`");
+    // Калиди идемпотентӣ ҳатмист: view `@idempotent(scope="billing_declare_payment")`
+    // дорад ва бе он такрори шабакавӣ ду эъломияи ҳамон боҷ месохт.
+    expect(billing).toContain("declarePayment: (id: UUID, body: BillingPaymentDeclareBody");
+    // Чор `@action`-и ВОҚЕИИ backend дар `BillingInvoiceViewSet`.
     expect(actionSegments(BILLING_VIEWS)).toEqual(
-      expect.arrayContaining(["download", "providers"])
+      expect.arrayContaining(["download", "providers", "checkout", "declare-payment"])
     );
 
     const subscription = clientFile("subscription.ts");
@@ -563,7 +574,11 @@ const MODEL_CASES: readonly FieldCase[] = [
     "BillingProfileSerializer",
     modelSerializerFields(BILLING_SERIALIZERS, "BillingProfileSerializer"),
     "BillingProfile",
-    ["id","legal_name","billing_email","address","city","country","tax_id","currency","notes","created_at","updated_at"],
+    // `row_version` илова шуд: реквизити ҳисобнома ҳуҷҷати МОЛИЯВИСТ ва
+    // `PUT` акнун `expected_version`-и ҳатмӣ мехоҳад (§32) — бе он ду маъмури
+    // ҳамзамон хомӯшона аз болои ҳам менавиштанд. Мизоҷ версияро маҳз аз
+    // ҳамин ҷавоб мегирад.
+    ["id","legal_name","billing_email","address","city","country","tax_id","currency","notes","row_version","created_at","updated_at"],
   ],
   [
     "BillingInvoiceLineSerializer",
@@ -654,7 +669,9 @@ const PLAIN_CASES: readonly FieldCase[] = [
     "BillingProfileWriteSerializer",
     serializerFields(BILLING_SERIALIZERS, "BillingProfileWriteSerializer"),
     "BillingProfileWriteBody",
-    ["legal_name","billing_email","address","city","country","tax_id","currency","notes"],
+    // `expected_version` ҲАТМӢ шуд (§32): `0` = «профил ҳанӯз НЕСТ», пас
+    // сохтан ва навсозӣ ЯК қарордод доранд.
+    ["expected_version","legal_name","billing_email","address","city","country","tax_id","currency","notes"],
   ],
   [
     "BillingProviderSerializer",

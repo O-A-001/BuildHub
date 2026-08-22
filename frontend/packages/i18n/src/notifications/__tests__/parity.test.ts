@@ -25,6 +25,7 @@ import {
   mergeNotificationsNamespaces,
   notificationChannelHint,
   notificationChannelName,
+  notificationEventTitle,
   notificationsErrorMessage,
   notificationsMessages,
   notificationsNamespaces,
@@ -32,7 +33,16 @@ import {
 import type { NotificationsNamespace } from "../types";
 
 /** Тартиби namespace-ҳо — тағйири он бояд ошкор бошад. */
-const NAMESPACE_NAMES = ["common", "errors", "channels", "list", "settings", "bulk"];
+const NAMESPACE_NAMES = [
+  "common",
+  "errors",
+  "channels",
+  "events",
+  "list",
+  "settings",
+  "bulk",
+  "unsubscribe",
+];
 
 /**
  * Кадом namespace кадом префиксро СОҲИБӢ мекунад.
@@ -48,9 +58,11 @@ const NAMESPACE_PREFIXES: Record<string, string[]> = {
   common: ["notifications.common.", "notifications.nav."],
   errors: ["notifications.errors."],
   channels: ["notifications.channel.", "notifications.channels."],
+  events: ["notifications.event."],
   list: ["notifications.list."],
   settings: ["notifications.settings.", "notifications.quietHours."],
   bulk: ["notifications.bulk."],
+  unsubscribe: ["notifications.unsubscribe."],
 };
 
 /** Кодҳои умумии транспорт, ки саҳифаҳои модул ҳар рӯз мебинанд. */
@@ -316,6 +328,108 @@ describe("луғати огоҳинома · эълони оммавӣ", () => {
       const announcement = notificationsMessages[locale]["notifications.nav.announcement"];
       expect(announcement).not.toBeUndefined();
       expect(announcement).not.toBe(notificationsMessages[locale]["notifications.nav.list"]);
+    }
+  });
+});
+
+// =============================================================================
+// Номи РӮЙДОД (`notifications.event.*`)
+// =============================================================================
+
+/**
+ * Рӯйдодҳое, ки backend ҳамчун сарлавҳаи ПУХТА дар база нигоҳ медорад.
+ *
+ * Рӯйхат аз ду реестри backend гирифта шудааст ва ҲАМОН тартибро дорад:
+ * `apps/subscriptions/notifications.py::EVENT_TITLES` (10) ва
+ * `apps/finance/notifications.py::EVENT_LABELS` (14). Рӯзе, ки backend
+ * рӯйдоди нав илова кунад, ин рӯйхат бояд ҳамроҳаш калон шавад — вагарна
+ * корбари русзабон боз матни тоҷикӣ мегирад.
+ */
+const BAKED_TITLE_EVENTS = [
+  "saas.trial_ending",
+  "saas.trial_expired",
+  "saas.payment_due",
+  "saas.payment_failed",
+  "saas.plan_changed",
+  "saas.limit_80",
+  "saas.limit_100",
+  "saas.company_suspended",
+  "saas.company_reactivated",
+  "saas.invoice_issued",
+  "finance.budget.approval_required",
+  "finance.budget.approved",
+  "finance.budget.rejected",
+  "finance.budget.threshold_exceeded",
+  "finance.contract.approval_required",
+  "finance.contract.approved",
+  "finance.invoice.approval_required",
+  "finance.invoice.approved",
+  "finance.invoice.rejected",
+  "finance.invoice.overdue",
+  "finance.payment.recorded",
+  "finance.forecast.overrun",
+  "finance.change_order.approval_required",
+  "finance.change_order.approved",
+];
+
+describe("луғати огоҳинома · номи рӯйдод", () => {
+  it("ҳар рӯйдоди реестри backend дар ҲАР СЕ забон матн дорад", () => {
+    const missing: string[] = [];
+    for (const locale of LOCALES) {
+      for (const event of BAKED_TITLE_EVENTS) {
+        const key = `notifications.event.${event}`;
+        const text = notificationsMessages[locale][key];
+        if (text === undefined || text.trim() === "") missing.push(`${locale}: ${key}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("матни рӯйдод дар се забон ФАРҚ мекунад — ин маҳз камбудии ислоҳшуда аст", () => {
+    // Пеш аз ин мавҷ ҳар се забон ЯК сатри тоҷикиро аз `title`-и сервер
+    // мегирифтанд. Агар се забон боз як хел шаванд, тарҷума нашудааст.
+    const identical: string[] = [];
+    for (const event of BAKED_TITLE_EVENTS) {
+      const key = `notifications.event.${event}`;
+      const texts = LOCALES.map((locale) => notificationsMessages[locale][key]);
+      if (new Set(texts).size !== LOCALES.length) identical.push(event);
+    }
+    expect(identical).toEqual([]);
+  });
+
+  it("рӯйдоди шинос `title`-и ЯКзабонаи серверро иваз мекунад", () => {
+    const baked = "Ҳисобномаи нав бароварда шуд";
+    expect(notificationEventTitle("ru", "saas.invoice_issued", baked)).toBe(
+      "Выставлен новый счёт"
+    );
+    expect(notificationEventTitle("en", "saas.invoice_issued", baked)).toBe(
+      "A new invoice was issued"
+    );
+    // Тоҷикӣ ҳамон маъно мемонад, вале акнун аз ЛУҒАТ меояд, на аз база.
+    expect(notificationEventTitle("tg", "saas.invoice_issued", baked)).toBe(baked);
+  });
+
+  it("рӯйдоди НОШИНОС `title`-и серверро нигоҳ медорад, на коди хомро", () => {
+    // `construction.document.approved` маълумоти сатрро ба сарлавҳа медӯзад;
+    // калиди статикӣ номи ҳуҷҷатро гум мекард, бинобар ин fallback ҚАСДАН аст.
+    const withData = "Ҳуҷҷат тасдиқ шуд: QA-DOC-1787220697 — Нақшаи ошёнаи 1";
+    for (const locale of LOCALES) {
+      const shown = notificationEventTitle(locale, "construction.document.approved", withData);
+      expect(shown).toBe(withData);
+      expect(shown).not.toBe("construction.document.approved");
+    }
+  });
+
+  it("на коди хом ва на калиди хом ҳеҷ гоҳ ба экран намебарояд", () => {
+    for (const locale of LOCALES) {
+      // Сервер сатри холӣ дод ва рӯйдод ношинос аст -> матни захиравии
+      // даъваткунанда, на калид.
+      expect(notificationEventTitle(locale, "totally.unknown.event", "", "—")).toBe("—");
+      // Рӯйдоди шинос бо `title`-и холӣ ҳамоно тарҷума мегирад.
+      expect(notificationEventTitle(locale, "saas.limit_100", "")).not.toBe("");
+      expect(notificationEventTitle(locale, "saas.limit_100", "")).not.toContain(
+        "notifications.event."
+      );
     }
   });
 });

@@ -25,6 +25,7 @@ import {
   CrmPageHeader,
   CrmPagination,
   CrmPermissionGuard,
+  countActiveFilters,
   useCrmDictionaries,
   useCrmError,
   useCrmList,
@@ -75,14 +76,14 @@ export default function OpportunitiesPage() {
     [dictionaries.data.salesTeams]
   );
 
-  // Шумораи филтрҳои ФАЪОЛ — ҳамон қиёс, ки `useCrmList.hasActiveFilters`
-  // мекунад, вале бо рақам: `<summary>`-и панел онро нишон медиҳад.
-  const activeFilterCount = useMemo(() => {
-    const keys = Object.keys(OPPORTUNITY_LIST_DEFAULTS) as Array<
-      keyof OpportunityListFilterValues
-    >;
-    return keys.filter((key) => list.filters[key] !== OPPORTUNITY_LIST_DEFAULTS[key]).length;
-  }, [list.filters]);
+  // Шумораи филтрҳои ФАЪОЛ — ҳамон қоида, ки `useCrmList.hasActiveFilters`
+  // истифода мебарад, вале бо рақам: `<summary>`-и панел онро нишон медиҳад.
+  // Қиёс аз худи hook гирифта мешавад, вагарна ин ҷо нусхаи дуюми қоида
+  // мемонд ва `ordering` боз ҳамчун «филтр» шумурда мешуд.
+  const activeFilterCount = useMemo(
+    () => countActiveFilters(list.filters, OPPORTUNITY_LIST_DEFAULTS),
+    [list.filters]
+  );
 
   const createButton = (
     <CrmPermissionGuard permission={OPPORTUNITY_PERMISSIONS.create} fallback={null}>

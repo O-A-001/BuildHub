@@ -18,8 +18,12 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.common.serializers import TenantPrimaryKeyRelatedField
+from apps.common.serializers import (
+    ProjectScopedPrimaryKeyRelatedField,
+    TenantPrimaryKeyRelatedField,
+)
 from apps.files.models import FileObject
+from apps.projects.models import Project
 
 from .models_customer import CustomerProfile
 from .models_handover import (
@@ -29,6 +33,7 @@ from .models_handover import (
     HandoverChecklistItem,
     HandoverChecklistItemResult,
     HandoverChecklistTemplate,
+    HandoverChecklistTemplateItem,
     HandoverDefect,
     HandoverDefectReporter,
     HandoverDocument,
@@ -92,6 +97,13 @@ class HandoverChecklistItemSerializer(serializers.ModelSerializer):
 
 class HandoverChecklistSerializer(serializers.ModelSerializer):
     items = HandoverChecklistItemSerializer(many=True, read_only=True)
+    #: ``missing`` | ``empty`` | ``ready`` — ниг. ``services_handover``.
+    #:
+    #: 【ЧАРО МАЙДОНИ ҶУДО】«Шаблон набуд» ва «шаблон буд, вале холӣ» ҳарду
+    #: ``items: []`` медиҳанд, вале ду камбудии ГУНОГУНанд ва ду амали
+    #: гуногун мехоҳанд. Бе ин майдон UI маҷбур мешуд аз рӯи ``template_name``
+    #: тахмин кунад — мантиқи сервер дар ду ҷой такрор мешуд.
+    template_state = serializers.SerializerMethodField()
 
     class Meta:
         model = HandoverChecklist
@@ -100,11 +112,153 @@ class HandoverChecklistSerializer(serializers.ModelSerializer):
             "handover",
             "template",
             "template_name",
+            "template_state",
             "completed_at",
             "items",
             *_AUDIT_FIELDS,
         ]
         read_only_fields = fields
+
+    def get_template_state(self, obj: HandoverChecklist) -> str:
+        from . import services_handover
+
+        return services_handover.checklist_template_state(obj)
+
+
+class HandoverChecklistMissingSerializer(serializers.Serializer):
+    """Ҷавоби ``GET …/checklist/``, вақте рӯйхат ҳанӯз сохта НАШУДААСТ.
+
+    Ин ҳолати ОДДИИ кор аст, на хато — бинобар ин 200, на 404. Вале ҷавоб
+    бояд ба корманд ПЕШАКӢ гӯяд, ки пахши «Сохтан» чӣ медиҳад: рӯйхати воқеӣ
+    ё боз ҳам холӣ. Маҳз набудани ин маълумот камбудии аслиро пинҳон мекард.
+    """
+
+    detail = serializers.CharField(allow_null=True, default=None)
+    items: serializers.ListField = serializers.ListField(child=serializers.DictField())
+    template_state = serializers.CharField()
+    template = serializers.UUIDField(allow_null=True)
+    template_name = serializers.CharField(allow_blank=True)
+
+
+# --- идораи шаблон -----------------------------------------------------------
+class HandoverChecklistTemplateItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = HandoverChecklistTemplateItem
+        fields = [
+            "id",
+            "template",
+            "key",
+            "title",
+            "sort_order",
+            "requires_reading",
+            *_AUDIT_FIELDS,
+        ]
+        read_only_fields = fields
+
+
+class HandoverChecklistTemplateSerializer(serializers.ModelSerializer):
+    items = serializers.SerializerMethodField()
+    items_count = serializers.SerializerMethodField()
+    project_name = serializers.CharField(source="project.name", default="", read_only=True)
+
+    class Meta:
+        model = HandoverChecklistTemplate
+        fields = [
+            "id",
+            "name",
+            "code",
+            "description",
+            "project",
+            "project_name",
+            "is_default",
+            "is_active",
+            "items",
+            "items_count",
+            *_AUDIT_FIELDS,
+        ]
+        read_only_fields = fields
+
+    def get_items(self, obj: HandoverChecklistTemplate) -> list[dict]:
+        from . import services_handover
+
+        serializer = HandoverChecklistTemplateItemSerializer(
+            services_handover.template_items(obj), many=True
+        )
+        # `many=True` рӯйхат медиҳад; `.data` бо навъ `ReturnDict` эълон
+        # шудааст ва stub-и DRF ин ҳолатро фарқ намекунад.
+        return list(serializer.data)
+
+    def get_items_count(self, obj: HandoverChecklistTemplate) -> int:
+        from . import services_handover
+
+        return services_handover.template_items(obj).count()
+
+
+class HandoverChecklistTemplateCreateSerializer(serializers.Serializer):
+    name = PlainTextField(max_length=255)
+    code = serializers.RegexField(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", max_length=64)
+    description = PlainTextField(required=False, allow_blank=True, default="", max_length=4000)
+    #: ``null`` = доираи ШИРКАТ (шаблони умумӣ). ``ProjectScoped…``
+    #: лоиҳаи берун аз ДОИРАИ корбарро — ва инчунин лоиҳаи ширкати бегонаро —
+    #: ҳамчун «ёфт нашуд» рад мекунад.
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True, default=None
+    )
+    is_default = serializers.BooleanField(required=False, default=False)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+
+class HandoverChecklistTemplateUpdateSerializer(serializers.Serializer):
+    """``PATCH`` — ҳар майдон ИХТИЁРӢ; ``expected_version`` ҷудо хонда мешавад."""
+
+    name = PlainTextField(required=False, max_length=255)
+    code = serializers.RegexField(
+        r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", required=False, max_length=64
+    )
+    description = PlainTextField(required=False, allow_blank=True, max_length=4000)
+    project = ProjectScopedPrimaryKeyRelatedField(
+        Project, project_field="id", required=False, allow_null=True
+    )
+    is_default = serializers.BooleanField(required=False)
+    is_active = serializers.BooleanField(required=False)
+
+
+class HandoverChecklistTemplateItemCreateSerializer(serializers.Serializer):
+    template = TenantPrimaryKeyRelatedField(HandoverChecklistTemplate)
+    key = serializers.RegexField(r"^[a-z0-9][a-z0-9_]{0,63}$", max_length=64)
+    title = PlainTextField(max_length=255)
+    #: Бе қимат банд ба ОХИР меафтад (ниг. ``add_template_item``).
+    sort_order = serializers.IntegerField(
+        required=False, allow_null=True, default=None, min_value=0, max_value=32767
+    )
+    requires_reading = serializers.BooleanField(required=False, default=False)
+
+
+class HandoverChecklistTemplateItemUpdateSerializer(serializers.Serializer):
+    key = serializers.RegexField(r"^[a-z0-9][a-z0-9_]{0,63}$", required=False, max_length=64)
+    title = PlainTextField(required=False, max_length=255)
+    sort_order = serializers.IntegerField(required=False, min_value=0, max_value=32767)
+    requires_reading = serializers.BooleanField(required=False)
+
+
+class HandoverChecklistTemplateReorderItemSerializer(serializers.Serializer):
+    item = serializers.UUIDField()
+    sort_order = serializers.IntegerField(min_value=0, max_value=32767)
+    expected_version = serializers.IntegerField(min_value=0)
+
+
+class HandoverChecklistTemplateReorderSerializer(serializers.Serializer):
+    """Ҳамон қарордоди ``FloorReorderSerializer`` — ҳар сатр version-и ХУД дорад.
+
+    Шаблон дар БАДАН нест: ин action-и ``detail=True`` аст ва шаблон аз URL
+    гирифта мешавад. Маҳз ҳамин ҷои шаблонро дар сарҳади tenant дуруст
+    мегузорад — шаблони ширкати бегона ба ``get_object`` намерасад ва 404
+    мегирад, на 400 (``TenantPrimaryKeyRelatedField`` дар бадан 400 медод).
+    """
+
+    items = serializers.ListField(
+        child=HandoverChecklistTemplateReorderItemSerializer(), min_length=1, max_length=200
+    )
 
 
 class HandoverDefectSerializer(serializers.ModelSerializer):
@@ -272,6 +426,48 @@ class HandoverReadinessSerializer(serializers.Serializer):
 
 
 class PortalHandoverPolicySerializer(serializers.ModelSerializer):
+    """Сиёсати супоридани ШИРКАТ — singleton-и хониш/навишт (``handover-policy/``).
+
+    *** ЧАРО МАЙДОНҲО ОШКОРО ЭЪЛОН МЕШАВАНД ***
+
+    То ин мавҷ ин serializer ҳеҷ view надошт ва ``ModelSerializer``-и холӣ
+    кофӣ буд. Ҳоло ӯ ДАРВОЗАИ навишт аст, ва ҳудуди модел дар БАЗА мемонад:
+    ``ck_portal_handover_policy_threshold`` (<=100) ва
+    ``ck_portal_handover_policy_warranty_months`` (>=1). Бе эълони ошкор
+    ``PositiveSmallIntegerField`` то 32767-ро мегузаронд, constraint-и
+    PostgreSQL ``IntegrityError`` мепартофт ва корбар ба ҷои «фоиз аз 100
+    зиёд шуда наметавонад» хатои 500 мегирифт.
+
+    ``warranty_type`` дар модел ``choices`` НАДОРАД (сатри озод бо пешфарзи
+    ``other``). Дар хониш ин мушкил набуд, вале дарвозаи навишт бе луғати
+    баста ба ``create_period`` навъи бегона мефиристод — бинобар ин ин ҷо
+    ``ChoiceField``-и ``WarrantyType`` меистад.
+    """
+
+    progress_threshold_percent = serializers.IntegerField(
+        min_value=0,
+        max_value=100,
+        required=False,
+        error_messages={
+            "max_value": "Ҳадди омодагӣ фоиз аст — аз 100 зиёд буда наметавонад.",
+            "min_value": "Ҳадди омодагӣ манфӣ буда наметавонад.",
+        },
+    )
+    warranty_months = serializers.IntegerField(
+        min_value=1,
+        # 32767 — сақфи ХУДИ ``PositiveSmallIntegerField``, на маҳдудияти нав:
+        # рақами калонтар ба ҷои хатои фаҳмо ``DataError`` медод.
+        max_value=32767,
+        required=False,
+        error_messages={
+            "min_value": (
+                "Кафолати сифр-моҳа маънои надорад: онро бо "
+                "«Оғози худкори кафолат»-и хомӯш ифода кунед."
+            ),
+        },
+    )
+    warranty_type = serializers.ChoiceField(choices=WarrantyType.choices, required=False)
+
     class Meta:
         model = PortalHandoverPolicy
         fields = [
@@ -280,6 +476,10 @@ class PortalHandoverPolicySerializer(serializers.ModelSerializer):
             "progress_threshold_percent",
             "require_contract_documents",
             "block_on_open_defects",
+            "auto_start_warranty",
+            "warranty_months",
+            "warranty_type",
+            "warranty_terms",
             *_AUDIT_FIELDS,
         ]
         read_only_fields = ["id", *_AUDIT_FIELDS]

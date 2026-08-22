@@ -119,8 +119,8 @@ export function createMaterialsApi(http: WarehouseHttp) {
     get(id: UUID): Promise<Material> {
       return http.get<Material>(`${MATERIALS}${id}/`);
     },
-    create(body: MaterialCreateBody): Promise<Material> {
-      return http.post<Material>(MATERIALS, body);
+    create(body: MaterialCreateBody, idempotencyKey?: string): Promise<Material> {
+      return http.post<Material>(MATERIALS, body, idempotencyKey);
     },
     /** `status: "archived"` дар PATCH РАД мешавад — амали `archive` ҳаст. */
     update(id: UUID, body: MaterialUpdateBody, expectedVersion: number): Promise<Material> {

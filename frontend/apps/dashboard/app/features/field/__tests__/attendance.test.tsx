@@ -19,6 +19,7 @@ import type {
   Project,
   ProjectRoster,
   WorkerAssignment,
+  WorkShift,
 } from "@buildhub/types";
 
 import { renderWithLocale } from "../../../components/__tests__/_harness/render";
@@ -95,6 +96,7 @@ function makeRecord(overrides: Partial<AttendanceRecord> = {}): AttendanceRecord
     worker_display: "Аҳмад Раҳимов",
     project: "p-1",
     shift: null,
+    shift_name: null,
     date: "2026-08-15",
     check_in: "2026-08-15T03:12:00Z",
     check_out: null,
@@ -115,8 +117,35 @@ function makeRecord(overrides: Partial<AttendanceRecord> = {}): AttendanceRecord
   } as AttendanceRecord;
 }
 
+function makeShift(overrides: Partial<WorkShift> = {}): WorkShift {
+  return {
+    id: "sh-1",
+    worker: "w-1",
+    worker_number: "WRK-000001",
+    worker_display: "Аҳмад Раҳимов",
+    team: null,
+    team_code: null,
+    team_name: null,
+    project: "p-1",
+    template: "tpl-1",
+    template_name: "Басти рӯзонаи QA",
+    date: "2026-08-15",
+    planned_start: "2026-08-15T03:00:00Z",
+    planned_end: "2026-08-15T12:00:00Z",
+    status: "planned",
+    created_by: null,
+    updated_by: null,
+    archived_at: null,
+    created_at: "2026-08-15T00:00:00Z",
+    updated_at: "2026-08-15T00:00:00Z",
+    row_version: 1,
+    ...overrides,
+  } as WorkShift;
+}
+
 interface Stubs {
   today: ReturnType<typeof vi.fn>;
+  shifts: ReturnType<typeof vi.fn>;
   roster: ReturnType<typeof vi.fn>;
   checkIn: ReturnType<typeof vi.fn>;
   checkOut: ReturnType<typeof vi.fn>;
@@ -124,12 +153,17 @@ interface Stubs {
 }
 
 function mount(
-  options: { permissions?: readonly string[]; records?: AttendanceRecord[] } = {}
+  options: {
+    permissions?: readonly string[];
+    records?: AttendanceRecord[];
+    shifts?: WorkShift[];
+  } = {}
 ): Stubs {
-  const { permissions = [VIEW_PERMISSION], records = [makeRecord()] } = options;
+  const { permissions = [VIEW_PERMISSION], records = [makeRecord()], shifts = [] } = options;
 
   const stubs: Stubs = {
     today: vi.fn(async () => ({ date: "2026-08-15", results: records })),
+    shifts: vi.fn(async () => paginated(shifts)),
     roster: vi.fn(
       async (): Promise<ProjectRoster> => ({
         project_id: "p-1",
@@ -152,6 +186,7 @@ function mount(
     projects: vi.fn(async () => paginated([makeProjectRow()])),
     workforce: {
       attendance: { today: stubs.today, checkIn: stubs.checkIn, checkOut: stubs.checkOut },
+      shifts: { list: stubs.shifts },
       roster: { get: stubs.roster },
       siteAccess: { evaluate: stubs.evaluate },
     },
@@ -340,5 +375,75 @@ describe("ҳозирии майдонӣ · ҳеҷ ваъдаи ҷойгирша�
   it("матни манбаи вақт ҳаст ва он серверро номбар мекунад", async () => {
     mount({ permissions: [VIEW_PERMISSION] });
     expect(await screen.findByText(t("field.attendance.serverTime"))).toBeInTheDocument();
+  });
+});
+
+// =============================================================================
+// 4. НОМИ БАСТ — ҲЕҶ ГОҲ UUID
+// =============================================================================
+//
+// *** ЧАРО ИН БЛОК ВУҶУД ДОРАД ***
+// Дар санҷиши ЗИНДА бо маълумоти ВОҚЕИИ ширкат экран маҳз ҳамин сатрро чоп
+// мекард:
+//
+//     Смена: ead5e969-e528-4403-a277-6b3f54b8e009
+//
+// `AttendanceRecord.shift` калиди бегона аст ва серверайзери
+// `/workforce/attendance/today/` барои он ҳеҷ майдони намоиш намедиҳад. Экран
+// онро бе тарҷума ба коргар медод. Тестҳои зерин ҳарду ҳолатро мебанданд: ном
+// ҳаст -> ном, ном нест -> матни фаҳмо, вале ҲАРГИЗ на UUID.
+
+describe("ҳозирии майдонӣ · номи баст", () => {
+  const SHIFT_ID = "ead5e969-e528-4403-a277-6b3f54b8e009";
+
+  // 【ЧАРО ИН ТЕСТҲО МЕХАНИЗМИ ХУДРО ИВАЗ КАРДАНД】
+  // Ният ҳамон аст: коргар набояд UUID бинад. Танҳо МАНБАИ ном тағйир ёфт.
+  // Нусхаи аввал номро бо дархости ИЛОВАГӢ ба `shifts/` мегирифт, зеро
+  // `AttendanceRecordSerializer` ҳеҷ майдони намоиш надошт. Сипас сабаби
+  // решагӣ дар backend ислоҳ шуд — `shift_name` пайдо шуд ва queryset-и
+  // `today` `select_related("shift__template")` гирифт. Дархости иловагӣ
+  // қарзи мизоҷ буд ва бартараф шуд; ин ҷо он дигар интизор намешавад.
+  it("ба ҷои UUID номи шаблони бастро нишон медиҳад", async () => {
+    const stubs = mount({
+      records: [makeRecord({ shift: SHIFT_ID, shift_name: "Басти рӯзонаи QA-164616" })],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Басти рӯзонаи QA/)).toBeInTheDocument();
+    });
+
+    // Ном аз худи сатр меояд — ҳеҷ дархости иловагӣ намеравад.
+    expect(stubs.shifts).not.toHaveBeenCalled();
+
+    // Ва UUID дар ҳеҷ ҷои экран нест.
+    expect(screen.queryByText(new RegExp(SHIFT_ID))).toBeNull();
+  });
+
+  it("бе номи шаблон матни фаҳмо медиҳад, на UUID", async () => {
+    // Шаблони беном ҳолати ВОҚЕӢ аст: сервер он гоҳ `null` медиҳад.
+    mount({ records: [makeRecord({ shift: SHIFT_ID, shift_name: null })] });
+
+    await waitFor(() => {
+      expect(screen.getAllByText(new RegExp(t("field.attendance.shiftNone"))).length).toBeGreaterThan(0);
+    });
+    expect(screen.queryByText(new RegExp(SHIFT_ID))).toBeNull();
+  });
+
+  it("номи аз фосила иборат низ ба матни фаҳмо мегузарад", async () => {
+    // Сервер метавонад сатри холии буришнашуда диҳад; он аз UUID беҳтар нест.
+    mount({ records: [makeRecord({ shift: SHIFT_ID, shift_name: "   " })] });
+
+    await waitFor(() => {
+      expect(screen.getAllByText(new RegExp(t("field.attendance.shiftNone"))).length).toBeGreaterThan(0);
+    });
+  });
+
+  it("барои номи баст ҳеҷ дархости иловагӣ намеравад", async () => {
+    // Дархости бефоида дар шабакаи заифи объект гарон аст.
+    const stubs = mount({ records: [makeRecord({ shift: null })] });
+    await waitFor(() => {
+      expect(screen.getByTestId("field-attendance-today")).toBeInTheDocument();
+    });
+    expect(stubs.shifts).not.toHaveBeenCalled();
   });
 });

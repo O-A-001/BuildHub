@@ -28,8 +28,9 @@ from rest_framework.views import APIView
 from apps.common import exceptions as err
 from apps.common.permissions_drf import HasPermission
 from apps.common.throttling import CompanyScopedRateThrottle, ThrottleScope
+from apps.crm import meta as crm_meta
 from apps.subscriptions.feature_registry import Feature
-from apps.subscriptions.permissions_saas import RequiresFeature
+from apps.subscriptions.permissions_saas import RequiresAdvancedAnalytics, RequiresFeature
 
 from . import analytics_crm as analytics
 from .models import DealStage, LeadSource, SalesTeam
@@ -50,7 +51,11 @@ from .services_dictionaries import dictionary_queryset
 class _BaseCRMAnalyticsView(APIView):
     """Асоси ҳамаи endpoint-ҳои analytics: иҷозат, throttle, филтрҳо."""
 
-    permission_classes = [HasPermission, RequiresFeature]
+    # `advanced_analytics` дар паҳлӯи дарвозаи МОДУЛ: нархнома `professional`-ро
+    # маҳз бо «Ҳамаи модулҳо, содирот ва ТАҲЛИЛИ АМИҚ» мефурӯшад, дар ҳоле ки
+    # `starter` модулҳои худро пурра мегирад. Сабаби пурра — docstring-и
+    # `RequiresAdvancedAnalytics`.
+    permission_classes = [HasPermission, RequiresFeature, RequiresAdvancedAnalytics]
     required_feature = Feature.CRM
     throttle_classes = [CompanyScopedRateThrottle]
     throttle_scope = ThrottleScope.CRM_READ
@@ -126,6 +131,9 @@ class _BaseCRMAnalyticsView(APIView):
             assigned_to=data.get("assigned_to"),
             lead_source=self._resolve_dictionary(LeadSource, data.get("lead_source"), company),
             deal_stage=self._resolve_dictionary(DealStage, data.get("deal_stage"), company),
+            # Локал ба ҳисоб ва филтр ҳеҷ таъсир надорад — танҳо номи марҳила
+            # аз он вобаста аст (`crm_meta.deal_stage_name`).
+            locale=crm_meta.resolve_locale(request),
         )
 
     def _respond(self, request: Request) -> Response:

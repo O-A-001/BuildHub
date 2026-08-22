@@ -33,6 +33,22 @@ def _unit(company, number="1"):
     return Unit.objects.create(company=company, project=project, building=building, number=number)
 
 
+def _assign_to_project(company, user, project, role="engineer"):
+    """Таъиноти лоиҳа — БЕ он корбари лоиҳавӣ ҳеҷ воҳидро НАМЕБИНАД.
+
+    ``/units/{id}/features/`` аз ``UnitViewSet``-и лоиҳа-доира мебарояд.
+    Нақши ``employee`` ҚАСДАН ``project.view_all`` намегирад, бинобар ин
+    доираи ӯ ``()`` аст ва роҳи nested **404** медиҳад. Ин тест матритсаи
+    ИҶОЗАТ-ро месанҷад (view ҳа, manage не), на доираро. Ҳамон ёридиҳанда,
+    ки дар ``tests/test_finance_invoice.py`` барои 152 тест истифода мешавад.
+    """
+    from apps.construction.models import ConstructionRoleAssignment
+
+    return ConstructionRoleAssignment.objects.create(
+        company=company, project=project, user=user, role=role
+    )
+
+
 def _feature(company, code, value_type, **kwargs):
     return UnitFeatureDefinition.objects.create(
         company=company,
@@ -374,6 +390,7 @@ def test_employee_can_view_but_not_manage(make_company, make_user, auth_client):
     UnitFeatureValue.objects.create(company=company, unit=unit, feature=feature, value_boolean=True)
     employee = make_user("emp@example.com")
     _member(company, employee, "employee")  # unit_feature.view, бе manage
+    _assign_to_project(company, employee, unit.project)
     client = auth_client(employee, company)
 
     assert client.get(DEF_URL).status_code == 200

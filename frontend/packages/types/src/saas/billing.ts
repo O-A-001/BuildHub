@@ -76,6 +76,16 @@ export interface BillingProfile {
   tax_id: string;
   currency: string;
   notes: string;
+  /**
+   * Версияи сатр. Аз ҳамин ҷо `expected_version`-и навбатӣ гирифта мешавад.
+   *
+   * *** ЧАРО ИН ҶО ҲАСТ, ВАЛЕ ДАР `saas/company.ts` НЕСТ ***
+   * Реквизити ҳисобнома ҳуҷҷати МОЛИЯВИСТ ва қоидаи §32 ба он дахл дорад:
+   * ду маъмури ҳамзамон хомӯшона аз болои ҳам менавиштанд. Моделҳои
+   * `Company`/`CompanyOnboarding` бошад версия надоранд ва фиристодани
+   * `expected_version` ба онҳо хатои `serializer` медод.
+   */
+  row_version: number;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -88,6 +98,13 @@ export interface BillingProfile {
  * месозад ва ҳам навсозӣ мекунад.
  */
 export interface BillingProfileWriteBody {
+  /**
+   * ҲАТМӢ (§32). `0` маънои «профил ҳанӯз НЕСТ»-ро дорад — ҳамин тавр
+   * аввалин навиштан ва навсозӣ ЯК қарордод доранд.
+   *
+   * Номувофиқӣ → `409 saas_stale_version` бо `details.expected`/`.actual`.
+   */
+  expected_version: number;
   legal_name?: string;
   billing_email?: string;
   address?: string;
@@ -183,6 +200,49 @@ export interface BillingProviderInfo {
   code: BillingProviderCode;
   is_demo: boolean;
   display_name: string;
+}
+
+/**
+ * `BillingCheckoutRequestSerializer` — `POST …/invoices/{id}/checkout/`.
+ *
+ * `return_path` маҳз РОҲ аст, на URL. Қабули URL-и мутлақ ин сарҳадро ба
+ * redirect-и кушода табдил медод, зеро провайдер браузери корбарро маҳз ба
+ * ҳамон суроға мебарад.
+ */
+export interface BillingCheckoutBody {
+  provider?: string;
+  return_path?: string;
+}
+
+/**
+ * `BillingCheckoutSerializer` — қарордоди тугмаи «Пардохт».
+ *
+ * `checkout_url: null` МАЪНОДОР аст, на набудани маълумот: provider-и дастӣ
+ * саҳифаи пардохт надорад ва UI бояд ба ҷои тугмаи «Гузаштан» матни
+ * `instructions`-ро нишон диҳад. Тугмае, ки ба `null` мебарад, бадтарин
+ * натиҷа мебуд.
+ */
+export interface BillingCheckout {
+  provider: string;
+  is_demo: boolean;
+  checkout_url: string | null;
+  instructions: string;
+  reference: string;
+  amount: DecimalString;
+  currency: string;
+  return_url: string | null;
+}
+
+/**
+ * `BillingPaymentDeclareSerializer` — `POST …/invoices/{id}/declare-payment/`.
+ *
+ * `reference` ҲАТМИСТ ва холӣ буда наметавонад: оператори платформа эъломияро
+ * маҳз бо рақами боҷ ба сатри дафтари бонк мебандад. Бе он тасдиқ ба тахмин
+ * табдил меёфт.
+ */
+export interface BillingPaymentDeclareBody {
+  amount: DecimalString;
+  reference: string;
 }
 
 // =============================================================================
