@@ -36,6 +36,7 @@ import {
   workforceOperationsRoutes,
   type WorkforceColumn,
 } from "../../../features/workforce/operations";
+import { useActiveWorkers, useProjectOptions } from "../../../features/workforce/people";
 
 const ASSIGN = "workforce.assign";
 
@@ -145,6 +146,9 @@ function AssignmentsContent() {
 
   // --- сохтани таъиноти нав --------------------------------------------------
   const [createOpen, setCreateOpen] = useState(false);
+  // Рӯйхатҳо танҳо ҳангоми кушода будани диалог бор мешаванд.
+  const workerOptions = useActiveWorkers(createOpen);
+  const projectOptions = useProjectOptions(createOpen);
   const [newWorker, setNewWorker] = useState("");
   const [newProject, setNewProject] = useState("");
   const [newStart, setNewStart] = useState("");
@@ -544,6 +548,18 @@ function AssignmentsContent() {
           create.reset();
         }}
       >
+        {/*
+          *** ЧАРО ИН ҶО SELECT АСТ, НА МАЙДОНИ МАТНӢ ***
+
+          Пештар ин ҷо `<input>`-и оддӣ буд, ки қиматашро рост ба API
+          мефиристод — яъне корбар бояд UUID-и ДОХИЛИИ кормандро аз ёд
+          медонист. Дар ширкати нав чени зинда: навиштани номи корманд
+          `400 validation_error` медод ва ҳеҷ роҳи дигар набуд.
+
+          `useActiveWorkers`/`useProjectOptions` аллакай вуҷуд доштанд ва дар
+          ҷойҳои дигари ҳамин модул истифода мешаванд — ин ҷо танҳо васл
+          нашуда буданд.
+        */}
         <WorkforceField
           label={t("workforce.common.field.worker")}
           htmlFor="new-assignment-worker"
@@ -551,13 +567,25 @@ function AssignmentsContent() {
           error={fieldErrors.worker}
         >
           {({ describedBy, invalid }) => (
-            <input
+            <select
               id="new-assignment-worker"
               style={controlStyle(invalid)}
               aria-describedby={describedBy}
+              disabled={workerOptions.loading}
               value={newWorker}
               onChange={(event) => setNewWorker(event.target.value)}
-            />
+            >
+              <option value="">
+                {workerOptions.loading
+                  ? t("workforce.common.loading")
+                  : t("workforce.common.select")}
+              </option>
+              {(workerOptions.data?.results ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.display_name || `${row.last_name} ${row.first_name}`.trim()}
+                </option>
+              ))}
+            </select>
           )}
         </WorkforceField>
         <WorkforceField
@@ -567,13 +595,25 @@ function AssignmentsContent() {
           error={fieldErrors.project}
         >
           {({ describedBy, invalid }) => (
-            <input
+            <select
               id="new-assignment-project"
               style={controlStyle(invalid)}
               aria-describedby={describedBy}
+              disabled={projectOptions.loading}
               value={newProject}
               onChange={(event) => setNewProject(event.target.value)}
-            />
+            >
+              <option value="">
+                {projectOptions.loading
+                  ? t("workforce.common.loading")
+                  : t("workforce.common.select")}
+              </option>
+              {(projectOptions.data?.results ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
           )}
         </WorkforceField>
         <WorkforceField

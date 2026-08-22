@@ -72,6 +72,7 @@ export const common: WorkforceNamespace = {
 
     // --- ҳолатҳои саҳифа ---
     "workforce.common.loading": "Бор шуда истодааст…",
+    "workforce.common.select": "Интихоб кунед",
     "workforce.common.empty": "Ҳоло ягон сабт нест",
     "workforce.common.emptyHint": "Аввалин сабтро созед ё филтрро тағйир диҳед.",
     "workforce.common.error": "Хатогӣ ҳангоми боркунӣ",
@@ -190,6 +191,7 @@ export const common: WorkforceNamespace = {
     "workforce.common.field.version": "Версия",
 
     "workforce.common.loading": "Загрузка…",
+    "workforce.common.select": "Выберите",
     "workforce.common.empty": "Записей пока нет",
     "workforce.common.emptyHint": "Создайте первую запись или измените фильтр.",
     "workforce.common.error": "Ошибка загрузки",
@@ -305,6 +307,7 @@ export const common: WorkforceNamespace = {
     "workforce.common.field.version": "Version",
 
     "workforce.common.loading": "Loading…",
+    "workforce.common.select": "Select",
     "workforce.common.empty": "No records yet",
     "workforce.common.emptyHint": "Create the first record or adjust the filter.",
     "workforce.common.error": "Failed to load",
