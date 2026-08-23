@@ -9,7 +9,7 @@
 import React, { useId } from "react";
 import type { PublicSiteLocale } from "@buildhub/types";
 import { PUBLIC_SITE_LOCALES } from "@buildhub/types";
-import { Button, IconClose, Panel } from "@buildhub/ui";
+import { Button, IconClose, Panel, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import { fontOptions, pathSlugUrl, subdomainUrl, type SettingsFormState } from "./form";
 import { usePublicSiteStyles } from "./styles";
@@ -282,9 +282,19 @@ export function BrandingSection({
             }}
           />
         </span>
-        <span className="muted" style={{ fontSize: 13, overflowWrap: "anywhere" }}>
-          {form.logo ?? t("websiteSettings.logoNone")}
-        </span>
+        {/* На UUID-и хушк, балки ҳолати фаҳмо: бор шуд → «Нигоҳ доштан» лозим. */}
+        {form.logo !== null ? (
+          <span
+            role="status"
+            style={{ fontSize: 13, fontWeight: 600, color: bhColors.positive }}
+          >
+            {t("websiteSettings.logoReady")}
+          </span>
+        ) : (
+          <span className="muted" style={{ fontSize: 13 }}>
+            {t("websiteSettings.logoNone")}
+          </span>
+        )}
         {form.logo !== null && !disabled ? (
           <Button
             variant="ghost"

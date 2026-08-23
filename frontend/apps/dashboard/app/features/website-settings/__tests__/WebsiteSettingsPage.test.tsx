@@ -564,8 +564,8 @@ describe("WebsiteSettingsPage — logo", () => {
     await user.upload(fileInput, new File(["logo"], "logo.png", { type: "image/png" }));
 
     await waitFor(() => expect(uploadLogo).toHaveBeenCalledTimes(1));
-    // ID-и файл дар форма пайдо мешавад; нигоҳдорӣ бо «Нигоҳ доштан» меравад.
-    expect(await screen.findByText("file-9")).toBeInTheDocument();
+    // Ба ҷои UUID-и хушк — ҳолати фаҳмо; нигоҳдорӣ бо «Нигоҳ доштан» меравад.
+    expect(await screen.findByText(t("websiteSettings.logoReady"))).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: t("common.save") }));
     await waitFor(() => expect(calls.patch).toHaveLength(1));

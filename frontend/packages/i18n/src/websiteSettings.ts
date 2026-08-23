@@ -63,6 +63,8 @@ const tg: Record<string, string> = {
   "websiteSettings.logoNone": "Логотип интихоб нашудааст",
   "websiteSettings.logoClear": "Хориҷ кардани логотип",
   "websiteSettings.logoUploadFailed": "Боркунии логотип ноком шуд.",
+  "websiteSettings.logoReady":
+    "Логотип бор шуд — барои сабт тугмаи «Нигоҳ доштан»-ро пахш кунед.",
 
   // --- тамос ---
   "websiteSettings.contacts": "Тамос ва суроға",
@@ -210,6 +212,7 @@ const ru: Record<string, string> = {
   "websiteSettings.logoNone": "Логотип не выбран",
   "websiteSettings.logoClear": "Убрать логотип",
   "websiteSettings.logoUploadFailed": "Не удалось загрузить логотип.",
+  "websiteSettings.logoReady": "Логотип загружен — нажмите «Сохранить», чтобы применить.",
 
   "websiteSettings.contacts": "Контакты и адрес",
   "websiteSettings.contact.phone": "Телефон",
@@ -350,6 +353,7 @@ const en: Record<string, string> = {
   "websiteSettings.logoNone": "No logo selected",
   "websiteSettings.logoClear": "Remove logo",
   "websiteSettings.logoUploadFailed": "Logo upload failed.",
+  "websiteSettings.logoReady": "Logo uploaded — click Save to apply.",
 
   "websiteSettings.contacts": "Contacts and address",
   "websiteSettings.contact.phone": "Phone",
