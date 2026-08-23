@@ -144,6 +144,24 @@ export function isValidationError(error: unknown): boolean {
   return error instanceof ApiClientError && error.code === "validation_error";
 }
 
+/**
+ * Рӯйхати блокерҳои нашр аз 422-и `business_rule_violation`.
+ *
+ * Backend (`publish_site`) ҳар камбудиро дар `details.missing` номбар мекунад
+ * (`logo_required`, `contact_required`, …). Санҷиш duck-typed аст, на
+ * `instanceof` — то шакли envelope кофӣ бошад ва рӯйхат ҳеҷ гоҳ ба паёми
+ * умумии «хато» фурӯ наравад.
+ */
+export function publishBlockerCodes(error: unknown): string[] {
+  if (typeof error !== "object" || error === null) return [];
+  const { code, details } = error as { code?: unknown; details?: unknown };
+  if (code !== "business_rule_violation") return [];
+  if (typeof details !== "object" || details === null || Array.isArray(details)) return [];
+  const missing = (details as { missing?: unknown }).missing;
+  if (!Array.isArray(missing)) return [];
+  return missing.filter((item): item is string => typeof item === "string");
+}
+
 function isDetailField(value: unknown): value is ApiErrorDetailField {
   return (
     typeof value === "object" &&

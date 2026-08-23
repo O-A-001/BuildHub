@@ -33,6 +33,7 @@ import {
 } from "./constants";
 import {
   errorIssues,
+  publishBlockerCodes,
   isStaleError,
   isValidationError,
   toFormState,
@@ -194,7 +195,18 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
           text: t(action === "publish" ? "websiteSettings.published" : "websiteSettings.unpublished"),
         });
       } catch (error) {
-        if (action === "publish" && isValidationError(error)) {
+        const blockers = publishBlockerCodes(error);
+        if (action === "publish" && blockers.length > 0) {
+          // 422 business_rule_violation: ҳар код аз `details.missing` ба матни
+          // фаҳмо табдил меёбад — корбар мебинад, МАҲЗ чӣ намерасад.
+          setPublishIssues(
+            blockers.map((code) => {
+              const key = `websiteSettings.issue.${code}`;
+              const label = t(key);
+              return label === key ? code : label;
+            })
+          );
+        } else if (action === "publish" && isValidationError(error)) {
           // Натиҷаи валидатсияи сервер (§25) — рӯйхати пурраи камбудиҳо.
           setPublishIssues(errorIssues(error));
         } else {

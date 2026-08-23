@@ -251,6 +251,41 @@ describe("WebsiteSettingsPage — publish", () => {
       screen.getByText("navigation: Ақаллан як банди намоён лозим аст.")
     ).toBeInTheDocument();
   });
+
+  it("maps the 422 business-rule blockers to readable issue lines", async () => {
+    // Backend-и воқеӣ маҳз ҳамин envelope-ро медиҳад (`publish_site`):
+    // 422 business_rule_violation бо details.missing. Пештар ин ба банери
+    // умумии «Хатои номаълум» меафтод — регресс барои он.
+    const user = userEvent.setup();
+    setup({
+      ...baseRoutes({ settings: makeSettings(), domains: [], nav: [] }),
+      post: (path) =>
+        path === "/public-site/settings/publish/"
+          ? Promise.reject(
+              new ApiClientError(422, {
+                code: "business_rule_violation",
+                message: "Сайт барои publish омода нест.",
+                details: { missing: ["logo_required", "contact_required", "mystery_code"] },
+                request_id: "req-422",
+              })
+            )
+          : undefined,
+    });
+
+    renderWithLocale(<WebsiteSettingsPage />);
+
+    await user.click(await screen.findByRole("button", { name: t("websiteSettings.publish") }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: t("common.confirm") })
+    );
+
+    expect(await screen.findByText(t("websiteSettings.publishFailed"))).toBeInTheDocument();
+    expect(screen.getByText(t("websiteSettings.issue.logo_required"))).toBeInTheDocument();
+    expect(screen.getByText(t("websiteSettings.issue.contact_required"))).toBeInTheDocument();
+    // Коди номаълум айнан нишон дода мешавад, гум намешавад.
+    expect(screen.getByText("mystery_code")).toBeInTheDocument();
+    expect(screen.queryByText(t("common.unknownError"))).toBeNull();
+  });
 });
 
 describe("WebsiteSettingsPage — permissions", () => {

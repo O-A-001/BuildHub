@@ -35,6 +35,13 @@ const tg: Record<string, string> = {
   "websiteSettings.publishFailed": "Нашр нашуд — аввал камбудиҳои зеринро ислоҳ кунед:",
   "websiteSettings.published": "Сомона нашр шуд.",
   "websiteSettings.unpublished": "Сомона аз нашр гирифта шуд.",
+  "websiteSettings.issue.site_name_required": "Номи сомона холӣ аст.",
+  "websiteSettings.issue.identifier_required": "Subdomain ё slug-и роҳ лозим аст.",
+  "websiteSettings.issue.default_locale_not_supported":
+    "Забони пешфарз бояд дар байни забонҳои фаъол бошад.",
+  "websiteSettings.issue.logo_required": "Логотип гузоред — логотипи сомона ё логотипи ширкат.",
+  "websiteSettings.issue.contact_required": "Ақаллан телефон ё почтаи тамос лозим аст.",
+  "websiteSettings.issue.company_not_active": "Ширкат ғайрифаъол аст.",
 
   // --- брендинг ---
   "websiteSettings.branding": "Брендинг",
@@ -176,6 +183,13 @@ const ru: Record<string, string> = {
   "websiteSettings.publishFailed": "Публикация не удалась — сначала исправьте следующее:",
   "websiteSettings.published": "Сайт опубликован.",
   "websiteSettings.unpublished": "Сайт снят с публикации.",
+  "websiteSettings.issue.site_name_required": "Не указано название сайта.",
+  "websiteSettings.issue.identifier_required": "Нужен subdomain или slug пути.",
+  "websiteSettings.issue.default_locale_not_supported":
+    "Язык по умолчанию должен быть среди включённых языков.",
+  "websiteSettings.issue.logo_required": "Загрузите логотип — сайта или компании.",
+  "websiteSettings.issue.contact_required": "Нужен хотя бы телефон или почта для связи.",
+  "websiteSettings.issue.company_not_active": "Компания неактивна.",
 
   "websiteSettings.branding": "Брендинг",
   "websiteSettings.siteName": "Название сайта",
@@ -309,6 +323,13 @@ const en: Record<string, string> = {
   "websiteSettings.publishFailed": "Publish failed — fix the following first:",
   "websiteSettings.published": "The site has been published.",
   "websiteSettings.unpublished": "The site has been unpublished.",
+  "websiteSettings.issue.site_name_required": "Site name is missing.",
+  "websiteSettings.issue.identifier_required": "A subdomain or path slug is required.",
+  "websiteSettings.issue.default_locale_not_supported":
+    "The default locale must be one of the enabled locales.",
+  "websiteSettings.issue.logo_required": "Upload a logo — either the site or the company logo.",
+  "websiteSettings.issue.contact_required": "At least a contact phone or email is required.",
+  "websiteSettings.issue.company_not_active": "The company is inactive.",
 
   "websiteSettings.branding": "Branding",
   "websiteSettings.siteName": "Site name",
