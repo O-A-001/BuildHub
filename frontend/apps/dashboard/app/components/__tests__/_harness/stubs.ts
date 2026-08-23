@@ -56,6 +56,7 @@ export function makeAuthState(options: AuthStubOptions = {}): AuthState {
     accessToken: () => "test-access-token",
     client: client as unknown as ApiClient,
     login: async () => undefined,
+    adoptSession: () => {},
     selectCompany: async () => undefined,
     logout: async () => undefined,
     hasPermission: hasPermission ?? ((code: string) => granted.has(code)),

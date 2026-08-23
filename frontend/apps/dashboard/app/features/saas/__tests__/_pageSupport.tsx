@@ -453,6 +453,7 @@ export function makeSaasAuth(options: SaasAuthOptions = {}): AuthState {
       permissions: [...permissions],
       companies: [],
     },
+    adoptSession: () => {},
     selectCompany: options.selectCompany ?? (async () => undefined),
     client: { saas } as unknown as AuthState["client"],
   };

@@ -156,6 +156,13 @@ export interface AuthState {
   client: ApiClient;
   login: (identifier: string, password: string, totp?: string) => Promise<void>;
   selectCompany: (companyId: string) => Promise<void>;
+  /**
+   * Сессияи тайёрро қабул мекунад (масалан, аз ҷавоби `signup`, ки access ва
+   * csrf_token-ро худаш бармегардонад). Бе ин, даъвати аввалини
+   * `selectCompany` баъди signup ноilоҷ ба refresh мерафт ва дар браузере,
+   * ки cookie-и CSRF-и кӯҳна дорад, бо `csrf_token_mismatch` меафтод.
+   */
+  adoptSession: (access: string, csrfToken?: string | null) => void;
   logout: () => Promise<void>;
   hasPermission: (code: string) => boolean;
   refreshMe: () => Promise<void>;
@@ -309,6 +316,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [client, refreshMe]
   );
 
+  const adoptSession = useCallback((access: string, csrfToken?: string | null) => {
+    accessTokenInMemory = access;
+    if (csrfToken) csrfTokenInMemory = csrfToken;
+  }, []);
+
   const selectCompany = useCallback(
     async (id: string) => {
       const res = await client.selectCompany(id);
@@ -352,6 +364,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     client,
     login,
     selectCompany,
+      adoptSession,
     logout,
     hasPermission,
     refreshMe,

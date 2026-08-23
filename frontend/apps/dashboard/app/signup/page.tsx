@@ -185,7 +185,7 @@ export default function SignupPage() {
 }
 
 function SignupWizard() {
-  const { client, selectCompany } = useAuth();
+  const { client, selectCompany, adoptSession } = useAuth();
   const { t, locale } = useLocale();
   const router = useRouter();
   const errors = useSaasError();
@@ -326,6 +326,10 @@ function SignupWizard() {
 
     try {
       const result = await client.saas.signup.signup(body, idempotencyRef.current.key);
+      // Ҷавоби signup худаш access ва csrf-и нав дорад — онҳоро қабул мекунем,
+      // то selectCompany бе refresh равад (cookie-и кӯҳнаи CSRF дар браузер
+      // санҷиши double-submit-ро меафтонд — ченкунии зинда 2026-08-23).
+      adoptSession(result.access, result.csrf_token ?? null);
       // Сессия дар cookie-и HttpOnly-и refresh аст. `selectCompany` дархости
       // худро бе токен мефиристад, 401 мегирад, `tryRefresh` токенро аз
       // ҳамон cookie мегирад ва дархостро такрор мекунад — яъне ҳеҷ роҳи
@@ -345,7 +349,7 @@ function SignupWizard() {
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [client, form, goTo, selectCompany]);
+  }, [adoptSession, client, form, goTo, selectCompany]);
 
   // =============================================================================
   // Намоиш
