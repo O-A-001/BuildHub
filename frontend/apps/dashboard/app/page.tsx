@@ -44,11 +44,11 @@ import { useLocale } from "./locale";
 
 const LANDING_CSS = `
 .bh-landing { min-height: 100vh; background: ${bhColors.canvas}; color: ${bhColors.text}; }
-.bh-landing-inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.bh-landing-inner { position: relative; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .bh-landing-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 0; }
 .bh-landing-topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bh-landing-hero { position: relative; background: ${bhDark.surface}; color: ${bhDark.text}; overflow: hidden; }
-.bh-landing-hero::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(${bhDark.border} 1px, transparent 1px), linear-gradient(90deg, ${bhDark.border} 1px, transparent 1px); background-size: 44px 44px; opacity: 0.35; }
+.bh-landing-hero::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(${bhDark.border} 1px, transparent 1px), linear-gradient(90deg, ${bhDark.border} 1px, transparent 1px); background-size: 44px 44px; opacity: 0.35; pointer-events: none; }
 .bh-landing-hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: center; padding: 72px 0 84px; }
 .bh-landing-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid ${bhDark.border}; border-radius: 4px; background: ${bhDark.surfaceRaised}; color: ${bhDark.textMuted}; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
 .bh-landing-badge::before { content: ""; width: 14px; height: 3px; background: ${bhDark.accent}; border-radius: 1px; }
@@ -64,9 +64,6 @@ const LANDING_CSS = `
 .bh-landing-btn[data-variant="secondary"] { background: ${bhColors.surface}; border-color: ${bhColors.borderStrong}; color: ${bhColors.text}; }
 .bh-landing-btn[data-variant="secondary"]:hover { background: ${bhColors.surfaceMuted}; }
 .bh-landing-btn:focus-visible { outline: 2px solid ${bhDark.accent}; outline-offset: 2px; }
-.bh-landing-hero-note { margin-top: 14px; font-size: 13px; color: ${bhDark.textMuted}; }
-.bh-landing-hero-note a { color: ${bhDark.accent}; text-decoration: none; }
-.bh-landing-hero-note a:hover { text-decoration: underline; }
 .bh-landing-locale { display: inline-flex; border: 1px solid ${bhDark.border}; border-radius: 6px; overflow: hidden; }
 .bh-landing-locale button { border: 0; border-radius: 0; background: transparent; color: ${bhDark.textMuted}; min-height: 44px; padding: 0 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
 .bh-landing-locale button + button { border-left: 1px solid ${bhDark.border}; }
@@ -199,11 +196,6 @@ export default function Home() {
                   {t("landing.cta.login")}
                 </Link>
               </div>
-              <p className="bh-landing-hero-note">
-                {t("landing.cta.haveAccount")} <Link href="/login">{t("landing.cta.login")}</Link>
-                {" · "}
-                <Link href="/reset-password">{t("landing.cta.forgot")}</Link>
-              </p>
             </div>
             <BlueprintArt />
           </div>
