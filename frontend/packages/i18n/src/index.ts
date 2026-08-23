@@ -227,6 +227,7 @@ const tg: Dict = {
   "auth.profile": "Профил",
   "auth.permissionsCount": "Иҷозатҳо",
   "auth.noCompanies": "Шумо дар ягон ширкат узвият надоред.",
+  "auth.noCompaniesHint": "Ин ҳисоб ба ягон ширкат баста нест. Агар шуморо даъват карда бошанд, аз пайванди мактуб дароед; агар корманди платформа бошед, консол дар /platform аст; вагарна бо ҳисоби дигар ворид шавед.",
   "auth.chooseCompany": "Интихоб",
   // --- Барқарорсозии парол (Phase 19) ---
   //
@@ -796,6 +797,7 @@ const ru: Dict = {
   "auth.profile": "Профиль",
   "auth.permissionsCount": "Права доступа",
   "auth.noCompanies": "Вы не состоите ни в одной компании.",
+  "auth.noCompaniesHint": "Этот аккаунт не привязан ни к одной компании. Если вас пригласили — войдите по ссылке из письма; если вы сотрудник платформы — консоль на /platform; иначе войдите под другим аккаунтом.",
   "auth.chooseCompany": "Выбрать",
   // --- Восстановление пароля (Phase 19) ---
   // Эти ключи читают три приложения (dashboard, field-PWA, консоль платформы)
@@ -1318,6 +1320,7 @@ const en: Dict = {
   "auth.profile": "Profile",
   "auth.permissionsCount": "Permissions",
   "auth.noCompanies": "You are not a member of any company.",
+  "auth.noCompaniesHint": "This account is not linked to any company. If you were invited, use the link from the e-mail; platform staff use the console at /platform; otherwise sign in with a different account.",
   "auth.chooseCompany": "Choose",
   // --- Password reset (Phase 19) ---
   // Read by three apps (dashboard, the field PWA and the platform console) —

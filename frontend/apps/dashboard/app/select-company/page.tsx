@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
-import { Button } from "@buildhub/ui";
+import { Button, EmptyState, IconInventory, IconLogout } from "@buildhub/ui";
 import { AuthFrame } from "../components/AuthFrame";
 import { useLocale } from "../locale";
 
@@ -18,7 +18,7 @@ function initialsOf(name: string): string {
 }
 
 export default function SelectCompanyPage() {
-  const { me, loading, selectCompany } = useAuth();
+  const { me, loading, selectCompany, logout } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
 
@@ -48,9 +48,27 @@ export default function SelectCompanyPage() {
   return (
     <AuthFrame title={t("auth.selectCompany")}>
       {me.companies.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
-          {t("auth.noCompanies")}
-        </p>
+        /* Роҳи сарбаста набошад: корбари бе узвият (масалан, ҳисоби платформа,
+           ки нохост ба dashboard даромад) бояд фаҳмад, ки чӣ шуд, ва тавонад
+           барояд. Матни `auth.noCompanies` мемонад — тестҳо онро мехонанд. */
+        <EmptyState
+          icon={<IconInventory />}
+          title={t("auth.noCompanies")}
+          hint={t("auth.noCompaniesHint")}
+          action={
+            <Button
+              variant="secondary"
+              icon={<IconLogout size={16} />}
+              onClick={() => {
+                void logout();
+                router.replace("/login");
+              }}
+            >
+              {t("auth.logout")}
+            </Button>
+          }
+          style={{ paddingTop: 8, paddingBottom: 8, justifyItems: "start", textAlign: "left" }}
+        />
       ) : (
         <ul className="bh-auth-list">
           {me.companies.map((c) => (
