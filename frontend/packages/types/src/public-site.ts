@@ -133,16 +133,18 @@ export interface PublicSiteSettingsDto {
   footer_style: string;
 
   // --- тамос ва суроға ---
-  phone: string;
-  email: string;
+  // Номҳо айнан аз serializer-и backend (`contact_phone`, `map_lat`, …) —
+  // ислоҳи қарордод: номҳои кӯтоҳ 400 `unknown_field` медоданд.
+  contact_phone: string;
+  contact_email: string;
   whatsapp: string;
   telegram: string;
   instagram: string;
   facebook: string;
   youtube: string;
   address: string;
-  latitude: DecimalString | null;
-  longitude: DecimalString | null;
+  map_lat: DecimalString | null;
+  map_lng: DecimalString | null;
 
   // --- забонҳо ---
   supported_locales: PublicSiteLocale[];
@@ -191,16 +193,16 @@ export interface PublicSiteSettingsUpdateBody {
   body_font?: string;
   header_style?: string;
   footer_style?: string;
-  phone?: string;
-  email?: string;
+  contact_phone?: string;
+  contact_email?: string;
   whatsapp?: string;
   telegram?: string;
   instagram?: string;
   facebook?: string;
   youtube?: string;
   address?: string;
-  latitude?: DecimalString | null;
-  longitude?: DecimalString | null;
+  map_lat?: DecimalString | null;
+  map_lng?: DecimalString | null;
   supported_locales?: PublicSiteLocale[];
   default_locale?: PublicSiteLocale;
   seo_title?: string;

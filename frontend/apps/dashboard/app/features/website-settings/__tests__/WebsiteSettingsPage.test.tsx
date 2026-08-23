@@ -167,7 +167,14 @@ describe("WebsiteSettingsPage — save", () => {
       supported_locales: ["tg", "ru"],
       default_locale: "tg",
       expected_version: 3,
+      // Регресс: номҳои кӯтоҳ (`phone`, `email`) 400 `unknown_field` медоданд —
+      // қарордоди сервер `contact_phone`/`contact_email` аст.
+      contact_phone: "+992 00 000 0000",
+      contact_email: "site@example.test",
     });
+    const bodyKeys = Object.keys(calls.patch[0]?.body as Record<string, unknown>);
+    expect(bodyKeys).not.toContain("phone");
+    expect(bodyKeys).not.toContain("email");
     expect(await screen.findByText(t("success.saved"))).toBeInTheDocument();
   });
 
