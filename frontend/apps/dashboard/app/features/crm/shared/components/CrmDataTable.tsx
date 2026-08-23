@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconChevronDown, IconChevronUp, IconClose } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { CrmEmptyState } from "./CrmEmptyState";
 import { CrmErrorState } from "./CrmErrorState";
@@ -125,6 +126,22 @@ function alignOf(align: CrmColumnAlign | undefined): CSSProperties["textAlign"] 
   return "left";
 }
 
+/**
+ * Сутуни рост-ҳамсаф сутуни РАҚАМӢ аст (маблағ, фоиз, шумора): `data-numeric`
+ * ба CSS-и муштарак мегӯяд, ки рақамҳоро tabular ва рост нишон диҳад, то
+ * сутуни маблағ дар ҳар сатр дақиқ ҳамсаф бошад.
+ */
+function numericOf(align: CrmColumnAlign | undefined): "1" | undefined {
+  return align === "end" ? "1" : undefined;
+}
+
+/** Нишонаи тартиб — танҳо визуалӣ; ҳолат дар `aria-sort`-и `<th>` аст. */
+function SortMark({ state }: { state: "ascending" | "descending" | "none" }) {
+  if (state === "ascending") return <IconChevronUp size={14} />;
+  if (state === "descending") return <IconChevronDown size={14} />;
+  return <IconChevronDown size={14} style={{ color: crmColors.borderStrong }} />;
+}
+
 export function CrmDataTable<T>({
   columns,
   rows,
@@ -203,15 +220,29 @@ export function CrmDataTable<T>({
       </span>
 
       {selectable && selectedSet.size > 0 ? (
-        <div className="row" style={{ gap: 8 }}>
-          <span aria-live="polite">
+        <div
+          className="row"
+          style={{
+            gap: 10,
+            padding: "6px 8px 6px 12px",
+            border: `1px solid ${crmColors.border}`,
+            borderRadius: 8,
+            background: crmColors.accentSoft,
+            borderLeft: `3px solid ${crmColors.accent}`,
+            fontSize: 13,
+          }}
+        >
+          <span aria-live="polite" style={{ fontWeight: 600, color: crmColors.accentText }}>
             {t("crm.common.selected")}: {selectedSet.size}
           </span>
           <button
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="ghost"
+            data-size="sm"
             onClick={() => onSelectionChange?.([])}
           >
+            <IconClose size={14} />
             {t("crm.common.clearSelection")}
           </button>
         </div>
@@ -249,6 +280,7 @@ export function CrmDataTable<T>({
                     scope="col"
                     className={column.hideOnMobile ? "crm-col-hide-mobile" : undefined}
                     aria-sort={state}
+                    data-numeric={numericOf(column.align)}
                     style={{ width: column.width, textAlign: alignOf(column.align) }}
                   >
                     {canSort ? (
@@ -262,17 +294,18 @@ export function CrmDataTable<T>({
                           background: "transparent",
                           padding: 0,
                           font: "inherit",
-                          color: "inherit",
+                          color: state === "none" ? "inherit" : crmColors.text,
+                          letterSpacing: "inherit",
+                          textTransform: "inherit",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 4,
                           cursor: "pointer",
+                          borderRadius: 4,
                         }}
                       >
                         <span>{column.header}</span>
-                        <span aria-hidden="true" style={{ color: crmColors.borderStrong }}>
-                          {state === "ascending" ? "▲" : state === "descending" ? "▼" : "↕"}
-                        </span>
+                        <SortMark state={state ?? "none"} />
                       </button>
                     ) : (
                       column.header
@@ -330,7 +363,11 @@ export function CrmDataTable<T>({
               const id = rowKey(row);
               const rowSelectable = selectable && (isRowSelectable ? isRowSelectable(row) : true);
               return (
-                <tr key={id} data-row-id={id}>
+                <tr
+                  key={id}
+                  data-row-id={id}
+                  data-selected={selectable && selectedSet.has(id) ? "true" : undefined}
+                >
                   {selectable ? (
                     <td>
                       <span className="crm-cell-label">{t("crm.common.select")}</span>
@@ -349,6 +386,7 @@ export function CrmDataTable<T>({
                     <td
                       key={column.key}
                       className={column.hideOnMobile ? "crm-col-hide-mobile" : undefined}
+                      data-numeric={numericOf(column.align)}
                       style={{ textAlign: alignOf(column.align) }}
                     >
                       <span className="crm-cell-label">

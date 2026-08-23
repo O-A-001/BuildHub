@@ -1,7 +1,7 @@
 "use client";
 
 // Кирпичҳои ХУРДи муштараки BUILDHUB FIELD: боркунӣ, ҳолати холӣ, ҳолати хато,
-// ҳолати ОФЛАЙН, нишона ва навори хабар.
+// ҳолати ОФЛАЙН, нишона, навори хабар, сарлавҳаи экран ва бахши рӯйхат.
 //
 // *** ЧОР ҲОЛАТИ ҲАТМӢ, НА СЕ ***
 // Дар dashboard се ҳолати примитив кифоя буд: `loading`, `error`, `empty`. Дар
@@ -16,9 +16,19 @@
 //
 // *** ҚОИДАИ §28 ***
 // Ранг ҳеҷ гоҳ ягона ҳомили маъно нест. Ҳар нишона матн дорад ва ҳар ҳолат ном
-// дорад. Дар нури офтоби майдон ин на нозукӣ, балки шарти хонда шудан аст.
+// дорад. Иконҳо ҳамеша `aria-hidden`-анд — маъно аз матни ҳамсоя меояд. Дар
+// нури офтоби майдон ин на нозукӣ, балки шарти хонда шудан аст.
 
 import type { CSSProperties, ReactNode } from "react";
+import {
+  IconError,
+  IconInbox,
+  IconInfo,
+  IconOffline,
+  IconSearch,
+  IconSuccess,
+  IconWarning,
+} from "@buildhub/ui";
 
 import { useLocale } from "../../../locale";
 import {
@@ -26,6 +36,10 @@ import {
   fieldBadgeStyle,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldSectionTitleStyle,
+  fieldStripeStyle,
   srOnly,
   useFieldSharedStyles,
   type FieldTone,
@@ -66,7 +80,7 @@ export function FieldLoadingState({ label, rows = 3, style }: FieldLoadingStateP
       role="status"
       aria-live="polite"
       aria-busy="true"
-      style={{ display: "grid", gap: 12, ...style }}
+      style={{ display: "grid", gap: 12, padding: "8px 0", ...style }}
     >
       {Array.from({ length: count }, (_unused, index) => (
         <FieldSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} />
@@ -97,6 +111,9 @@ export interface FieldEmptyStateProps {
  * Ҳарду матн ҳатмист: сарлавҳа мегӯяд, ки ҳозир чизе нест, ва шарҳ мегӯяд, ки
  * дар ин ҷо УМУМАН чӣ пайдо мешавад. Бе шарҳ корбар намедонад, интизор шавад ё
  * ба админ занг занад — ва аксаран занг мезанад.
+ *
+ * Аломати икон ду варианти холиро ШАКЛАН фарқ мекунад: «сабади холӣ» барои
+ * базаи холӣ, «ҷустуҷӯ» барои филтри бенатиҷа.
  */
 export function FieldEmptyState({
   variant = "empty",
@@ -106,6 +123,7 @@ export function FieldEmptyState({
   style,
 }: FieldEmptyStateProps) {
   const { t } = useLocale();
+  useFieldSharedStyles();
 
   const resolvedTitle =
     title ?? t(variant === "noResults" ? "field.common.noResults" : "field.common.empty");
@@ -120,11 +138,14 @@ export function FieldEmptyState({
         gap: 8,
         justifyItems: "center",
         textAlign: "center",
-        padding: "48px 16px",
+        padding: "40px 16px",
         ...style,
       }}
     >
-      <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: fieldColors.text }}>
+      <span className="bhfl-mark" aria-hidden="true">
+        {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+      </span>
+      <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: fieldColors.text }}>
         {resolvedTitle}
       </p>
       {resolvedHint === "" ? null : (
@@ -132,7 +153,7 @@ export function FieldEmptyState({
           {resolvedHint}
         </p>
       )}
-      {action}
+      {action ? <div style={{ marginTop: 6, width: "100%", maxWidth: 320 }}>{action}</div> : null}
     </div>
   );
 }
@@ -162,6 +183,7 @@ export interface FieldErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панели хато — стрипи сурхи 3px дар чап, икон + унвон, `request_id` дар `<code>`. */
 export function FieldErrorState({
   variant = "error",
   title,
@@ -181,12 +203,30 @@ export function FieldErrorState({
     <div
       role="alert"
       data-variant={variant}
-      style={{ display: "grid", gap: 10, padding: "32px 4px", justifyItems: "start", ...style }}
+      style={{
+        ...fieldCardStyle,
+        borderLeft: `3px solid ${fieldColors.danger}`,
+        display: "grid",
+        gap: 8,
+        margin: "12px 0",
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: fieldColors.danger }}>
-        {title ?? t(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 16,
+          fontWeight: 700,
+          color: fieldColors.danger,
+        }}
+      >
+        <IconError size={20} />
+        <span>{title ?? t(keys.title)}</span>
       </p>
-      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      {message ? <p style={{ margin: 0, fontSize: 14, color: fieldColors.text }}>{message}</p> : null}
       <p style={{ margin: 0, fontSize: 14, color: fieldColors.textMuted }}>
         {hint ?? t(keys.hint)}
       </p>
@@ -205,7 +245,7 @@ export function FieldErrorState({
       ) : null}
 
       {onRetry ? (
-        <button type="button" className="bhfl-btn" onClick={onRetry}>
+        <button type="button" className="bhfl-btn" style={{ marginTop: 4 }} onClick={onRetry}>
           {retryLabel ?? t("field.common.action.retry")}
         </button>
       ) : null}
@@ -268,7 +308,10 @@ export function FieldOfflineState({ variant = "blocked", style }: FieldOfflineSt
           ...style,
         }}
       >
-        <strong>{t("field.shell.offline")}</strong> {t("field.shell.offlineHint")}
+        <IconOffline size={18} />
+        <span>
+          <strong>{t("field.shell.offline")}</strong> {t("field.shell.offlineHint")}
+        </span>
       </div>
     );
   }
@@ -279,15 +322,18 @@ export function FieldOfflineState({ variant = "blocked", style }: FieldOfflineSt
       data-testid="field-offline-blocked"
       style={{
         display: "grid",
-        gap: 10,
+        gap: 12,
         justifyItems: "center",
         textAlign: "center",
         padding: "48px 16px",
         ...style,
       }}
     >
+      <span className="bhfl-mark bhfl-mark-lg" aria-hidden="true">
+        <IconOffline size={36} />
+      </span>
       <FieldBadge tone="warning" label={t("field.shell.offlineBadge")} />
-      <p style={{ margin: 0, fontSize: 18, fontWeight: 700, color: fieldColors.text }}>
+      <p style={{ margin: 0, fontSize: 20, fontWeight: 700, color: fieldColors.text }}>
         {t("field.shell.offlineLocked")}
       </p>
       <p style={{ margin: 0, maxWidth: 340, fontSize: 14, color: fieldColors.textMuted }}>
@@ -308,11 +354,13 @@ export interface FieldBadgeProps {
   label: string;
   tone?: FieldTone;
   withDot?: boolean;
+  /** Икон дар чап (масалан `IconClock` барои «дар навбат»). Ҳамеша `aria-hidden`. */
+  icon?: ReactNode;
   style?: CSSProperties;
 }
 
 /** §28: матн ҲАМЕША render мешавад — нуқтаи ранга танҳо такрори визуалист. */
-export function FieldBadge({ label, tone = "neutral", withDot = true, style }: FieldBadgeProps) {
+export function FieldBadge({ label, tone = "neutral", withDot = true, icon, style }: FieldBadgeProps) {
   const palette = FIELD_TONES[tone];
   return (
     <span
@@ -325,12 +373,13 @@ export function FieldBadge({ label, tone = "neutral", withDot = true, style }: F
         ...style,
       }}
     >
-      {withDot ? (
+      {icon ?? null}
+      {icon === undefined && withDot ? (
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 7,
+            height: 7,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",
@@ -340,6 +389,20 @@ export function FieldBadge({ label, tone = "neutral", withDot = true, style }: F
       <span>{label}</span>
     </span>
   );
+}
+
+/** Икони оҳанг барои навори хабар — аломати шаклӣ дар паҳлуи ранг (§28). */
+function toneIcon(tone: FieldTone): ReactNode {
+  switch (tone) {
+    case "danger":
+      return <IconError size={18} />;
+    case "warning":
+      return <IconWarning size={18} />;
+    case "success":
+      return <IconSuccess size={18} />;
+    default:
+      return <IconInfo size={18} />;
+  }
 }
 
 export interface FieldBannerProps {
@@ -352,7 +415,7 @@ export interface FieldBannerProps {
   style?: CSSProperties;
 }
 
-/** Хабари намоён дар болои мазмун (навсозии барнома, ҳолати шабака). */
+/** Хабари намоён дар болои мазмун (навсозии барнома, ҳолати шабака, конфликт). */
 export function FieldBanner({
   tone = "info",
   title,
@@ -374,22 +437,23 @@ export function FieldBanner({
         background: palette.background,
         color: palette.color,
         borderBottomColor: palette.border,
-        display: "grid",
-        gap: 8,
         ...style,
       }}
     >
-      <div style={{ display: "grid", gap: 2 }}>
-        <strong style={{ fontSize: 14 }}>{title}</strong>
-        {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
+      {toneIcon(tone)}
+      <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+        <div style={{ display: "grid", gap: 2 }}>
+          <strong style={{ fontSize: 14 }}>{title}</strong>
+          {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
+        </div>
+        {action}
       </div>
-      {action}
     </div>
   );
 }
 
 // =============================================================================
-// 6. Сарлавҳаи экран
+// 6. Сарлавҳаи экран ва бахши рӯйхат
 // =============================================================================
 
 export interface FieldPageHeaderProps {
@@ -398,7 +462,7 @@ export interface FieldPageHeaderProps {
 }
 
 /**
- * Сарлавҳаи экран — ҳамеша `<h1>`.
+ * Сарлавҳаи экран — ҳамеша `<h1>`, 22px/700, бе breadcrumb.
  *
  * Дар барномаи мобилӣ ҳар экран саҳифаи МУСТАҚИЛ аст ва screen reader аз рӯи
  * сарлавҳаи сатҳи як ҷойро муайян мекунад. Навори поёнӣ сарлавҳа НЕСТ — он
@@ -412,14 +476,68 @@ export function FieldPageHeader({ title, action }: FieldPageHeaderProps) {
         alignItems: "center",
         justifyContent: "space-between",
         gap: 12,
+        paddingBottom: 12,
         marginBottom: 16,
+        borderBottom: `1px solid ${fieldColors.border}`,
       }}
     >
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{title}</h1>
-      {action}
+      <h1
+        style={{
+          margin: 0,
+          fontSize: 22,
+          lineHeight: 1.25,
+          fontWeight: 700,
+          letterSpacing: "-0.01em",
+          color: fieldColors.text,
+          minWidth: 0,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {title}
+      </h1>
+      {action ? <div style={{ flex: "0 0 auto" }}>{action}</div> : null}
     </header>
   );
 }
 
-/** Матни танҳо барои screen reader — аз `styles.ts` содир мешавад. */
-export { srOnly, fieldCardStyle };
+export interface FieldListSectionProps {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  style?: CSSProperties;
+}
+
+/**
+ * Бахши рӯйхат — сарлавҳаи сатҳи ду + мазмун, БЕ корти печонанда.
+ *
+ * Панҷ экран (ҳозирӣ, ҳуҷҷат, мавод, техника, огоҳинома) ҳамин сохторро ҳар
+ * яке бо нусхаи худ доштанд. Кортҳо дар дохили рӯйхат мемонанд; бахш танҳо
+ * онҳоро гурӯҳбандӣ мекунад.
+ */
+export function FieldListSection({ title, hint, action, children, style }: FieldListSectionProps) {
+  return (
+    <section style={{ marginTop: 24, ...style }} aria-label={title}>
+      <div style={{ ...fieldRowStyle, alignItems: "center" }}>
+        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+          <h2 style={fieldSectionTitleStyle}>{title}</h2>
+          {hint ? (
+            <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>{hint}</p>
+          ) : null}
+        </div>
+        {action ? <div style={{ flex: "0 0 auto" }}>{action}</div> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Объектҳои услуби муштарак — аз `styles.ts` содир мешаванд. */
+export {
+  srOnly,
+  fieldCardStyle,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldSectionTitleStyle,
+  fieldStripeStyle,
+};

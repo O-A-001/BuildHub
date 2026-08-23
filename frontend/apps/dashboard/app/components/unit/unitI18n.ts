@@ -17,6 +17,8 @@ import { useLocale } from "../../locale";
 const tg = {
   // --- рӯйхат ---
   "units.list.newUnit": "Воҳиди нав",
+  "units.detail.sections": "Бахшҳо",
+  "units.chessboard.legend": "Афсона",
   "units.list.bulkCreate": "Сохтани оммавӣ",
   "units.list.bulkUpdate": "Тағйири оммавӣ",
   "units.list.import": "Воридот",
@@ -198,6 +200,8 @@ type UnitDict = Record<UnitKey, string>;
 
 const ru: UnitDict = {
   "units.list.newUnit": "Новое помещение",
+  "units.detail.sections": "Разделы",
+  "units.chessboard.legend": "Легенда",
   "units.list.bulkCreate": "Массовое создание",
   "units.list.bulkUpdate": "Массовое изменение",
   "units.list.import": "Импорт",
@@ -363,6 +367,8 @@ const ru: UnitDict = {
 
 const en: UnitDict = {
   "units.list.newUnit": "New unit",
+  "units.detail.sections": "Sections",
+  "units.chessboard.legend": "Legend",
   "units.list.bulkCreate": "Bulk create",
   "units.list.bulkUpdate": "Bulk update",
   "units.list.import": "Import",

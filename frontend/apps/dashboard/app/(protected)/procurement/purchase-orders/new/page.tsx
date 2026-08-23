@@ -274,7 +274,7 @@ function OrderNewContent() {
         </div>
 
         <section className="stack" style={{ gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.common.lines")}</h2>
+          <h2 style={{ margin: 0, fontSize: 15 }}>{t("procurement.common.lines")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {t("procurement.common.serverTotalsHint")}
           </p>
@@ -286,7 +286,7 @@ function OrderNewContent() {
               style={{
                 gap: 10,
                 border: `1px solid ${procurementColors.border}`,
-                borderRadius: 10,
+                borderRadius: 8,
                 padding: 12,
                 margin: 0,
               }}
@@ -455,16 +455,11 @@ function OrderNewContent() {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="submit"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
             disabled={
               create.loading || supplier === "" || warehouse === "" || filledLines.length === 0
             }
-            style={{
-              background: procurementColors.accent,
-              borderColor: procurementColors.accent,
-              color: "#fff",
-              fontWeight: 600,
-            }}
+            data-variant="primary"
           >
             {create.loading ? t("procurement.common.saving") : t("procurement.common.create")}
           </button>

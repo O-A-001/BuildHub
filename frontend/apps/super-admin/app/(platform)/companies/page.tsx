@@ -33,7 +33,12 @@ import {
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
-import { PlatformEmptyView, PlatformPager } from "../../features/pageStates";
+import {
+  PlatformEmptyView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "../../features/pageStates";
 import { hasActiveFilters } from "../../features/urlFilters";
 import { useLocale } from "../../locale";
 
@@ -141,8 +146,10 @@ function CompaniesTable() {
 
   return (
     <section>
-      <h1>{t("platform.companies.title")}</h1>
-      <p className="muted">{t("platform.companies.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.companies.title")}
+        subtitle={t("platform.companies.subtitle")}
+      />
 
       <div className="filters">
         <div className="field">
@@ -282,7 +289,9 @@ function CompaniesTable() {
                   </td>
                   <td data-label={t("platform.companies.column.slug")}>{row.slug}</td>
                   <td data-label={t("platform.companies.column.status")}>
-                    {platformStatusLabel(locale, "companyStatus", row.status)}
+                    <PlatformStatusPlate code={row.status}>
+                      {platformStatusLabel(locale, "companyStatus", row.status)}
+                    </PlatformStatusPlate>
                   </td>
                   <td data-label={t("platform.companies.column.owner")}>
                     {row.owner_email === ""
@@ -291,13 +300,17 @@ function CompaniesTable() {
                   </td>
                   <td data-label={t("platform.companies.column.plan")}>{orDash(row.plan_code)}</td>
                   <td data-label={t("platform.companies.column.subscription")}>
-                    {row.subscription_status === ""
-                      ? t("platform.companies.noSubscription")
-                      : platformStatusLabel(
+                    {row.subscription_status === "" ? (
+                      t("platform.companies.noSubscription")
+                    ) : (
+                      <PlatformStatusPlate code={row.subscription_status}>
+                        {platformStatusLabel(
                           locale,
                           "subscriptionStatus",
                           row.subscription_status
                         )}
+                      </PlatformStatusPlate>
+                    )}
                   </td>
                   <td data-label={t("platform.companies.column.users")}>{row.user_count}</td>
                   <td data-label={t("platform.companies.column.projects")}>{row.project_count}</td>

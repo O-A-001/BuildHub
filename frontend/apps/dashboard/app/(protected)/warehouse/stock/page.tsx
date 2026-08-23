@@ -20,8 +20,10 @@ import {
   WarehouseField,
   WarehouseFilters,
   WarehouseGuard,
+  WarehouseLevelBar,
   WarehousePageHeader,
   WarehousePagination,
+  WarehouseQuantity,
   WarehouseTable,
   controlStyle,
   useWarehouseError,
@@ -90,11 +92,28 @@ function StockContent() {
       render: (row) => formatQuantity(row.quantity_in_transit),
     },
     {
-      // «Дастрас» аз СЕРВЕР меояд (`on_hand - reserved` дар serializer).
+      // «Дастрас» аз СЕРВЕР меояд (`on_hand - reserved` дар serializer). Хати
+      // борик танҳо ҳиссаи дастрасро аз мавҷуда НИШОН медиҳад — ҳеҷ ҳисоби
+      // домен; маъно аз матн ва `aria-valuetext`.
       key: "available",
       header: t("warehouse.stock.item.available"),
       numeric: true,
-      render: (row) => <strong>{formatQuantity(row.quantity_available)}</strong>,
+      render: (row) => {
+        const available = Number.parseFloat(row.quantity_available);
+        const onHand = Number.parseFloat(row.quantity_on_hand);
+        const ratio = onHand > 0 ? available / onHand : 0;
+        return (
+          <span className="stack" style={{ gap: 0, justifyItems: "end" }}>
+            <WarehouseQuantity strong>{formatQuantity(row.quantity_available)}</WarehouseQuantity>
+            <WarehouseLevelBar
+              ratio={ratio}
+              label={t("warehouse.stock.item.available")}
+              valueText={`${formatQuantity(row.quantity_available)} / ${formatQuantity(row.quantity_on_hand)}`}
+              tone={ratio <= 0 ? "danger" : ratio < 0.25 ? "warning" : undefined}
+            />
+          </span>
+        );
+      },
     },
     {
       key: "average_cost",

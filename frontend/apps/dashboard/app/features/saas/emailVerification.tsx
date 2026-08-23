@@ -28,6 +28,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError } from "@buildhub/api-client";
+import { Button } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import { SaasField, saasControlStyle } from "./shared";
 
@@ -176,9 +177,9 @@ export function EmailVerificationPanel({
         </p>
         {onLater !== undefined ? (
           <div className="row">
-            <button type="button" onClick={onLater}>
+            <Button variant="primary" onClick={onLater}>
               {t("saas.signup.verify.toDashboard")}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -248,8 +249,8 @@ export function EmailVerificationPanel({
       ) : null}
 
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           data-testid="verify-submit"
           disabled={busy}
           onClick={() => {
@@ -257,10 +258,10 @@ export function EmailVerificationPanel({
           }}
         >
           {busy ? t("saas.signup.verify.submitting") : t("saas.signup.verify.submit")}
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           data-testid="verify-resend"
           disabled={resending}
           onClick={() => {
@@ -268,12 +269,12 @@ export function EmailVerificationPanel({
           }}
         >
           {resending ? t("saas.signup.verify.resending") : t("saas.signup.verify.resend")}
-        </button>
+        </Button>
 
         {onLater !== undefined ? (
-          <button type="button" className="muted" data-testid="verify-later" onClick={onLater}>
+          <Button variant="ghost" data-testid="verify-later" onClick={onLater}>
             {laterLabel ?? t("saas.signup.verify.later")}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

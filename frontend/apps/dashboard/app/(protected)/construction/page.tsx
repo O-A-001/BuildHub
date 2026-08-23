@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { PermissionGate } from "@buildhub/permissions";
 import type { Project } from "@buildhub/types";
+import { IconBlocks } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   ConstructionEmptyState,
@@ -42,9 +43,9 @@ function ProjectCard({ project }: { project: Project }) {
     <li
       style={{
         border: `1px solid ${constructionColors.border}`,
-        borderRadius: 12,
+        borderRadius: 8,
         background: constructionColors.surface,
-        padding: 16,
+        padding: "16px 18px",
         listStyle: "none",
       }}
     >
@@ -52,7 +53,7 @@ function ProjectCard({ project }: { project: Project }) {
         <Link
           href={constructionRoutes.project(project.id)}
           className="bhc-focusable"
-          style={{ fontWeight: 700, fontSize: 15 }}
+          style={{ fontWeight: 600, fontSize: 15, color: constructionColors.text }}
         >
           {project.name === "" ? project.code : project.name}
         </Link>
@@ -71,14 +72,14 @@ function ProjectCard({ project }: { project: Project }) {
         {project.code}
         {project.city === "" ? "" : ` · ${project.city}`}
       </p>
-      <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <Link href={constructionRoutes.wbs(project.id)} className="bhc-focusable">
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <Link href={constructionRoutes.wbs(project.id)} className="bh-btn" data-variant="secondary" data-size="sm">
           {t("construction.common.navWbs")}
         </Link>
-        <Link href={constructionRoutes.schedule(project.id)} className="bhc-focusable">
+        <Link href={constructionRoutes.schedule(project.id)} className="bh-btn" data-variant="secondary" data-size="sm">
           {t("construction.common.navSchedule")}
         </Link>
-        <Link href={constructionRoutes.milestones(project.id)} className="bhc-focusable">
+        <Link href={constructionRoutes.milestones(project.id)} className="bh-btn" data-variant="secondary" data-size="sm">
           {t("construction.schedule.milestone.title")}
         </Link>
       </div>
@@ -99,7 +100,8 @@ function ConstructionHomeBody() {
         subtitle={t("construction.common.moduleSubtitle")}
         breadcrumbs={[{ label: t("construction.common.moduleTitle") }]}
         actions={
-          <Link href={constructionRoutes.templates()} className="bhc-focusable">
+          <Link href={constructionRoutes.templates()} className="bh-btn" data-variant="secondary">
+            <IconBlocks size={16} />
             {t("construction.common.navTemplates")}
           </Link>
         }
@@ -135,8 +137,8 @@ function ConstructionHomeBody() {
 
       {(projects.data ?? []).length > 0 ? (
         <ul
-          className="stack"
-          style={{ gap: 12, margin: 0, padding: 0, listStyle: "none" }}
+          className="bhc-cards"
+          style={{ margin: 0, padding: 0, listStyle: "none" }}
           aria-label={t("construction.common.selectProject")}
         >
           {(projects.data ?? []).map((project) => (

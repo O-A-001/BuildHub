@@ -52,6 +52,7 @@ import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError, type ApiClient, type FieldToday } from "@buildhub/api-client";
 import { fieldErrorMessage } from "@buildhub/i18n";
+import { IconForward, IconRefresh } from "@buildhub/ui";
 
 import { useLocale } from "../../../locale";
 import {
@@ -62,7 +63,11 @@ import {
   FieldPageHeader,
   fieldCardStyle,
   fieldColors,
+  fieldMetricValueStyle,
   fieldRoutes,
+  fieldSectionTitleStyle,
+  fieldStripeStyle,
+  type FieldTone,
 } from "../shared";
 
 // =============================================================================
@@ -242,13 +247,9 @@ export function FieldTodayView() {
       <FieldPageHeader
         title={t("field.today.title")}
         action={
-          <button
-            type="button"
-            className="bhfl-touch"
-            style={{ fontSize: 13, fontWeight: 600, color: fieldColors.accent }}
-            onClick={refresh}
-          >
-            {t("field.common.action.refresh")}
+          <button type="button" className="bhfl-btn bhfl-btn-inline" onClick={refresh}>
+            <IconRefresh size={16} />
+            <span>{t("field.common.action.refresh")}</span>
           </button>
         }
       />
@@ -263,7 +264,10 @@ export function FieldTodayView() {
       ) : null}
 
       {!state.loading && allowed && errorText !== null ? (
-        <p role="alert" style={{ margin: "0 0 12px", fontSize: 14, color: fieldColors.danger }}>
+        <p
+          role="alert"
+          style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: fieldColors.danger }}
+        >
           {errorText}
         </p>
       ) : null}
@@ -304,8 +308,11 @@ function TodayCard({ def, payload }: TodayCardProps) {
   const { t } = useLocale();
 
   return (
-    <article data-testid={`field-today-section-${def.code}`} style={fieldCardStyle}>
-      <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+    <article
+      data-testid={`field-today-section-${def.code}`}
+      style={{ ...fieldCardStyle, ...fieldStripeStyle(todayCardTone(def, payload)) }}
+    >
+      <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
         {t(`field.today.section.${def.code}`)}
       </h2>
 
@@ -313,21 +320,45 @@ function TodayCard({ def, payload }: TodayCardProps) {
         <TodayCardBody def={def} payload={payload} />
 
         {def.route === null ? (
-          <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+          <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
             {t("field.today.approvals.noScreen")}
           </span>
         ) : (
-          <Link
-            href={def.route}
-            className="bhfl-btn bhfl-touch"
-            style={{ display: "block", lineHeight: "24px" }}
-          >
-            {t("field.common.action.open")}
+          <Link href={def.route} className="bhfl-btn bhfl-touch">
+            <span>{t("field.common.action.open")}</span>
+            <IconForward size={16} />
           </Link>
         )}
       </div>
     </article>
   );
+}
+
+/**
+ * Оҳанги стрипи корт — ТАНҲО ранг (§28): ҳамон ҳолат дар дохили корт бо матн
+ * ва плейт низ ҳаст. Мӯҳлатгузашта -> сурх, нохонда -> кабуд, смена -> сабз ё
+ * амбар, боқимонда -> хокистарӣ.
+ */
+function todayCardTone(def: FieldTodaySectionDef, payload: FieldToday): FieldTone {
+  switch (def.code) {
+    case "shift": {
+      const shift = payload.shift;
+      if (shift === undefined || shift.worker_id === null) return "neutral";
+      return shift.checked_in ? "success" : "warning";
+    }
+    case "tasks":
+      return (payload.tasks?.overdue ?? 0) > 0 ? "danger" : "neutral";
+    case "defects":
+      return (payload.defects?.overdue ?? 0) > 0 ? "danger" : "neutral";
+    case "equipment":
+      return (payload.equipment?.overdue ?? 0) > 0 ? "danger" : "neutral";
+    case "approvals":
+      return (payload.approvals?.overdue ?? 0) > 0 ? "danger" : "neutral";
+    case "notifications":
+      return (payload.notifications?.unread ?? 0) > 0 ? "info" : "neutral";
+    default:
+      return "neutral";
+  }
 }
 
 function TodayCardBody({ def, payload }: TodayCardProps) {
@@ -504,16 +535,16 @@ interface TodayMetricProps {
   testId: string;
 }
 
-/** Рақам + ном. Ранг ҳеҷ гоҳ ягона ҳомили маъно нест (§28) — ном ҳамеша ҳаст. */
+/** Рақами 28px + ном. Ранг ҳеҷ гоҳ ягона ҳомили маъно нест (§28) — ном ҳамеша ҳаст. */
 function TodayMetric({ label, value, tone = "neutral", testId }: TodayMetricProps) {
   return (
     <p
       data-testid={testId}
-      style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}
+      style={{ margin: 0, display: "flex", alignItems: "center", gap: 12, fontSize: 15 }}
     >
-      <span style={{ fontSize: 24, fontWeight: 700, minWidth: 40 }}>{value}</span>
+      <span style={{ ...fieldMetricValueStyle, minWidth: 44 }}>{value}</span>
       {tone === "neutral" ? (
-        <span style={{ color: fieldColors.textMuted }}>{label}</span>
+        <span style={{ color: fieldColors.textMuted, fontWeight: 500 }}>{label}</span>
       ) : (
         <FieldBadge tone={tone} label={label} />
       )}

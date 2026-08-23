@@ -27,6 +27,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { CompanyIntegration, ProviderDefinition } from "@buildhub/types";
+import { Button, IconDelete, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CONNECTION_STATUS_TONES,
@@ -39,7 +40,6 @@ import {
   IntegrationLoadingState,
   IntegrationSection,
   dateTimeText,
-  integrationColors,
   monoStyle,
   newIdempotencyKey,
   panelStyle,
@@ -208,7 +208,7 @@ export function IntegrationConnectionsSection() {
                 className="row"
                 style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}
               >
-                <h3 style={{ margin: 0, fontSize: 16 }}>
+                <h3 style={{ margin: 0 }}>
                   {name === nameKey ? provider.code : name}
                 </h3>
                 {/*
@@ -265,7 +265,7 @@ export function IntegrationConnectionsSection() {
                   {connection.status_reason === "" ? null : (
                     <p
                       data-reason={connection.status_reason}
-                      style={{ margin: 0, fontSize: 12, color: integrationColors.danger }}
+                      style={{ margin: 0, fontSize: 12, color: bhColors.danger }}
                     >
                       {t(
                         `${INTEGRATION_NAMESPACES.connectionReason}.${connection.status_reason}`
@@ -319,25 +319,21 @@ export function IntegrationConnectionsSection() {
               {canManage ? (
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {connection === null ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       className="bhin-focusable"
                       data-action="connect"
                       data-provider={provider.code}
                       disabled={busy}
                       onClick={() => void connectMutation.mutate(provider.code)}
-                      style={{
-                        background: integrationColors.accent,
-                        borderColor: integrationColors.accent,
-                        color: "#fff",
-                        fontWeight: 600,
-                      }}
                     >
                       {t("integrations.connections.connect")}
-                    </button>
+                    </Button>
                   ) : connection.requested_status === "connected" ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       className="bhin-focusable"
                       data-action="disconnect"
                       data-provider={provider.code}
@@ -345,10 +341,11 @@ export function IntegrationConnectionsSection() {
                       onClick={() => setDisconnectTarget(connection)}
                     >
                       {t("integrations.connections.disconnect")}
-                    </button>
+                    </Button>
                   ) : (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       className="bhin-focusable"
                       data-action="reconnect"
                       data-provider={provider.code}
@@ -356,20 +353,22 @@ export function IntegrationConnectionsSection() {
                       onClick={() => void statusMutation.mutate(connection, "connected")}
                     >
                       {t("integrations.connections.reconnect")}
-                    </button>
+                    </Button>
                   )}
 
                   {connection === null ? null : (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="bhin-focusable"
+                      icon={<IconDelete size={14} />}
                       data-action="remove"
                       data-provider={provider.code}
                       disabled={busy}
                       onClick={() => setRemoveTarget(connection)}
                     >
                       {t("integrations.connections.remove")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : null}

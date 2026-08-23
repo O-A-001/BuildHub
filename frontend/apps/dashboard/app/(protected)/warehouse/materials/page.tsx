@@ -3,6 +3,7 @@
 // Феҳристи мавод: ҷустуҷӯ + филтр аз рӯи навъ/ҳолат/категория.
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import { MATERIAL_STATUSES, MATERIAL_TYPES, type Material } from "@buildhub/types";
 import { useLocale } from "../../../locale";
@@ -18,7 +19,6 @@ import {
   WarehouseTable,
   controlStyle,
   useWarehouseError,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import { useMaterialCategories, useMaterialList } from "../../../features/warehouse/hooks";
@@ -96,16 +96,10 @@ function MaterialsContent() {
           canManage ? (
             <Link
               href={warehouseRoutes.materialNew}
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("warehouse.catalog.createMaterial")}
             </Link>
           ) : null

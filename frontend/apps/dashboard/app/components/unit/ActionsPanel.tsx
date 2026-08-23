@@ -11,7 +11,8 @@ import { statusLabel } from "@buildhub/i18n";
 import type { AllowedActions, AllowedStatusTransition, Unit, UnitStatus } from "@buildhub/types";
 import { useApiError } from "./useApiError";
 import { useUnitLocale } from "./unitI18n";
-import { LabeledField, Modal } from "./ui";
+import { useInventoryStyles } from "../coreStyles";
+import { LabeledField, Modal, Section } from "./ui";
 
 /** Амалҳое, ки танҳо гузаришанд ва тугмаи алоҳидаи худро надоранд. */
 const LINK_ACTIONS = new Set(["view", "update", "change_price"]);
@@ -25,6 +26,7 @@ interface PanelProps {
 
 export function ActionsPanel({ unit, allowed, onRefetch }: PanelProps) {
   const { t } = useUnitLocale();
+  useInventoryStyles();
   const [statusTarget, setStatusTarget] = useState<UnitStatus | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [reverseOpen, setReverseOpen] = useState(false);
@@ -53,47 +55,46 @@ export function ActionsPanel({ unit, allowed, onRefetch }: PanelProps) {
     allowed.actions.some((action) => action !== "view");
 
   return (
-    <div className="stack" style={{ gap: 8 }}>
-      <h2 style={{ fontSize: 16, margin: 0 }}>{t("units.actions.title")}</h2>
-      <div className="row">
+    <Section title={t("units.actions.title")}>
+      <div className="row" style={{ gap: 8 }}>
         {allowed.actions.includes("update") && (
           <Link href={`/units/${unit.id}/edit`}>
-            <button type="button">{t("action.update")}</button>
+            <button type="button" className="bh-btn" data-variant="secondary">{t("action.update")}</button>
           </Link>
         )}
         {allowed.actions.includes("change_price") && (
           <Link href={`/units/${unit.id}/pricing`}>
-            <button type="button">{t("action.change_price")}</button>
+            <button type="button" className="bh-btn" data-variant="secondary">{t("action.change_price")}</button>
           </Link>
         )}
         {transitions.length > 0 && (
-          <button type="button" onClick={() => openStatus(null)}>
+          <button type="button" className="bh-btn" data-variant="primary" onClick={() => openStatus(null)}>
             {t("units.actions.changeStatus")}
           </button>
         )}
         {shortcuts.map((action) => (
-          <button key={action} type="button" onClick={() => openStatus(shortcutTarget(action))}>
+          <button key={action} type="button" className="bh-btn" data-variant="secondary" onClick={() => openStatus(shortcutTarget(action))}>
             {t(`action.${action}`)}
           </button>
         ))}
         {allowed.actions.includes("archive") && (
-          <button type="button" onClick={() => setSimpleAction("archive")}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setSimpleAction("archive")}>
             {t("action.archive")}
           </button>
         )}
         {allowed.actions.includes("restore") && (
-          <button type="button" onClick={() => setSimpleAction("restore")}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setSimpleAction("restore")}>
             {t("action.restore")}
           </button>
         )}
         {allowed.actions.includes("reverse_sale") && (
-          <button type="button" onClick={() => setReverseOpen(true)}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setReverseOpen(true)}>
             {t("action.reverse_sale")}
           </button>
         )}
         {!hasAnything && <span className="muted">{t("units.actions.none")}</span>}
       </div>
-      <p className="muted" style={{ fontSize: 11, margin: 0 }}>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         {t("units.actions.source")}
         {allowed.price_locked ? ` · ${t("units.detail.priceLocked")}` : ""}
       </p>
@@ -134,7 +135,7 @@ export function ActionsPanel({ unit, allowed, onRefetch }: PanelProps) {
           onConflict={onRefetch}
         />
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -222,11 +223,11 @@ export function StatusChangeDialog({
             maxLength={255}
           />
         </LabeledField>
-        <div className="row">
-          <button type="submit" disabled={busy || transitions.length === 0}>
+        <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={busy || transitions.length === 0}>
             {busy ? t("common.saving") : t("common.confirm")}
           </button>
-          <button type="button" onClick={onClose} disabled={busy}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </button>
         </div>
@@ -290,7 +291,7 @@ export function ReverseSaleDialog({ unit, onClose, onDone, onConflict }: DialogB
             maxLength={255}
           />
         </LabeledField>
-        <div className="row">
+        <div className="bhinv-form-grid">
           <LabeledField label={t("field.code")} htmlFor="bh-reverse-contract">
             <input
               id="bh-reverse-contract"
@@ -313,11 +314,11 @@ export function ReverseSaleDialog({ unit, onClose, onDone, onConflict }: DialogB
             />
           </LabeledField>
         </div>
-        <div className="row">
-          <button type="submit" disabled={busy}>
+        <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={busy}>
             {busy ? t("common.saving") : t("common.confirm")}
           </button>
-          <button type="button" onClick={onClose} disabled={busy}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </button>
         </div>
@@ -377,11 +378,11 @@ export function ArchiveRestoreDialog({
             maxLength={255}
           />
         </LabeledField>
-        <div className="row">
-          <button type="submit" disabled={busy}>
+        <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={busy}>
             {busy ? t("common.saving") : t("common.confirm")}
           </button>
-          <button type="button" onClick={onClose} disabled={busy}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </button>
         </div>

@@ -38,7 +38,8 @@ import { useLocale } from "../../../locale";
 import { copyText } from "./constants";
 import { IntegrationCodeBlock } from "./chrome";
 import { IntegrationDialog } from "./dialogs";
-import { integrationColors, monoStyle, srOnly } from "./styles";
+import { Button, IconCopy, IconHide, IconShow, IconWarning, bhColors, bhRadius } from "@buildhub/ui";
+import { monoStyle, srOnly } from "./styles";
 
 export interface IntegrationSecretDialogProps {
   /**
@@ -119,11 +120,22 @@ export function IntegrationSecretDialog({
         data-testid="bhin-secret-warning"
         style={{
           margin: 0,
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 8,
+          padding: "10px 12px",
+          borderRadius: bhRadius.lg,
+          border: `1px solid ${bhColors.dangerSoft}`,
+          borderLeft: `3px solid ${bhColors.danger}`,
+          background: bhColors.dangerSoft,
           fontWeight: 600,
-          color: integrationColors.danger,
+          color: bhColors.danger,
         }}
       >
-        {warning}
+        <span style={{ display: "inline-flex", flex: "0 0 auto", paddingTop: 1 }}>
+          <IconWarning size={16} />
+        </span>
+        <span>{warning}</span>
       </p>
 
       <div className="stack" style={{ gap: 4 }}>
@@ -156,29 +168,25 @@ export function IntegrationSecretDialog({
       </div>
 
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className="bhin-focusable"
+          icon={<IconCopy size={16} />}
           onClick={() => void copy()}
-          style={{
-            background: integrationColors.accent,
-            borderColor: integrationColors.accent,
-            color: "#fff",
-            fontWeight: 600,
-          }}
         >
           {copied ? t("integrations.common.action.copied") : t("integrations.common.action.copy")}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
           className="bhin-focusable"
+          icon={revealed ? <IconHide size={16} /> : <IconShow size={16} />}
           aria-pressed={!revealed}
           onClick={() => setRevealed((value) => !value)}
         >
           {revealed
             ? t("integrations.common.action.hide")
             : t("integrations.common.action.details")}
-        </button>
+        </Button>
       </div>
 
       {/* Натиҷаи нусхабардорӣ ҳамеша эълон мешавад — screen reader онро мешунавад. */}

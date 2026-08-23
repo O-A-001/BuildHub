@@ -220,7 +220,8 @@ function LeaveNewContent() {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="submit"
-            className="bhwo-focusable bhwo-big-action"
+            className="bh-btn bhwo-big-action"
+            data-variant="primary"
             style={{ padding: "0 24px" }}
             disabled={
               create.loading ||
@@ -236,7 +237,8 @@ function LeaveNewContent() {
           </button>
           <button
             type="button"
-            className="bhwo-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => router.push(workforceOperationsRoutes.leave)}
             disabled={create.loading}
           >

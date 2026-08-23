@@ -53,7 +53,6 @@
 // танҳо-хониш ба ӯ 403-и ногаҳонӣ медод — гейт ҳамон `canReceive` аст.
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
 import type {
@@ -65,6 +64,8 @@ import type {
   SupplierDelivery,
 } from "@buildhub/types";
 
+import { IconCheck, IconInspection } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FIELD_PERMISSIONS,
@@ -72,11 +73,15 @@ import {
   FieldBanner,
   FieldEmptyState,
   FieldErrorState,
+  FieldListSection,
   FieldLoadingState,
   FieldPageHeader,
   FieldPhotoPicker,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldStripeStyle,
   useFieldSharedStyles,
   useOnline,
   type FieldPhotoUploader,
@@ -328,7 +333,7 @@ export function FieldMaterialsView() {
           action={
             <button
               type="button"
-              className="bhfl-btn"
+              className="bhfl-btn bhfl-btn-inline"
               onClick={() => {
                 setConflict(false);
                 receipts.reload();
@@ -343,7 +348,13 @@ export function FieldMaterialsView() {
       {!canReceive ? (
         <div
           data-testid="field-materials-read-only"
-          style={{ ...fieldCardStyle, marginTop: 16, display: "grid", gap: 6 }}
+          style={{
+            ...fieldCardStyle,
+            ...fieldStripeStyle("neutral"),
+            marginTop: 16,
+            display: "grid",
+            gap: 6,
+          }}
         >
           <strong style={{ fontSize: 15 }}>{t("field.materials.readOnly")}</strong>
           <span style={{ fontSize: 14, color: fieldColors.textMuted }}>
@@ -366,7 +377,7 @@ export function FieldMaterialsView() {
       ) : null}
 
       {/* --- расониданиҳои банақшагирифта --- */}
-      <Section title={t("field.materials.expected")}>
+      <FieldListSection title={t("field.materials.expected")}>
         {schedules.loading ? <FieldLoadingState /> : null}
         {schedules.error ? (
           <FieldErrorState
@@ -378,20 +389,23 @@ export function FieldMaterialsView() {
         {!schedules.loading && !schedules.error && (schedules.data?.results.length ?? 0) === 0 ? (
           <FieldEmptyState title={t("field.materials.expectedEmpty")} hint="" />
         ) : null}
-        <ul style={listStyle} data-testid="field-materials-schedules">
+        <ul style={fieldListStyle} data-testid="field-materials-schedules">
           {(schedules.data?.results ?? []).map((schedule) => (
-            <li key={schedule.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
-              <strong style={{ fontSize: 15 }}>
+            <li
+              key={schedule.id}
+              style={{ ...fieldCardStyle, ...fieldStripeStyle("info"), display: "grid", gap: 4 }}
+            >
+              <strong style={{ fontSize: 16 }}>
                 {t("field.materials.expectedDate")}: {fieldDate(schedule.expected_date)}
               </strong>
               {schedule.note ? <span style={{ fontSize: 13 }}>{schedule.note}</span> : null}
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- расониданиҳои омада --- */}
-      <Section title={t("field.materials.arrived")}>
+      <FieldListSection title={t("field.materials.arrived")}>
         {deliveries.loading ? <FieldLoadingState /> : null}
         {deliveries.error ? (
           <FieldErrorState
@@ -403,10 +417,13 @@ export function FieldMaterialsView() {
         {!deliveries.loading && !deliveries.error && (deliveries.data?.results.length ?? 0) === 0 ? (
           <FieldEmptyState title={t("field.materials.arrivedEmpty")} hint="" />
         ) : null}
-        <ul style={listStyle} data-testid="field-materials-deliveries">
+        <ul style={fieldListStyle} data-testid="field-materials-deliveries">
           {(deliveries.data?.results ?? []).map((delivery) => (
-            <li key={delivery.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
-              <strong style={{ fontSize: 15 }}>
+            <li
+              key={delivery.id}
+              style={{ ...fieldCardStyle, ...fieldStripeStyle("success"), display: "grid", gap: 4 }}
+            >
+              <strong style={{ fontSize: 16, overflowWrap: "anywhere" }}>
                 {t("field.materials.reference")}: {delivery.delivery_reference}
               </strong>
               <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
@@ -420,10 +437,10 @@ export function FieldMaterialsView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- қабулҳои анбор --- */}
-      <Section title={t("field.materials.receipts")}>
+      <FieldListSection title={t("field.materials.receipts")}>
         {receipts.loading ? <FieldLoadingState /> : null}
         {receipts.error ? (
           <FieldErrorState
@@ -439,7 +456,7 @@ export function FieldMaterialsView() {
           />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-materials-receipts">
+        <ul style={fieldListStyle} data-testid="field-materials-receipts">
           {(receipts.data?.results ?? []).map((receipt) => (
             <ReceiptCard
               key={receipt.id}
@@ -458,7 +475,7 @@ export function FieldMaterialsView() {
             />
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
     </>
   );
 }
@@ -466,17 +483,6 @@ export function FieldMaterialsView() {
 // =============================================================================
 // Ҷузъҳои дохилӣ
 // =============================================================================
-
-const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: 24 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 interface ReceiptCardProps {
   receipt: GoodsReceipt;
@@ -516,19 +522,16 @@ function ReceiptCard({
   const showPost = canReceive && POST_FROM.has(receipt.status);
   const canAttach = canReceive && !ATTACH_BLOCKED_FROM.has(receipt.status);
 
+  const tone = RECEIPT_TONES[receipt.status] ?? "neutral";
+
   return (
-    <li style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
-      >
-        <strong style={{ fontSize: 15 }}>{receipt.number}</strong>
+    <li style={{ ...fieldCardStyle, ...fieldStripeStyle(tone), display: "grid", gap: 10 }}>
+      <div style={fieldRowStyle}>
+        <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+          {receipt.number}
+        </strong>
         <FieldBadge
-          tone={RECEIPT_TONES[receipt.status] ?? "neutral"}
+          tone={tone}
           label={translate(locale, `warehouse.receiptStatus.${receipt.status}`)}
         />
       </div>
@@ -539,7 +542,10 @@ function ReceiptCard({
 
       {showReceive ? (
         <>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+          <label
+            className="bhfl-touch"
+            style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: 500 }}
+          >
             <input
               type="checkbox"
               className="bhfl-touch"
@@ -554,19 +560,25 @@ function ReceiptCard({
             disabled={busy}
             onClick={() => onReceive(receipt, requireInspection)}
           >
-            {t("field.materials.actionReceive")}
+            <IconCheck size={18} />
+            <span>{t("field.materials.actionReceive")}</span>
           </button>
         </>
       ) : null}
 
       {showInspect ? (
-        <button type="button" className="bhfl-btn" onClick={onToggle}>
-          {t("field.materials.actionInspect")}
+        <button type="button" className="bhfl-btn" aria-expanded={open} onClick={onToggle}>
+          <IconInspection size={18} />
+          <span>{t("field.materials.actionInspect")}</span>
         </button>
       ) : null}
 
       {showInspect && open ? (
-        <div style={{ display: "grid", gap: 12 }} data-testid="field-materials-inspect">
+        <div
+          className="bhfl-divider"
+          style={{ display: "grid", gap: 12 }}
+          data-testid="field-materials-inspect"
+        >
           <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>
             {t("field.materials.inspectIntro")}
           </p>
@@ -580,9 +592,17 @@ function ReceiptCard({
             return (
               <fieldset
                 key={line.id}
-                style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 6 }}
+                style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 8 }}
               >
-                <legend style={{ fontSize: 13, fontWeight: 600, padding: 0 }}>
+                <legend
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    padding: 0,
+                    marginBottom: 4,
+                    color: fieldColors.textStrong,
+                  }}
+                >
                   {t("field.materials.material")}: {fieldShortId(line.material)} ·{" "}
                   {t("field.materials.received")}: {fieldQuantity(line.quantity_received)}
                 </legend>
@@ -606,7 +626,7 @@ function ReceiptCard({
                 {lineError !== null ? (
                   <p
                     role="alert"
-                    style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}
+                    style={{ margin: 0, fontSize: 13, fontWeight: 600, color: fieldColors.danger }}
                   >
                     {t(
                       lineError === "tooBig"
@@ -698,7 +718,11 @@ function ReceiptPhotos({ receiptId }: { receiptId: string }) {
   );
 
   return (
-    <div data-testid="field-materials-photos" style={{ display: "grid", gap: 6 }}>
+    <div
+      data-testid="field-materials-photos"
+      className="bhfl-divider"
+      style={{ display: "grid", gap: 6 }}
+    >
       <strong style={{ fontSize: 14 }}>{t("field.materials.photos")}</strong>
       <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
         {online ? t("field.materials.photosHint") : t("field.materials.photosOffline")}
@@ -723,8 +747,8 @@ interface NumberFieldProps {
  */
 function NumberField({ label, value, onChange }: NumberFieldProps) {
   return (
-    <label style={{ display: "grid", gap: 4 }}>
-      <span style={{ fontSize: 13 }}>{label}</span>
+    <label style={{ display: "grid", gap: 6 }}>
+      <span className="bhfl-label" style={{ marginBottom: 0 }}>{label}</span>
       <input
         className="bhfl-input"
         type="text"

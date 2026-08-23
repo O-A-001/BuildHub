@@ -2,52 +2,43 @@
 
 // Токенҳои услуб ва CSS-и муштараки ПЛАТФОРМАИ SaaS (Phase 11).
 //
-// Ҳамон нақшаи `features/workforce/shared/styles.ts`, вале бо сарҳади тозаи
-// домен: луғати `saas.*` ва префикси синфҳои `bhsa-` (BuildHub SaaS).
+// Ранг, оҳанг, радиус ва объектҳои style-и такроршаванда акнун аз ЯК манбаъ —
+// `@buildhub/ui` — хонда мешаванд; ин файл танҳо номҳои худи модулро нигоҳ
+// медорад (`saasColors`, `SAAS_TONES`, …), то ҳеҷ воридкунанда тағйир наёбад.
 //
 // *** ЧАРО МАҲЗ `bhsa-` ***
 // `bhw-` (workforce), `bhwi-`, `bhc-` (customers), `bhx-`, `bhf-` (finance),
-// `bhp-` ва `bhe-` аллакай банданд, ва `bhw-`/`bhc-` дар лоиҳа аллакай як
-// бархӯрди мавҷуда доранд. Префикси чорҳарфа онро такрор намекунад.
+// `bhp-` ва `bhe-` аллакай банданд. Префикси чорҳарфа онро такрор намекунад.
 //
 // ҚОИДА (§28): ранг ҳеҷ гоҳ ягона ҳомили маъно нест — ҳар оҳанг ҷуфти худро
 // дар МАТН дорад. Коди ношинос ба `"neutral"` меафтад, яъне ҳолати нави
 // backend саҳифаро намешиканад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  bhColors,
+  bhRadius,
+  bhToneFromMap,
+  moduleCss,
+  useInjectedStyles,
+  srOnly as bhSrOnly,
+  badgeStyle as bhBadgeStyle,
+  panelStyle as bhPanelStyle,
+  checkboxStyle as bhCheckboxStyle,
+  type BhTone,
+  type BhToneStyle,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const saasColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  positive: "#15803d",
-  overlay: "rgba(15,23,42,0.45)",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `@buildhub/ui`) --------------------------
+export const saasColors = { ...bhColors } as const;
 
 /** Оҳанги визуалӣ; ҳеҷ маънои доменӣ надорад — танҳо ранг. */
-export type SaasTone = "neutral" | "info" | "success" | "warning" | "danger";
+export type SaasTone = BhTone;
 
-export interface SaasToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  dot: string;
-}
+export type SaasToneStyle = BhToneStyle;
 
-export const SAAS_TONES: Readonly<Record<SaasTone, SaasToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-};
+export const SAAS_TONES: Readonly<Record<SaasTone, SaasToneStyle>> = BH_TONES;
 
 /**
  * Оҳанги ПЛАН.
@@ -105,8 +96,7 @@ export function saasToneFromMap(
   code: string | null | undefined,
   fallback: SaasTone = "neutral"
 ): SaasTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 /**
@@ -126,92 +116,48 @@ export function usageTone(percent: number | null): SaasTone {
 // --- объектҳои style-и такроршаванда -----------------------------------------
 
 /** Матн танҳо барои screen reader. */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${saasColors.border}`,
-  borderRadius: 12,
-  background: saasColors.surface,
-  padding: 20,
-};
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 /** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: saasColors.accent,
-};
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
 export const SAAS_STYLE_ELEMENT_ID = "saas-shared-styles";
 
 /**
- * CSS-и муштарак — танҳо он чизе, ки бо `style`-и inline имконнопазир аст:
- * media query, keyframes ва `::backdrop`. Префикси `bhsa-`.
- *
- * Ҷадвал дар экрани танг ба КОРТ табдил меёбад: саҳифаи ҳисобномаҳо аз
- * телефон низ кушода мешавад ва ҷадвали ба рост баромада онро бекор мекард.
+ * CSS-и муштарак: қоидаҳои умумӣ (ҷадвал → корт, скелет, диалог, табҳо, гридҳо)
+ * аз `moduleCss("bhsa")` меоянд; дар зер ТАНҲО қоидаҳои хоси модул мемонанд —
+ * кортҳои навигатсияи саҳифаи танзимот ва зинапояи онбординг.
  */
-export const SAAS_SHARED_CSS = `
-.bhsa-table-wrap { overflow-x: auto; }
-.bhsa-table { width: 100%; border-collapse: collapse; }
-.bhsa-table th, .bhsa-table td { vertical-align: top; }
-.bhsa-table th { white-space: nowrap; text-align: left; }
-.bhsa-cell-label { display: none; }
-.bhsa-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: bhsa-pulse 1.4s ease-in-out infinite; }
-@keyframes bhsa-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .bhsa-skeleton { animation: none; } }
-.bhsa-focusable:focus-visible, .bhsa-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.bhsa-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.bhsa-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-.bhsa-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.bhsa-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #e5e7eb; }
-.bhsa-tab { border: 0; background: none; padding: 8px 14px; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; color: #64748b; }
-.bhsa-tab[aria-selected="true"] { color: #0f172a; font-weight: 600; border-bottom-color: #2563eb; }
-@media (max-width: 720px) {
-  .bhsa-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bhsa-table, .bhsa-table tbody, .bhsa-table tr, .bhsa-table td { display: block; width: 100%; }
-  .bhsa-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .bhsa-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .bhsa-table tr td:last-child { border-bottom: 0; }
-  .bhsa-table td[data-hide-mobile="1"] { display: none; }
-  .bhsa-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-}
+export const SAAS_SHARED_CSS = `${moduleCss("bhsa")}
+/* саҳифаи танзимот — гурӯҳҳо дар ду сутун */
+.bhsa-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bhsa-nav-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.bhsa-nav-list > li + li { border-top: 1px solid ${bhColors.border}; }
+.bhsa-nav-card { display: flex; align-items: center; gap: 12px; padding: 10px 4px; min-height: 44px; color: ${bhColors.text}; text-decoration: none; border-radius: ${bhRadius.md}px; transition: background-color 120ms ease; }
+a.bhsa-nav-card:hover { background: ${bhColors.surfaceMuted}; text-decoration: none; }
+a.bhsa-nav-card:focus-visible { outline: 2px solid ${bhColors.focus}; outline-offset: 2px; }
+.bhsa-nav-card[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.bhsa-nav-card > svg { color: ${bhColors.textSubtle}; flex: 0 0 auto; }
+.bhsa-nav-mark { width: 36px; height: 36px; border-radius: ${bhRadius.md}px; display: grid; place-items: center; background: ${bhColors.surfaceSunken}; color: ${bhColors.textStrong}; flex: 0 0 auto; }
+/* онбординг — зинапояи амудӣ бо доираҳои рақамӣ */
+.bhsa-stepper { list-style: none; margin: 0; padding: 0; display: grid; }
+.bhsa-step { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; padding: 16px 0; }
+.bhsa-step + .bhsa-step { border-top: 1px solid ${bhColors.border}; }
+.bhsa-step-index { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: ${bhColors.primary}; color: ${bhColors.primaryForeground}; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bhsa-step[data-satisfied="true"] .bhsa-step-index { background: ${bhColors.accent}; color: ${bhColors.accentForeground}; }
+.bhsa-step[data-status="skipped"] .bhsa-step-index { background: ${bhColors.surfaceSunken}; color: ${bhColors.textMuted}; }
+.bhsa-features { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.bhsa-features > li { display: flex; gap: 8px; align-items: flex-start; }
+.bhsa-features > li > svg { flex: 0 0 auto; margin-top: 1px; }
+@media (max-width: 900px) { .bhsa-settings-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .bhsa-nav-card { transition: none; } }
 `;
 
 /** Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад. */
 export function useSaasSharedStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(SAAS_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = SAAS_STYLE_ELEMENT_ID;
-    element.textContent = SAAS_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useInjectedStyles(SAAS_STYLE_ELEMENT_ID, SAAS_SHARED_CSS);
 }

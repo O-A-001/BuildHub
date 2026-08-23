@@ -11,6 +11,16 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { formatDate, formatDecimal, formatMoney } from "@buildhub/i18n";
 import type { Building, InventoryStats, Project, ProjectSummary } from "@buildhub/types";
+import {
+  Button,
+  Card,
+  IconDocuments,
+  IconEdit,
+  IconInventory,
+  IconPhoto,
+  IconWebsite,
+} from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../components/coreStyles";
 import { useT } from "../../../components/i18nExtra";
 import { apiMessage, isStaleVersion } from "../_shared/errors";
 import { DetailRow, ErrorBox, Loading, PageHeader, StatCard, TableEmpty } from "../_shared/state";
@@ -21,6 +31,8 @@ export default function ProjectDetailPage() {
   const projectId = params.projectId;
   const { client, hasPermission } = useAuth();
   const { t, locale } = useT();
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [project, setProject] = useState<Project | null>(null);
   const [summary, setSummary] = useState<ProjectSummary | null>(null);
@@ -93,7 +105,7 @@ export default function ProjectDetailPage() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading rows={5} />;
   if (!project) {
     return (
       <div className="stack">
@@ -114,54 +126,92 @@ export default function ProjectDetailPage() {
       <PageHeader
         title={`${project.name} [${project.code}]`}
         breadcrumbs={[{ href: "/projects", label: t("nav.projects") }]}
+        badges={<StatusBadge kind="project" status={project.status} />}
+        meta={
+          <>
+            <span>{t(`projectType.${project.project_type}`)}</span>
+            {project.city ? <span>{project.city}</span> : null}
+            <span>
+              {t("field.updatedAt")}: {formatDate(locale, project.updated_at)}
+            </span>
+          </>
+        }
       >
-        <StatusBadge kind="project" status={project.status} />
-        {canUpdate && <Link href={`/projects/${project.id}/edit`}>{t("common.edit")}</Link>}
+        {canUpdate && (
+          <Link href={`/projects/${project.id}/edit`} className="bh-btn" data-variant="secondary">
+            <IconEdit size={16} />
+            {t("common.edit")}
+          </Link>
+        )}
         {canArchive && !archived && (
-          <button type="button" disabled={busy} onClick={() => void changeArchiveState("archive")}>
+          <Button variant="ghost" disabled={busy} onClick={() => void changeArchiveState("archive")}>
             {t("common.archive")}
-          </button>
+          </Button>
         )}
         {canRestore && archived && (
-          <button type="button" disabled={busy} onClick={() => void changeArchiveState("restore")}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void changeArchiveState("restore")}
+          >
             {t("common.restore")}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
       <ErrorBox message={error} onRetry={() => void load()} />
 
-      <div className="row" style={{ gap: 16 }}>
-        {canViewBuildings && (
-          <Link href={`/projects/${project.id}/buildings`}>{t("nav.buildings")}</Link>
-        )}
-        {canViewMedia && <Link href={`/projects/${project.id}/media`}>{t("nav.media")}</Link>}
-        {canViewDocuments && (
-          <Link href={`/projects/${project.id}/documents`}>{t("nav.documents")}</Link>
-        )}
-        {canViewPublic && (
-          <Link href={`/projects/${project.id}/public`}>Public page</Link>
-        )}
-      </div>
+      {(canViewBuildings || canViewMedia || canViewDocuments || canViewPublic) && (
+        <nav className="bhinv-quicklinks" aria-label={t("common.quickLinks")}>
+          {canViewBuildings && (
+            <Link href={`/projects/${project.id}/buildings`}>
+              <IconInventory size={16} />
+              {t("nav.buildings")}
+            </Link>
+          )}
+          {canViewMedia && (
+            <Link href={`/projects/${project.id}/media`}>
+              <IconPhoto size={16} />
+              {t("nav.media")}
+            </Link>
+          )}
+          {canViewDocuments && (
+            <Link href={`/projects/${project.id}/documents`}>
+              <IconDocuments size={16} />
+              {t("nav.documents")}
+            </Link>
+          )}
+          {canViewPublic && (
+            <Link href={`/projects/${project.id}/public`}>
+              <IconWebsite size={16} />
+              {t("unitPublic.publicPage")}
+            </Link>
+          )}
+        </nav>
+      )}
 
-      <div className="cards">
+      <div className="bhcore-kpi-grid">
         <StatCard
           label={t("count.buildings")}
           value={formatDecimal(locale, String(summary?.buildings ?? project.buildings_count), 0)}
+          tone="neutral"
         />
         {stats && (
           <>
             <StatCard
               label={t("inventory.units")}
               value={formatDecimal(locale, String(stats.unit_count), 0)}
+              tone="neutral"
             />
             <StatCard
               label={t("inventory.available")}
               value={formatDecimal(locale, String(stats.available_count), 0)}
+              tone="success"
             />
             <StatCard
               label={t("inventory.sold")}
               value={formatDecimal(locale, String(stats.sold_count), 0)}
+              tone="danger"
             />
             <StatCard
               label={t("inventory.totalValue")}
@@ -175,92 +225,104 @@ export default function ProjectDetailPage() {
         )}
       </div>
 
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
-      <div className="table-wrap">
-        <table>
-          <tbody>
-            <DetailRow label={t("field.type")} value={t(`projectType.${project.project_type}`)} />
-            <DetailRow label={t("field.currency")} value={currency} />
-            <DetailRow label={t("field.country")} value={project.country ?? ""} />
-            <DetailRow label={t("field.region")} value={project.region ?? ""} />
-            <DetailRow label={t("field.city")} value={project.city} />
-            <DetailRow label={t("field.district")} value={project.district ?? ""} />
-            <DetailRow label={t("field.address")} value={project.address ?? ""} />
-            <DetailRow
-              label={t("field.latitude")}
-              value={formatDecimal(locale, project.latitude, 6)}
-            />
-            <DetailRow
-              label={t("field.longitude")}
-              value={formatDecimal(locale, project.longitude, 6)}
-            />
-            <DetailRow
-              label={t("field.plannedStartDate")}
-              value={formatDate(locale, project.planned_start_date)}
-            />
-            <DetailRow
-              label={t("field.actualStartDate")}
-              value={formatDate(locale, project.actual_start_date)}
-            />
-            <DetailRow
-              label={t("field.plannedCompletionDate")}
-              value={formatDate(locale, project.planned_completion_date)}
-            />
-            <DetailRow
-              label={t("field.actualCompletionDate")}
-              value={formatDate(locale, project.actual_completion_date)}
-            />
-            <DetailRow
-              label={t("field.landArea")}
-              value={formatDecimal(locale, project.total_land_area, 2)}
-            />
-            <DetailRow
-              label={t("field.totalBuildingArea")}
-              value={formatDecimal(locale, project.total_building_area, 2)}
-            />
-            <DetailRow
-              label={t("field.pricePerM2")}
-              value={formatMoney(locale, project.default_price_per_m2, currency)}
-            />
-            <DetailRow label={t("field.description")} value={project.description ?? ""} />
-            <DetailRow label={t("field.createdAt")} value={formatDate(locale, project.created_at)} />
-            <DetailRow label={t("field.updatedAt")} value={formatDate(locale, project.updated_at)} />
-            <DetailRow
-              label={t("field.archivedAt")}
-              value={formatDate(locale, project.archived_at)}
-            />
-          </tbody>
-        </table>
-      </div>
+      <Card title={t("common.details")} padding={0}>
+        <div className="table-wrap" style={{ border: 0, borderRadius: 0 }}>
+          <table>
+            <tbody>
+              <DetailRow label={t("field.type")} value={t(`projectType.${project.project_type}`)} />
+              <DetailRow label={t("field.currency")} value={currency} />
+              <DetailRow label={t("field.country")} value={project.country ?? ""} />
+              <DetailRow label={t("field.region")} value={project.region ?? ""} />
+              <DetailRow label={t("field.city")} value={project.city} />
+              <DetailRow label={t("field.district")} value={project.district ?? ""} />
+              <DetailRow label={t("field.address")} value={project.address ?? ""} />
+              <DetailRow
+                label={t("field.latitude")}
+                value={formatDecimal(locale, project.latitude, 6)}
+              />
+              <DetailRow
+                label={t("field.longitude")}
+                value={formatDecimal(locale, project.longitude, 6)}
+              />
+              <DetailRow
+                label={t("field.plannedStartDate")}
+                value={formatDate(locale, project.planned_start_date)}
+              />
+              <DetailRow
+                label={t("field.actualStartDate")}
+                value={formatDate(locale, project.actual_start_date)}
+              />
+              <DetailRow
+                label={t("field.plannedCompletionDate")}
+                value={formatDate(locale, project.planned_completion_date)}
+              />
+              <DetailRow
+                label={t("field.actualCompletionDate")}
+                value={formatDate(locale, project.actual_completion_date)}
+              />
+              <DetailRow
+                label={t("field.landArea")}
+                value={formatDecimal(locale, project.total_land_area, 2)}
+              />
+              <DetailRow
+                label={t("field.totalBuildingArea")}
+                value={formatDecimal(locale, project.total_building_area, 2)}
+              />
+              <DetailRow
+                label={t("field.pricePerM2")}
+                value={formatMoney(locale, project.default_price_per_m2, currency)}
+              />
+              <DetailRow label={t("field.description")} value={project.description ?? ""} />
+              <DetailRow label={t("field.createdAt")} value={formatDate(locale, project.created_at)} />
+              <DetailRow label={t("field.updatedAt")} value={formatDate(locale, project.updated_at)} />
+              <DetailRow
+                label={t("field.archivedAt")}
+                value={formatDate(locale, project.archived_at)}
+              />
+            </tbody>
+          </table>
+        </div>
+      </Card>
 
       {canViewBuildings && (
-        <>
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>{t("nav.buildings")}</h2>
-            <Link href={`/projects/${project.id}/buildings`}>
+        <Card
+          title={t("nav.buildings")}
+          padding={0}
+          actions={
+            <Link
+              href={`/projects/${project.id}/buildings`}
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
+            >
               {t("common.total")}: {formatDecimal(locale, String(buildingsTotal), 0)}
             </Link>
-          </div>
-          <div className="table-wrap">
+          }
+        >
+          <div className="table-wrap" style={{ border: 0, borderRadius: 0 }}>
             <table>
               <thead>
                 <tr>
                   <th>{t("field.name")}</th>
                   <th>{t("field.code")}</th>
                   <th>{t("field.buildingNumber")}</th>
-                  <th>{t("field.floorsAboveGround")}</th>
+                  <th style={{ textAlign: "right" }}>{t("field.floorsAboveGround")}</th>
                   <th>{t("field.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {buildings.map((building) => (
                   <tr key={building.id}>
-                    <td>
+                    <td style={{ fontWeight: 500 }}>
                       <Link href={`/buildings/${building.id}`}>{building.name}</Link>
                     </td>
-                    <td>{building.code}</td>
+                    <td>
+                      <code>{building.code}</code>
+                    </td>
                     <td>{building.building_number || "—"}</td>
-                    <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
+                    <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                      {formatDecimal(locale, String(building.floors_above_ground), 0)}
+                    </td>
                     <td>
                       <StatusBadge kind="building" status={building.status} />
                     </td>
@@ -270,7 +332,7 @@ export default function ProjectDetailPage() {
               </tbody>
             </table>
           </div>
-        </>
+        </Card>
       )}
     </div>
   );

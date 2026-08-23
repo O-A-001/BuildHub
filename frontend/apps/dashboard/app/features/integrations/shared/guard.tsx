@@ -81,7 +81,7 @@ export function IntegrationFeatureLocked({ requestId = null }: { requestId?: str
       variant="feature_locked"
       requestId={requestId}
       action={
-        <Link className="bhin-focusable" href={integrationRoutes.plans}>
+        <Link className="bh-btn bhin-focusable" data-variant="primary" href={integrationRoutes.plans}>
           {t("integrations.common.action.upgrade")}
         </Link>
       }

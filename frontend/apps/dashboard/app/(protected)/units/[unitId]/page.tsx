@@ -16,18 +16,30 @@ import type {
   UnitPriceHistory,
   UnitStatusHistory,
 } from "@buildhub/types";
+import {
+  IconBack,
+  IconDocuments,
+  IconClock,
+  IconPhoto,
+  IconWallet,
+  IconWebsite,
+} from "@buildhub/ui";
 import { ActionsPanel } from "../../../components/unit/ActionsPanel";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../components/coreStyles";
+import { PageHeader } from "../../projects/_shared/state";
 import { useApiError } from "../../../components/unit/useApiError";
 import { useHierarchy } from "../../../components/unit/useHierarchy";
 import { useRouteId } from "../../../components/unit/useRouteId";
 import { useUnitLocale } from "../../../components/unit/unitI18n";
-import { DefinitionGrid, Section, StatusBadge } from "../../../components/unit/ui";
+import { DefinitionGrid, ErrorBanner, LoadingBlock, Section, StatusBadge } from "../../../components/unit/ui";
 
 export default function UnitDetailPage() {
   const unitId = useRouteId("unitId");
   const { client } = useAuth();
   const { t, locale } = useUnitLocale();
   const { error, fail, setError } = useApiError();
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [unit, setUnit] = useState<Unit | null>(null);
   const [allowed, setAllowed] = useState<AllowedActions | null>(null);
@@ -78,8 +90,8 @@ export default function UnitDetailPage() {
 
   const hierarchy = useHierarchy(unit?.project ?? "", unit?.building ?? "");
 
-  if (loading && !unit) return <div>{t("common.loading")}</div>;
-  if (!unit) return <div role="alert" className="error">{error ?? t("error.not_found")}</div>;
+  if (loading && !unit) return <LoadingBlock rows={6} />;
+  if (!unit) return <ErrorBanner message={error ?? t("error.not_found")} />;
 
   const dash = t("units.common.notSet");
   const projectName = hierarchy.projects.find((item) => item.id === unit.project)?.name ?? dash;
@@ -108,38 +120,55 @@ export default function UnitDetailPage() {
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>
-          {unit.number} {unit.label ? `· ${unit.label}` : ""}
-        </h1>
-        <Link href="/units">{t("units.common.backToList")}</Link>
-      </div>
+      <PageHeader
+        title={`${unit.number}${unit.label ? ` · ${unit.label}` : ""}`}
+        breadcrumbs={[{ href: "/units", label: t("nav.units") }]}
+        badges={<StatusBadge status={unit.status} />}
+        meta={
+          <span>
+            {projectName} / {buildingName}
+            {unit.block ? ` / ${blockName}` : ""}
+            {unit.entrance ? ` / ${entranceName}` : ""}
+            {unit.floor ? ` / ${floorName}` : ""}
+          </span>
+        }
+      >
+        <Link href="/units" className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("units.common.backToList")}
+        </Link>
+      </PageHeader>
 
-      <div className="row">
-        <StatusBadge status={unit.status} />
-        <span className="muted">
-          {projectName} / {buildingName}
-          {unit.block ? ` / ${blockName}` : ""}
-          {unit.entrance ? ` / ${entranceName}` : ""}
-          {unit.floor ? ` / ${floorName}` : ""}
-        </span>
-      </div>
+      <ErrorBanner message={error} />
 
-      {error && <div role="alert" className="error">{error}</div>}
-
-      <div className="row">
-        <Link href={`/units/${unit.id}/history`}>{t("units.detail.openHistory")}</Link>
-        <Link href={`/units/${unit.id}/media`}>{t("units.detail.openMedia")}</Link>
-        <Link href={`/units/${unit.id}/documents`}>{t("units.detail.openDocuments")}</Link>
-        <Link href={`/units/${unit.id}/pricing`}>{t("units.detail.openPricing")}</Link>
+      <nav className="bhinv-quicklinks" aria-label={t("units.detail.sections")}>
+        <Link href={`/units/${unit.id}/history`}>
+          <IconClock size={16} />
+          {t("units.detail.openHistory")}
+        </Link>
+        <Link href={`/units/${unit.id}/media`}>
+          <IconPhoto size={16} />
+          {t("units.detail.openMedia")}
+        </Link>
+        <Link href={`/units/${unit.id}/documents`}>
+          <IconDocuments size={16} />
+          {t("units.detail.openDocuments")}
+        </Link>
+        <Link href={`/units/${unit.id}/pricing`}>
+          <IconWallet size={16} />
+          {t("units.detail.openPricing")}
+        </Link>
         {/*
           Муҳаррири профили оммавии Phase 4.5. Бе ин истинод саҳифаи
           `/units/{id}/public` вуҷуд дошт, вале аз интерфейс ба он ҳеҷ роҳ
           набуд — ҳамон намунаи лоиҳа ва бино («Public page» дар саҳифаи
           тафсилот) ин ҷо ғоиб буд.
         */}
-        <Link href={`/units/${unit.id}/public`}>{t("unitPublic.title")}</Link>
-      </div>
+        <Link href={`/units/${unit.id}/public`}>
+          <IconWebsite size={16} />
+          {t("unitPublic.title")}
+        </Link>
+      </nav>
 
       {allowed && <ActionsPanel unit={unit} allowed={allowed} onRefetch={load} />}
 
@@ -279,7 +308,7 @@ export default function UnitDetailPage() {
           ]}
         />
         {reservationExpired && (
-          <p className="error" style={{ margin: 0 }}>
+          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
             {t("units.detail.reservationExpired")}
           </p>
         )}
@@ -291,7 +320,7 @@ export default function UnitDetailPage() {
             {t("common.empty")}
           </p>
         ) : (
-          <ul>
+          <ul className="bhinv-list">
             {media.map((item) => (
               <li key={item.id}>
                 {t(`mediaKind.${item.kind}`)} · {item.title || item.original_filename}
@@ -308,7 +337,7 @@ export default function UnitDetailPage() {
             {t("common.empty")}
           </p>
         ) : (
-          <ul>
+          <ul className="bhinv-list">
             {documents.map((item) => (
               <li key={item.id}>
                 {t(`docType.${item.doc_type}`)} · {item.title || item.original_filename}
@@ -325,7 +354,7 @@ export default function UnitDetailPage() {
             {t("common.empty")}
           </p>
         ) : (
-          <ul>
+          <ul className="bhinv-list">
             {statusHistory.map((item) => (
               <li key={item.id}>
                 {formatDateTime(locale, item.created_at)} ·{" "}
@@ -347,7 +376,7 @@ export default function UnitDetailPage() {
             {t("common.empty")}
           </p>
         ) : (
-          <ul>
+          <ul className="bhinv-list">
             {priceHistory.map((item) => (
               <li key={item.id}>
                 {formatDateTime(locale, item.created_at)} · {money(item.old_final_price)} →{" "}

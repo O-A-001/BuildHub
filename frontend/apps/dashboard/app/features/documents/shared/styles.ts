@@ -9,6 +9,12 @@
 // `bhd-` (BuildHub Documents) бо ҳеҷ яке аз онҳо бархӯрд намекунад ва префикси
 // ЯГОНАи ин домен аст — ҳар синфи нави ин модул маҳз бо он сар мешавад.
 //
+// *** РАНГ АЗ `@buildhub/ui` МЕОЯД ***
+// Ин файл дигар палитраи худро надорад: `documentColors`, `DOCUMENT_TONES` ва
+// объектҳои style номҳои кӯҳнаи худро нигоҳ медоранд (то 30 файли воридкунанда
+// бетағйир монанд), вале қимат аз `tokens.ts`-и умумӣ мехонанд. Ранг як ҷо иваз
+// мешавад — ва дар тамоми маҳсулот.
+//
 // ҚОИДА (§28): ранг ҳеҷ гоҳ ягона ҳомили маъно нест — ҳар оҳанг ҷуфти худро
 // дар МАТН дорад. Коди ношинос ба `"neutral"` меафтад, яъне ҳолати нави
 // backend саҳифаро намешиканад.
@@ -19,40 +25,31 @@
 // Phase 10–12: рақаме, ки танҳо дар расм ҳаст, барои screen reader вуҷуд
 // надорад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  badgeStyle as bhBadgeStyle,
+  bhColors,
+  bhToneFromMap,
+  checkboxStyle as bhCheckboxStyle,
+  moduleCss,
+  monoStyle as bhMonoStyle,
+  panelStyle as bhPanelStyle,
+  srOnly as bhSrOnly,
+  useBhUiStyles,
+  useInjectedStyles,
+  type BhTone,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const documentColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  positive: "#15803d",
-  overlay: "rgba(15,23,42,0.45)",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `globals.css` ва `@buildhub/ui`) ----------
+export const documentColors = { ...bhColors } as const;
 
 /** Оҳанги визуалӣ; ҳеҷ маънои доменӣ надорад — танҳо ранг. */
-export type DocumentTone = "neutral" | "info" | "success" | "warning" | "danger";
+export type DocumentTone = BhTone;
 
-export interface DocumentToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  dot: string;
-}
+export type DocumentToneStyle = (typeof BH_TONES)[BhTone];
 
-export const DOCUMENT_TONES: Readonly<Record<DocumentTone, DocumentToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-};
+export const DOCUMENT_TONES = BH_TONES;
 
 /**
  * Оҳанги ҳолати ДЕЛЕГАТСИЯ.
@@ -75,70 +72,32 @@ export function documentToneFromMap(
   code: string | null | undefined,
   fallback: DocumentTone = "neutral"
 ): DocumentTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 // --- объектҳои style-и такроршаванда -----------------------------------------
 
 /** Матн танҳо барои screen reader. */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+/** Плейти ҳолат — росткунҷаи радиуси 4, на pill. */
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${documentColors.border}`,
-  borderRadius: 12,
-  background: documentColors.surface,
-  padding: 20,
-};
+/** Панел — ҳошияи 1px, радиуси 8, бе соя. */
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 /** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: documentColors.accent,
-};
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
 /** Матни мошинӣ: рақами ҳуҷҷат, номи файл, `request_id`. */
-export const monoStyle: CSSProperties = {
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-  fontSize: 12,
-};
+export const monoStyle: CSSProperties = bhMonoStyle;
 
 export const DOCUMENT_STYLE_ELEMENT_ID = "documents-shared-styles";
 
 /**
- * CSS-и муштарак — танҳо он чизе, ки бо `style`-и inline имконнопазир аст:
- * media query, keyframes ва `::backdrop`. Префикси `bhd-`.
- *
- * Ҷадвал дар экрани танг ба КОРТ табдил меёбад: феҳристи ҳуҷҷат нӯҳ сутун
- * дорад ва дар телефон ба рост мебаромад — маҳз ҳамон ҷадвале, ки корбар аз
- * объект мехонад.
+ * CSS-и муштарак — қоидаҳои умумӣ (ҷадвал, скелет, фокус, диалог, grid-ҳо ва
+ * табдили ҷадвал → корт дар ≤720px) аз `moduleCss("bhd")` меоянд; ин ҷо танҳо
+ * қоидаҳои ХОСИ модул мемонанд.
  *
  * *** ЧАРО `.bhd-table-wrap` ҲАМ `position: relative` ДОРАД ***
  * Обёртка ҷадвалро дуруст мегирифт (`overflow-x: auto`), вале дар 768px
@@ -157,41 +116,28 @@ export const DOCUMENT_STYLE_ELEMENT_ID = "documents-shared-styles";
  *
  * ЧЕНКУНИИ ЗИНДА (`document.documentElement.scrollWidth` дар 768px):
  *   /documents  910 -> 768
+ *
+ * *** `.bhd-tabs-nav` ***
+ * Банди чор зерсаҳифа аз `.bhd-tabs`/`.bhd-tab`-и умумӣ истифода мебарад; ин ҷо
+ * танҳо истиноди дохили таб ҳамчун таб сохта мешавад (`<a>` на `<button>`).
  */
-export const DOCUMENT_SHARED_CSS = `
-.bhd-table-wrap { overflow-x: auto; position: relative; }
-.bhd-table { width: 100%; border-collapse: collapse; }
-.bhd-table th, .bhd-table td { vertical-align: top; }
-.bhd-table th { white-space: nowrap; text-align: left; }
-.bhd-cell-label { display: none; }
-.bhd-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: bhd-pulse 1.4s ease-in-out infinite; }
-@keyframes bhd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .bhd-skeleton { animation: none; } }
-.bhd-focusable:focus-visible, .bhd-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.bhd-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.bhd-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.bhd-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-.bhd-bar-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) auto; gap: 10px; align-items: center; }
-@media (max-width: 720px) {
-  .bhd-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bhd-table, .bhd-table tbody, .bhd-table tr, .bhd-table td { display: block; width: 100%; }
-  .bhd-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .bhd-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .bhd-table tr td:last-child { border-bottom: 0; }
-  .bhd-table td[data-hide-mobile="1"] { display: none; }
-  .bhd-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-  .bhd-bar-row { grid-template-columns: 1fr; }
-}
+export const DOCUMENT_SHARED_CSS = `${moduleCss("bhd")}
+/* танҳо қоидаҳои хоси модул — бо токенҳо */
+.bhd-table-wrap { position: relative; }
+.bhd-tabs a.bhd-tab { display: inline-flex; align-items: center; text-decoration: none; color: ${bhColors.textMuted}; }
+.bhd-tabs a.bhd-tab:hover { color: ${bhColors.text}; text-decoration: none; }
+.bhd-tabs a.bhd-tab[aria-current="page"] { color: ${bhColors.text}; }
+.bhd-type-plate { display: inline-flex; align-items: center; max-width: 100%; padding: 1px 8px; border-radius: 4px; border: 1px solid ${bhColors.border}; background: ${bhColors.surfaceMuted}; color: ${bhColors.textStrong}; font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 `;
 
-/** Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад. */
+/**
+ * Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад.
+ *
+ * Ҳамзамон CSS-и примитивҳои `@buildhub/ui` (`.bh-btn`, `.bh-panel`…) ворид
+ * мешавад: ҳар компоненти модул, ки `bh-btn`-ро истифода мебарад, бе
+ * вобастагӣ ба тартиби render услуби худро мегирад.
+ */
 export function useDocumentStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(DOCUMENT_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = DOCUMENT_STYLE_ELEMENT_ID;
-    element.textContent = DOCUMENT_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useBhUiStyles();
+  useInjectedStyles(DOCUMENT_STYLE_ELEMENT_ID, DOCUMENT_SHARED_CSS);
 }

@@ -6,8 +6,9 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconFilter, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { WORKFORCE_TONES, badgeStyle, panelStyle, workforceColors } from "./styles";
+import { WORKFORCE_TONES, badgeStyle, useWorkforceOpsStyles, workforceColors } from "./styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
 
 // --- сарлавҳаи саҳифа --------------------------------------------------------
@@ -45,35 +46,20 @@ export function WorkforcePageHeader({
   style,
 }: WorkforcePageHeaderProps) {
   const { t } = useLocale();
+  useWorkforceOpsStyles();
 
   return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${workforceColors.border}`,
-        ...style,
-      }}
-    >
+    <header className="bh-page-header" style={style}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={t("workforce.common.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: workforceColors.textMuted,
-            }}
-          >
+          <ol className="bh-breadcrumb">
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
                     <Link href={item.href} className="bhwo-focusable">
                       {item.label}
@@ -81,7 +67,11 @@ export function WorkforcePageHeader({
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{item.label}</span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: workforceColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -90,31 +80,55 @@ export function WorkforcePageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhwo-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("workforce.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhwo-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: workforceColors.textMuted,
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? t("workforce.common.back")}
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
-              {title}
-            </h1>
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1 id={titleId}>{title}</h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: workforceColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -122,8 +136,13 @@ export function WorkforcePageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: workforceColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: workforceColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -193,25 +212,35 @@ export function WorkforceFilters({
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${workforceColors.border}`,
-          borderRadius: 10,
-          background: workforceColors.surface,
+          borderRadius: 8,
+          background: workforceColors.surfaceMuted,
           padding: "8px 12px",
         }}
       >
         <summary
           className="bhwo-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 28,
+            fontSize: 13,
+            fontWeight: 600,
+            color: workforceColors.textStrong,
+          }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <IconFilter size={16} style={{ color: workforceColors.textMuted }} />
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: WORKFORCE_TONES.info.background,
-                color: WORKFORCE_TONES.info.color,
-                borderColor: WORKFORCE_TONES.info.border,
+                background: WORKFORCE_TONES.accent.background,
+                color: WORKFORCE_TONES.accent.color,
+                borderColor: WORKFORCE_TONES.accent.border,
               }}
             >
               {activeText}
@@ -227,7 +256,9 @@ export function WorkforceFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhwo-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -257,21 +288,31 @@ export interface WorkforceMetricProps {
 
 /** Як рақами ҷамъбаст — рақам ҳамеша аз СЕРВЕР, ин ҷо ҳеҷ ҷамъ нест. */
 export function WorkforceMetric({ label, value, hint, badge, style }: WorkforceMetricProps) {
+  useWorkforceOpsStyles();
   return (
     <div
-      className="stack"
-      style={{ ...panelStyle, padding: 14, gap: 4, minWidth: 0, ...style }}
+      className="bh-panel bh-kpi"
+      style={{ borderLeft: `3px solid ${workforceColors.accent}`, ...style }}
       title={hint}
     >
-      <span style={{ fontSize: 12, fontWeight: 600, color: workforceColors.textMuted }}>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: workforceColors.textMuted,
+          overflowWrap: "anywhere",
+        }}
+      >
         {label}
       </span>
-      <span style={{ fontSize: 18, fontWeight: 700 }}>{value}</span>
+      <span className="bh-kpi-value" style={numericStyle}>
+        {value}
+      </span>
       {badge}
       {hint ? (
-        <span className="muted" style={{ fontSize: 11 }}>
-          {hint}
-        </span>
+        <span style={{ fontSize: 12, color: workforceColors.textMuted }}>{hint}</span>
       ) : null}
     </div>
   );

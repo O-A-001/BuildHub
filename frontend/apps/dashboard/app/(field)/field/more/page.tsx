@@ -4,6 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
+import {
+  IconCalendar,
+  IconChevronRight,
+  IconDefect,
+  IconDocuments,
+  IconEquipment,
+  IconExternal,
+  IconInspection,
+  IconLogout,
+  IconMaterial,
+  IconOffline,
+  IconSuccess,
+  IconTrendUp,
+  IconUser,
+  type BhIconProps,
+} from "@buildhub/ui";
 
 import { useLocale } from "../../../locale";
 import { visibleFieldMoreItems } from "../../../features/field/navigation";
@@ -12,7 +28,9 @@ import {
   FieldGuard,
   FieldPageHeader,
   fieldCardStyle,
+  fieldColors,
   fieldRoutes,
+  fieldSectionTitleStyle,
   useOnline,
 } from "../../../features/field/shared";
 
@@ -31,6 +49,22 @@ import {
 // Дар dashboard интихоби забон дар навори болост, вале дар телефон навори болоӣ
 // умуман нест — ҷои он ба сарлавҳаи экран дода шудааст. Танзимоти нодир ба
 // «Бештар» меравад, ҳамон тавре ки дар ҳар барномаи мобилӣ.
+
+/**
+ * Икони экранҳои «Бештар» аз рӯи суроға — танҳо намоиш; реестри
+ * `navigation.ts` қарордоди роҳу иҷозат аст ва икон намедонад. Суроғаи ношинос
+ * бе икон мемонад ва ҳамоно кор мекунад.
+ */
+const MORE_ICONS: Readonly<Record<string, (props: BhIconProps) => JSX.Element>> = {
+  "/field/daily-report": IconCalendar,
+  "/field/progress": IconTrendUp,
+  "/field/inspections": IconInspection,
+  "/field/defects": IconDefect,
+  "/field/documents": IconDocuments,
+  "/field/materials": IconMaterial,
+  "/field/equipment": IconEquipment,
+};
+
 export default function FieldMorePage() {
   const { me, logout, hasPermission } = useAuth();
   const { t, locale, setLocale } = useLocale();
@@ -51,62 +85,72 @@ export default function FieldMorePage() {
       <div style={{ display: "grid", gap: 16 }}>
         {screens.length === 0 ? null : (
           <section style={fieldCardStyle} data-testid="field-more-screens">
-            <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
-              {t("field.nav.label")}
-            </h2>
+            <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>{t("field.nav.label")}</h2>
             <nav aria-label={t("field.nav.label")} style={{ display: "grid", gap: 8 }}>
-              {screens.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="bhfl-btn"
-                  style={{ display: "block" }}
-                  data-testid={`field-more-link-${item.href}`}
-                >
-                  {t(item.labelKey)}
-                </Link>
-              ))}
+              {screens.map((item) => {
+                const Icon = MORE_ICONS[item.href];
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="bhfl-btn"
+                    style={{ justifyContent: "space-between", textAlign: "left" }}
+                    data-testid={`field-more-link-${item.href}`}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                      {Icon === undefined ? null : <Icon size={20} />}
+                      <span style={{ overflowWrap: "anywhere" }}>{t(item.labelKey)}</span>
+                    </span>
+                    <IconChevronRight size={18} style={{ color: fieldColors.textMuted }} />
+                  </Link>
+                );
+              })}
             </nav>
           </section>
         )}
 
         <section style={fieldCardStyle}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
-            {t("field.more.account")}
-          </h2>
-          <p style={{ margin: 0, fontSize: 16, wordBreak: "break-all" }}>{me?.user.email ?? "—"}</p>
+          <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>{t("field.more.account")}</h2>
+          <p
+            style={{
+              margin: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              fontSize: 16,
+              overflowWrap: "anywhere",
+            }}
+          >
+            <span className="bhfl-mark" style={{ width: 36, height: 36, flex: "0 0 auto" }} aria-hidden="true">
+              <IconUser size={18} />
+            </span>
+            <span style={{ minWidth: 0 }}>{me?.user.email ?? "—"}</span>
+          </p>
         </section>
 
         <section style={fieldCardStyle}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
-            {t("field.more.connection")}
-          </h2>
+          <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>{t("field.more.connection")}</h2>
           {/* §28: ҳолат матн дорад, на танҳо ранг — нуқтаи сабз дар нури офтоб
               аз хокистарӣ фарқ намекунад. */}
           <FieldBadge
             tone={online ? "success" : "warning"}
+            icon={online ? <IconSuccess size={14} /> : <IconOffline size={14} />}
             label={online ? t("field.shell.online") : t("field.shell.offline")}
           />
         </section>
 
         <section style={fieldCardStyle}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
-            {t("field.more.language")}
-          </h2>
+          <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>{t("field.more.language")}</h2>
           {/* Забонҳо аз `LOCALES` меоянд, на аз рӯйхати дастӣ: забони нав худ ба
-              худ тугма мегирад — ҳамон қоидаи `(protected)/layout.tsx`. */}
-          <div role="group" aria-label={t("field.more.language")} style={{ display: "grid", gap: 8 }}>
+              худ тугма мегирад — ҳамон қоидаи `(protected)/layout.tsx`. Ҳолати
+              интихобшуда аз `aria-pressed` меояд (варақаи `bhfl-`). */}
+          <div role="group" aria-label={t("field.more.language")} className="bhfl-segment">
             {LOCALES.map((code) => (
               <button
                 key={code}
                 type="button"
                 className="bhfl-btn"
                 aria-pressed={code === locale}
-                style={
-                  code === locale
-                    ? { borderColor: "#2563eb", color: "#2563eb" }
-                    : undefined
-                }
                 onClick={() => setLocale(code)}
               >
                 {t(`locale.${code}`)}
@@ -116,9 +160,7 @@ export default function FieldMorePage() {
         </section>
 
         <section style={fieldCardStyle}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 14, color: "#64748b" }}>
-            {t("field.more.app")}
-          </h2>
+          <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>{t("field.more.app")}</h2>
           <div style={{ display: "grid", gap: 8 }}>
             {/*
               Гузариш ба версияи пурра. Дар режими `standalone` ин суроға БЕРУН
@@ -126,10 +168,11 @@ export default function FieldMorePage() {
               ҳамин рафтори ДУРУСТ аст: корбар ошкоро версияи компютериро
               мехоҳад ва бояд онро дар браузери пурра бо ҳамаи бахшҳо бигирад.
             */}
-            <Link href="/dashboard" className="bhfl-btn" style={{ display: "block" }}>
-              {t("field.more.openDashboard")}
+            <Link href="/dashboard" className="bhfl-btn">
+              <span>{t("field.more.openDashboard")}</span>
+              <IconExternal size={16} />
             </Link>
-            <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: 13, color: fieldColors.textMuted }}>
               {t("field.more.openDashboardHint")}
             </p>
           </div>
@@ -137,14 +180,14 @@ export default function FieldMorePage() {
 
         <button
           type="button"
-          className="bhfl-btn"
-          style={{ color: "#b91c1c", borderColor: "#fecaca" }}
+          className="bhfl-btn bhfl-btn-danger"
           onClick={() => {
             void logout();
             router.replace(fieldRoutes.login);
           }}
         >
-          {t("field.more.logout")}
+          <IconLogout size={18} />
+          <span>{t("field.more.logout")}</span>
         </button>
       </div>
     </FieldGuard>

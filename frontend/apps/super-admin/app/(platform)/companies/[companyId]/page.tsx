@@ -26,10 +26,15 @@ import {
   type PlatformCompanyDetail,
   type PlatformSuspensionAction,
 } from "@buildhub/types";
+import { IconBack, IconRefresh, IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../../../auth";
 import { formatBytes, orDash } from "../../../components/platformValue";
 import { platformErrorKey } from "../../../errors";
-import { PlatformTechnicalId } from "../../../features/pageStates";
+import {
+  PlatformPageHeader,
+  PlatformStatusPlate,
+  PlatformTechnicalId,
+} from "../../../features/pageStates";
 import { useLocale } from "../../../locale";
 
 const TABS = [
@@ -120,7 +125,10 @@ export default function CompanyDetailPage() {
         <p className="error" role="alert">
           {t(errorKey ?? "platform.common.error")}
         </p>
-        <Link href="/companies">{t("platform.common.action.back")}</Link>
+        <Link href="/companies" className="page-back">
+          <IconBack size={16} />
+          {t("platform.common.action.back")}
+        </Link>
       </section>
     );
   }
@@ -130,11 +138,17 @@ export default function CompanyDetailPage() {
 
   return (
     <section>
-      <Link href="/companies">{t("platform.common.action.back")}</Link>
-      <h1>{detail.overview.name}</h1>
-      <p className="muted">
-        {detail.overview.slug} · {platformStatusLabel(locale, "companyStatus", detail.overview.status)}
-      </p>
+      <PlatformPageHeader
+        backHref="/companies"
+        backLabel={t("platform.common.action.back")}
+        title={detail.overview.name}
+        badges={
+          <PlatformStatusPlate code={detail.overview.status}>
+            {platformStatusLabel(locale, "companyStatus", detail.overview.status)}
+          </PlatformStatusPlate>
+        }
+        meta={<code className="tech-id">{detail.overview.slug}</code>}
+      />
 
       <div className="tabs" role="tablist">
         {TABS.map((name) => (
@@ -159,7 +173,11 @@ export default function CompanyDetailPage() {
           <dt>{t("platform.company.field.slug")}</dt>
           <dd>{detail.overview.slug}</dd>
           <dt>{t("platform.company.field.status")}</dt>
-          <dd>{platformStatusLabel(locale, "companyStatus", detail.overview.status)}</dd>
+          <dd>
+            <PlatformStatusPlate code={detail.overview.status}>
+              {platformStatusLabel(locale, "companyStatus", detail.overview.status)}
+            </PlatformStatusPlate>
+          </dd>
           <dt>{t("platform.company.field.email")}</dt>
           <dd>{orDash(detail.overview.email)}</dd>
           <dt>{t("platform.company.field.phone")}</dt>
@@ -183,9 +201,13 @@ export default function CompanyDetailPage() {
           <dd>{orDash(detail.subscription.plan_name)}</dd>
           <dt>{t("platform.company.subscription.status")}</dt>
           <dd>
-            {detail.subscription.status === ""
-              ? t("platform.companies.noSubscription")
-              : platformStatusLabel(locale, "subscriptionStatus", detail.subscription.status)}
+            {detail.subscription.status === "" ? (
+              t("platform.companies.noSubscription")
+            ) : (
+              <PlatformStatusPlate code={detail.subscription.status}>
+                {platformStatusLabel(locale, "subscriptionStatus", detail.subscription.status)}
+              </PlatformStatusPlate>
+            )}
           </dd>
           <dt>{t("platform.company.subscription.startsAt")}</dt>
           <dd>{orDash(formatDateTime(locale, detail.subscription.starts_at))}</dd>
@@ -337,7 +359,9 @@ export default function CompanyDetailPage() {
                     </td>
                     <td data-label={t("platform.company.audit.action")}>{row.action}</td>
                     <td data-label={t("platform.company.audit.severity")}>
-                      {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                      <PlatformStatusPlate code={row.severity}>
+                        {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                      </PlatformStatusPlate>
                     </td>
                     <td data-label={t("platform.company.audit.entity")}>
                       {orDash(row.entity_type)}
@@ -371,6 +395,7 @@ export default function CompanyDetailPage() {
                 setSuccessKey(null);
               }}
             >
+              <IconWarning size={16} />
               {t("platform.company.actions.suspend")}
             </button>
             <button
@@ -383,6 +408,7 @@ export default function CompanyDetailPage() {
                 setSuccessKey(null);
               }}
             >
+              <IconRefresh size={16} />
               {t("platform.company.actions.reactivate")}
             </button>
           </div>
@@ -429,11 +455,14 @@ export default function CompanyDetailPage() {
               ) : null}
 
               <div className="tools">
+                {/* Тасдиқи боздоштан сурх аст — амали хатарнок бояд аз дур
+                    шинохта шавад; барқароркунӣ тугмаи асосии муқаррарист. */}
                 <button
                   type="submit"
-                  className="primary"
+                  className={action === "suspended" ? "danger" : "primary"}
                   disabled={submitting || reason.trim() === ""}
                 >
+                  {action === "suspended" ? <IconWarning size={16} /> : null}
                   {submitting
                     ? t("platform.common.saving")
                     : t("platform.common.action.confirm")}

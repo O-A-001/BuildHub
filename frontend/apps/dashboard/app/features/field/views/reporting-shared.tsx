@@ -80,12 +80,16 @@ import { ApiClientError, type ConstructionApi } from "@buildhub/api-client";
 import { fieldErrorMessage, type Locale } from "@buildhub/i18n";
 import type { ConstructionPresignedUpload, Paginated, Project } from "@buildhub/types";
 
+import { IconError, IconOffline, IconSuccess } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
+  FIELD_TONES,
   FieldBadge,
   FieldErrorState,
   fieldCardStyle,
   fieldColors,
+  fieldSectionTitleStyle,
   useFieldSharedStyles,
   type FieldTone,
 } from "../shared";
@@ -703,7 +707,8 @@ const labelStyle: CSSProperties = {
   display: "block",
   fontSize: 13,
   fontWeight: 600,
-  color: fieldColors.textMuted,
+  lineHeight: "18px",
+  color: fieldColors.textStrong,
   marginBottom: 6,
 };
 
@@ -713,6 +718,65 @@ const errorTextStyle: CSSProperties = {
   fontWeight: 600,
   color: fieldColors.danger,
 };
+
+/** Сатри «фиристода шуд» — сабз бо аломати шаклӣ (§28). */
+const successTextStyle: CSSProperties = {
+  margin: 0,
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  fontSize: 13,
+  fontWeight: 600,
+  color: fieldColors.positive,
+};
+
+export interface FieldStatusLineProps {
+  kind: "success" | "error" | "offline";
+  children: ReactNode;
+  style?: CSSProperties;
+}
+
+/**
+ * Як сатри ҳолат зери тугмаи амал: «фиристода шуд» / хато / «бе пайваст».
+ *
+ * Чор экран ҳамин се сатрро ҳар яке бо нусхаи худ доштанд. `role` аз навъ
+ * меояд: хато `alert` аст, боқимонда `status`.
+ */
+export function FieldStatusLine({ kind, children, style }: FieldStatusLineProps) {
+  if (kind === "error") {
+    return (
+      <p role="alert" style={{ ...errorTextStyle, display: "flex", alignItems: "center", gap: 6, ...style }}>
+        <IconError size={16} />
+        <span>{children}</span>
+      </p>
+    );
+  }
+  if (kind === "offline") {
+    return (
+      <p
+        role="status"
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          fontSize: 13,
+          color: fieldColors.warning,
+          ...style,
+        }}
+      >
+        <IconOffline size={16} />
+        <span>{children}</span>
+      </p>
+    );
+  }
+  return (
+    <p role="status" style={{ ...successTextStyle, ...style }}>
+      <IconSuccess size={16} />
+      <span>{children}</span>
+    </p>
+  );
+}
 
 export interface FieldFormFieldProps {
   label: string;
@@ -777,18 +841,18 @@ export interface FieldSectionProps {
 /** Корти бахш бо сарлавҳаи сатҳи ДУ — сохтори саҳифа барои screen reader. */
 export function FieldSection({ title, action, children }: FieldSectionProps) {
   return (
-    <section style={{ ...fieldCardStyle, marginBottom: 14 }} aria-label={title}>
+    <section style={{ ...fieldCardStyle, marginBottom: 12 }} aria-label={title}>
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
+          gap: 10,
           marginBottom: 12,
         }}
       >
-        <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
-        {action}
+        <h2 style={{ ...fieldSectionTitleStyle, minWidth: 0, overflowWrap: "anywhere" }}>{title}</h2>
+        {action ? <div style={{ flex: "0 0 auto" }}>{action}</div> : null}
       </div>
       {children}
     </section>
@@ -810,11 +874,12 @@ export interface FieldDialogProps {
 }
 
 /**
- * Диалоги тасдиқ.
+ * Диалоги тасдиқ — варақаи поёнӣ (bottom sheet).
  *
  * Замина ҳангоми `pending` пӯшида НАМЕШАВАД: дар телефон пахши тасодуфии
  * канораи экран маъмул аст ва бастани диалоги дар ҳоли иҷро корбарро дар
- * ҳолати «чизе шуд, вале чӣ?» мемонд.
+ * ҳолати «чизе шуд, вале чӣ?» мемонд. Хати кашидан дар боло танҳо ороиш аст:
+ * варақа ҳамеша бо тугмаҳои 52px баста мешавад, на бо ишора.
  */
 export function FieldDialog({
   open,
@@ -833,33 +898,14 @@ export function FieldDialog({
   if (!open) return null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 60,
-        display: "flex",
-        alignItems: "flex-end",
-        background: "rgba(15, 23, 42, 0.45)",
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        style={{
-          width: "100%",
-          maxHeight: "88vh",
-          overflowY: "auto",
-          background: fieldColors.surface,
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
-          padding: "20px 16px calc(20px + env(safe-area-inset-bottom, 0px))",
-        }}
-      >
-        <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{title}</h2>
+    <div className="bhfl-sheet-backdrop">
+      <div role="dialog" aria-modal="true" aria-label={title} className="bhfl-sheet">
+        <span className="bhfl-sheet-handle" aria-hidden="true" />
+        <h2 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700, color: fieldColors.text }}>
+          {title}
+        </h2>
         {message ? (
-          <p style={{ margin: "0 0 12px", fontSize: 14, color: fieldColors.textMuted }}>{message}</p>
+          <p style={{ margin: "0 0 14px", fontSize: 14, color: fieldColors.textMuted }}>{message}</p>
         ) : null}
         {children}
         {error ? (
@@ -872,7 +918,11 @@ export function FieldDialog({
             type="button"
             className="bhfl-btn bhfl-btn-primary"
             disabled={pending}
-            style={danger ? { background: fieldColors.danger, borderColor: fieldColors.danger } : undefined}
+            style={
+              danger
+                ? { background: fieldColors.danger, borderColor: fieldColors.danger }
+                : undefined
+            }
             onClick={onConfirm}
           >
             {confirmLabel}
@@ -1044,16 +1094,16 @@ export function FieldActionBar({
       ))}
 
       {offline ? (
-        <p role="status" style={{ margin: "0 0 10px", fontSize: 13, color: fieldColors.warning }}>
+        <FieldStatusLine kind="offline" style={{ marginBottom: 10 }}>
           <strong>{t("field.reporting.offlineAction")}</strong>{" "}
           {t("field.reporting.offlineActionHint")}
-        </p>
+        </FieldStatusLine>
       ) : null}
 
       {error ? (
-        <p role="alert" style={{ ...errorTextStyle, marginBottom: 10 }}>
+        <FieldStatusLine kind="error" style={{ marginBottom: 10 }}>
           {error}
-        </p>
+        </FieldStatusLine>
       ) : null}
 
       {visible.length === 0 ? (
@@ -1066,10 +1116,9 @@ export function FieldActionBar({
             <button
               key={action.key}
               type="button"
-              className="bhfl-btn"
+              className={action.danger ? "bhfl-btn bhfl-btn-danger" : "bhfl-btn"}
               data-action={action.key}
               disabled={pending || offline}
-              style={action.danger ? { color: fieldColors.danger } : undefined}
               onClick={() => start(action)}
             >
               {action.label}
@@ -1230,19 +1279,19 @@ export function FieldDeferredPhotoInput({
         }}
       />
       {status === "pending" ? (
-        <p role="status" style={{ margin: "6px 0 0", fontSize: 13 }}>
+        <p role="status" style={{ margin: "6px 0 0", fontSize: 13, color: fieldColors.textMuted }}>
           {t("field.reporting.photoSending")}
         </p>
       ) : null}
       {status === "done" ? (
-        <p role="status" style={{ margin: "6px 0 0", fontSize: 13, color: fieldColors.positive }}>
+        <FieldStatusLine kind="success" style={{ marginTop: 6 }}>
           {t("field.reporting.photoSent")}
-        </p>
+        </FieldStatusLine>
       ) : null}
       {status === "error" ? (
-        <p role="alert" style={{ ...errorTextStyle, marginTop: 6 }}>
+        <FieldStatusLine kind="error" style={{ marginTop: 6 }}>
           {error ?? t("field.reporting.photoFailed")}
-        </p>
+        </FieldStatusLine>
       ) : null}
     </div>
   );
@@ -1275,6 +1324,16 @@ const STATUS_TONES: Readonly<Record<string, FieldTone>> = {
   cancelled: "neutral",
   reversed: "neutral",
 };
+
+/** Оҳанги ҳолат барои стрипи корт — ҳамон харитаи `FieldStatusBadge`. */
+export function fieldStatusTone(code: string): FieldTone {
+  return STATUS_TONES[code] ?? "neutral";
+}
+
+/** Ранги нуқтаи ҳамон оҳанг — барои хати таърих. */
+export function fieldStatusToneDot(code: string): string {
+  return FIELD_TONES[fieldStatusTone(code)].dot;
+}
 
 export interface FieldStatusBadgeProps {
   code: string;

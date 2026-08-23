@@ -29,6 +29,7 @@ import { useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import { exportHeadersVisible, isExportTruncated } from "@buildhub/api-client";
 import type { DocumentExportFilters, DocumentExportResult } from "@buildhub/types";
+import { Button, IconDownload } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CSV_MIME,
@@ -77,11 +78,13 @@ export function DocumentExportPanel({ filters, disabled = false }: DocumentExpor
 
   return (
     <div className="stack" style={{ gap: 8 }} data-testid="documents-export">
-      <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <button
-          type="button"
+      <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Button
+          variant="secondary"
           className="bhd-focusable"
-          disabled={disabled || runExport.loading}
+          icon={<IconDownload size={16} />}
+          busy={runExport.loading}
+          disabled={disabled}
           onClick={() => {
             setResult(null);
             void runExport.mutate(filters);
@@ -89,7 +92,7 @@ export function DocumentExportPanel({ filters, disabled = false }: DocumentExpor
           data-testid="documents-export-button"
         >
           {runExport.loading ? t("documents.export.preparing") : t("documents.export.action")}
-        </button>
+        </Button>
         <span className="muted" style={{ fontSize: 12 }}>
           {t("documents.export.hint")}
         </span>

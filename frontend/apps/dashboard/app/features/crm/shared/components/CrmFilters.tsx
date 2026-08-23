@@ -19,8 +19,9 @@
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconFilter } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { BADGE_TONES, badgeStyle, crmColors } from "./styles";
+import { BADGE_TONES, badgeStyle, crmColors, useCrmSharedStyles } from "./styles";
 
 export interface CrmFiltersProps {
   /** Майдонҳои филтр. */
@@ -55,6 +56,7 @@ export function CrmFilters({
   style,
 }: CrmFiltersProps) {
   const { t } = useLocale();
+  useCrmSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `crm-filters-${generatedId}`;
 
@@ -81,29 +83,28 @@ export function CrmFilters({
 
       <details
         id={regionId}
+        className="crm-filters"
         data-hydrated={hydrated ? "true" : "false"}
         data-active-filters={activeCount}
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${crmColors.border}`,
-          borderRadius: 10,
-          background: crmColors.surface,
+          borderRadius: 8,
+          background: crmColors.surfaceMuted,
           padding: "8px 12px",
         }}
       >
-        <summary
-          className="crm-focusable"
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
-        >
-          <span style={{ fontWeight: 600 }}>{summary ?? t("crm.common.filters")}</span>
+        <summary className="crm-focusable">
+          <IconFilter size={16} />
+          <span>{summary ?? t("crm.common.filters")}</span>
           {hasActive ? (
             <span
               style={{
                 ...badgeStyle,
-                background: BADGE_TONES.info.background,
-                color: BADGE_TONES.info.color,
-                borderColor: BADGE_TONES.info.border,
+                background: BADGE_TONES.accent.background,
+                color: BADGE_TONES.accent.color,
+                borderColor: BADGE_TONES.accent.border,
               }}
             >
               {t("crm.common.activeFilters")}: {activeCount}
@@ -121,7 +122,9 @@ export function CrmFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="crm-focusable"
+                  className="bh-btn crm-focusable"
+                  data-variant="ghost"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >

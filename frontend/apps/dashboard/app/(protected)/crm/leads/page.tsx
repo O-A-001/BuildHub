@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { LeadListItem } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CrmCurrency,
@@ -163,7 +164,8 @@ export default function CrmLeadsPage() {
           subtitle={t("crm.leads.subtitle")}
           actions={
             canCreate ? (
-              <Link href={leadRoutes.create} className="crm-focusable">
+              <Link href={leadRoutes.create} className="bh-btn crm-focusable" data-variant="primary">
+                <IconAdd size={16} />
                 {t("crm.leads.new")}
               </Link>
             ) : null
@@ -457,7 +459,8 @@ export default function CrmLeadsPage() {
           }
           emptyAction={
             list.hasActiveFilters || !canCreate ? null : (
-              <Link href={leadRoutes.create} className="crm-focusable">
+              <Link href={leadRoutes.create} className="bh-btn crm-focusable" data-variant="secondary">
+                <IconAdd size={16} />
                 {t("crm.leads.new")}
               </Link>
             )

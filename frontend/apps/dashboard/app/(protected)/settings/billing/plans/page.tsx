@@ -40,6 +40,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import { LIMIT_CODES, type Plan, type SaasPlanChangePreview, type Subscription } from "@buildhub/types";
+import { bhColors, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../../features/saas/navigation";
 import {
@@ -59,6 +60,7 @@ import {
   useSaasError,
   useSaasMutation,
   useSaasQuery,
+  useSaasSharedStyles,
 } from "../../../../features/saas/shared";
 
 export default function PlansPage() {
@@ -73,6 +75,7 @@ function PlansBody() {
   const { client, hasPermission } = useAuth();
   const { t, locale } = useLocale();
   const errors = useSaasError();
+  useSaasSharedStyles();
   // Снапшоти имкониятҳо — маҳз ҳамин чиз менюи болоиро месозад.
   const entitlements = useEntitlements();
 
@@ -182,7 +185,7 @@ function PlansBody() {
       {rows.length === 0 ? (
         <SaasErrorState variant="notFound" message={t("saas.plan.notPublic")} compact />
       ) : (
-        <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+        <div className="bhsa-plans">
           {rows.map((plan) => (
             <PlanCard
               key={plan.code}
@@ -201,9 +204,8 @@ function PlansBody() {
               disabled={!canChange}
               actionLabel={t("saas.common.action.changePlan")}
               onAction={() => setTarget(plan)}
-              style={{ flex: "1 1 260px" }}
               footer={
-                <span className="muted" style={{ fontSize: 12 }}>
+                <span style={{ fontSize: 12, color: bhColors.textMuted }}>
                   {t("saas.plan.trialDays")}: {countText(locale, plan.trial_days)}
                 </span>
               }
@@ -249,11 +251,22 @@ function PlansBody() {
           )}
 
           {overLimits.length > 0 ? (
-            <section className="stack" style={{ gap: 6 }} data-testid="downgrade-over-limits">
-              <strong>{t("saas.errors.downgrade_usage_exceeded")}</strong>
-              <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 2 }}>
+            <section
+              className="stack"
+              style={{
+                gap: 8,
+                padding: "12px 14px",
+                borderRadius: 8,
+                border: `1px solid ${bhColors.border}`,
+                borderLeft: `3px solid ${bhColors.warning}`,
+                background: bhColors.surfaceMuted,
+              }}
+              data-testid="downgrade-over-limits"
+            >
+              <strong style={{ fontSize: 13 }}>{t("saas.errors.downgrade_usage_exceeded")}</strong>
+              <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 2, fontSize: 13 }}>
                 {overLimits.map((row) => (
-                  <li key={row.resource} data-over-limit={row.resource}>
+                  <li key={row.resource} data-over-limit={row.resource} style={numericStyle}>
                     {limitLabel(t, row.resource)}:{" "}
                     {row.resource === "storage_bytes"
                       ? `${bytesText(locale, row.current, t)} ${t("saas.usage.of")} ${bytesText(locale, row.limit, t)}`
@@ -279,19 +292,41 @@ function PlansBody() {
           ) : null}
 
           {target === null ? null : (
-            <section className="stack" style={{ gap: 4 }}>
-              <strong>{t("saas.plan.limits")}</strong>
-              <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 2 }}>
+            <section className="stack" style={{ gap: 6 }}>
+              <strong
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  letterSpacing: "0.04em",
+                  textTransform: "uppercase",
+                  color: bhColors.textMuted,
+                }}
+              >
+                {t("saas.plan.limits")}
+              </strong>
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", fontSize: 13 }}>
                 {LIMIT_CODES.map((code) => {
                   const limit = target.limits[code];
                   return (
-                    <li key={code} data-plan-limit={code}>
-                      {limitLabel(t, code)}:{" "}
-                      {limit === null || limit === undefined
-                        ? t("saas.unit.unlimited")
-                        : code === "storage_bytes"
-                          ? bytesText(locale, limit, t)
-                          : countText(locale, limit)}
+                    <li
+                      key={code}
+                      data-plan-limit={code}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: "5px 0",
+                        borderBottom: `1px solid ${bhColors.border}`,
+                      }}
+                    >
+                      <span style={{ color: bhColors.textMuted }}>{limitLabel(t, code)}</span>
+                      <span style={{ ...numericStyle, fontWeight: 600 }}>
+                        {limit === null || limit === undefined
+                          ? t("saas.unit.unlimited")
+                          : code === "storage_bytes"
+                            ? bytesText(locale, limit, t)
+                            : countText(locale, limit)}
+                      </span>
                     </li>
                   );
                 })}

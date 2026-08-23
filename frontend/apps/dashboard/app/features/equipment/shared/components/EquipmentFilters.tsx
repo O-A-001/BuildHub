@@ -7,8 +7,9 @@
 
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconFilter } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { EQUIPMENT_TONES, badgeStyle, equipmentColors } from "../styles";
+import { EQUIPMENT_TONES, badgeStyle, useEquipmentSharedStyles } from "../styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
 
 export interface EquipmentFiltersProps {
@@ -39,6 +40,7 @@ export function EquipmentFilters({
   style,
 }: EquipmentFiltersProps) {
   const { t } = useLocale();
+  useEquipmentSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `equipment-filters-${generatedId}`;
 
@@ -59,31 +61,26 @@ export function EquipmentFilters({
 
       <details
         id={regionId}
+        className="bhe-filters"
         data-hydrated={hydratedAttribute(hydrated)}
         data-active-filters={activeCount}
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
-        style={{
-          border: `1px solid ${equipmentColors.border}`,
-          borderRadius: 10,
-          background: equipmentColors.surface,
-          padding: "8px 12px",
-        }}
       >
         <summary
           className="bhe-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <IconFilter size={16} />
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: EQUIPMENT_TONES.info.background,
-                color: EQUIPMENT_TONES.info.color,
-                borderColor: EQUIPMENT_TONES.info.border,
+                background: EQUIPMENT_TONES.accent.background,
+                color: EQUIPMENT_TONES.accent.color,
+                borderColor: EQUIPMENT_TONES.accent.border,
               }}
             >
               {activeText}
@@ -92,16 +89,16 @@ export function EquipmentFilters({
         </summary>
 
         <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
-          <div className="row" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-            {children}
-          </div>
+          <div className="bhe-grid-3">{children}</div>
 
           {onClear || actions ? (
             <div className="row" style={{ gap: 8 }}>
               {onClear ? (
                 <button
                   type="button"
-                  className="bhe-focusable"
+                  className="bh-btn bhe-focusable"
+                  data-variant="ghost"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >

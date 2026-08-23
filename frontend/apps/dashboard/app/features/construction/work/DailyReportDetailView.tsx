@@ -22,6 +22,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { IconEdit, IconUpload } from "@buildhub/ui";
 import type {
   DailyReportAllowedTransition,
   DailyReportAttachment,
@@ -246,7 +247,7 @@ export function DailyReportDetailView({
         requiredPermission={errors.requiredPermission(report.error)}
         onRetry={report.reload}
         action={
-          <Link href={dailyReportRoutes.list} className="bhc-focusable">
+          <Link href={dailyReportRoutes.list} className="bh-btn" data-variant="secondary">
             {t("construction.common.back")}
           </Link>
         }
@@ -329,10 +330,12 @@ export function DailyReportDetailView({
             {canManage && row.is_editable ? (
               <button
                 type="button"
-                className="bhc-focusable"
-                style={{ minHeight: 44 }}
+                className="bh-btn"
+                data-variant="primary"
+                data-size="lg"
                 onClick={() => setEditing(true)}
               >
+                <IconEdit size={16} />
                 {t("construction.common.edit")}
               </button>
             ) : null}
@@ -346,8 +349,9 @@ export function DailyReportDetailView({
                 <button
                   key={option.to_status}
                   type="button"
-                  className="bhc-focusable"
-                  style={{ minHeight: 44 }}
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="lg"
                   data-testid={`construction-daily-transition-${option.to_status}`}
                   disabled={!allowed}
                   title={
@@ -371,8 +375,9 @@ export function DailyReportDetailView({
             {canManage ? (
               <button
                 type="button"
-                className="bhc-focusable"
-                style={{ minHeight: 44 }}
+                className="bh-btn"
+                data-variant="ghost"
+                data-size="lg"
                 data-testid="construction-daily-duplicate"
                 onClick={() => {
                   setDuplicateDate(today);
@@ -414,7 +419,7 @@ export function DailyReportDetailView({
       ) : null}
 
       <section aria-labelledby="construction-daily-summary" style={panelStyle}>
-        <h2 id="construction-daily-summary" style={{ fontSize: 15, margin: "0 0 8px" }}>
+        <h2 id="construction-daily-summary" style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>
           {t("construction.dailyReports.detailTitle")}
         </h2>
         <dl
@@ -502,7 +507,7 @@ export function DailyReportDetailView({
 
       <section aria-labelledby="construction-daily-photos" style={panelStyle}>
         <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <h2 id="construction-daily-photos" style={{ fontSize: 15, margin: 0 }}>
+          <h2 id="construction-daily-photos" style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
             {t("construction.dailyReports.attachment.title")}
           </h2>
           {canManage && row.is_editable ? (
@@ -527,11 +532,13 @@ export function DailyReportDetailView({
               />
               <button
                 type="button"
-                className="bhc-focusable"
-                style={{ minHeight: 44 }}
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="lg"
                 disabled={upload.loading}
                 onClick={() => fileInputRef.current?.click()}
               >
+                <IconUpload size={16} />
                 {upload.loading
                   ? t("construction.common.submitInProgress")
                   : t("construction.dailyReports.attachment.uploadAction")}
@@ -684,7 +691,18 @@ export function DailyReportDetailView({
 function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="stack" style={{ gap: 2 }}>
-      <dt style={{ margin: 0, fontSize: 11, color: constructionColors.textMuted }}>{term}</dt>
+      <dt
+        style={{
+          margin: 0,
+          fontSize: 11,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: constructionColors.textMuted,
+        }}
+      >
+        {term}
+      </dt>
       <dd style={{ margin: 0, fontSize: 13 }}>{children}</dd>
     </div>
   );
@@ -702,8 +720,11 @@ function CollectionBlock({
 }) {
   return (
     <section aria-label={title} style={panelStyle}>
-      <h2 style={{ fontSize: 14, margin: "0 0 6px" }}>
-        {title} <span className="muted">({rows.length})</span>
+      <h2 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 8px" }}>
+        {title}{" "}
+        <span className="muted" style={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
+          ({rows.length})
+        </span>
       </h2>
       {rows.length === 0 ? (
         <ConstructionEmptyState compact title={empty} hint="" />

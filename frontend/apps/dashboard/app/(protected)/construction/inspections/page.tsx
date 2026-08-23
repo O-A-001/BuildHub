@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import { formatDateTime, hasTranslation } from "@buildhub/i18n";
+import { IconAdd } from "@buildhub/ui";
 import {
   INSPECTION_STATUSES,
   INSPECTION_TYPES,
@@ -143,18 +144,8 @@ function InspectionsContent() {
         actions={
           <div className="bhq-actions">
             {canCreate ? (
-              <Link
-                href={qualityRoutes.inspectionNew}
-                className="bhc-focusable"
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: 8,
-                  background: constructionColors.accent,
-                  color: "#fff",
-                  fontWeight: 600,
-                  textDecoration: "none",
-                }}
-              >
+              <Link href={qualityRoutes.inspectionNew} className="bh-btn" data-variant="primary">
+                <IconAdd size={16} />
                 {t("construction.inspections.createTitle")}
               </Link>
             ) : null}

@@ -26,6 +26,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { ApprovalDelegation, ApprovalKind, Membership, Paginated } from "@buildhub/types";
+import { Button, IconAdd, IconClose, IconEdit, IconForward, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { documentNavTrail } from "../navigation";
 import {
@@ -47,6 +48,7 @@ import {
   checkboxStyle,
   dateTimeText,
   documentControlStyle,
+  monoStyle,
   newIdempotencyKey,
   useDocumentError,
   useDocumentList,
@@ -130,12 +132,26 @@ export function DocumentDelegationsView() {
     {
       key: "delegator",
       header: t("documents.delegations.column.delegator"),
-      render: (row) => <span>{row.delegator.display_name || EMPTY_TEXT}</span>,
+      render: (row) => (
+        <span style={{ fontWeight: 500, color: bhColors.text }}>
+          {row.delegator.display_name || EMPTY_TEXT}
+        </span>
+      ),
     },
     {
       key: "delegate",
       header: t("documents.delegations.column.delegate"),
-      render: (row) => <span>{row.delegate.display_name || EMPTY_TEXT}</span>,
+      // Тир занҷири «кӣ → ба кӣ»-ро такрор мекунад; сарлавҳаи сутун маъноро мебарад.
+      render: (row) => (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span style={{ display: "inline-flex", color: bhColors.textSubtle }}>
+            <IconForward size={14} />
+          </span>
+          <span style={{ fontWeight: 500, color: bhColors.text }}>
+            {row.delegate.display_name || EMPTY_TEXT}
+          </span>
+        </span>
+      ),
     },
     {
       key: "window",
@@ -186,23 +202,27 @@ export function DocumentDelegationsView() {
       header: t("documents.delegations.column.action"),
       render: (row) =>
         row.is_active ? (
-          <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
+          <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <Button
+              variant="secondary"
+              size="sm"
               className="bhd-focusable"
+              icon={<IconEdit size={14} />}
               onClick={() => setEditing(row)}
               data-testid="documents-delegation-edit"
             >
               {t("documents.delegations.edit")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               className="bhd-focusable"
+              icon={<IconClose size={14} />}
               onClick={() => setRevoking(row)}
               data-testid="documents-delegation-revoke"
             >
               {t("documents.delegations.revoke")}
-            </button>
+            </Button>
           </span>
         ) : (
           <span className="muted">{t("documents.delegations.state.revoked")}</span>
@@ -234,14 +254,15 @@ export function DocumentDelegationsView() {
         subtitle={t("documents.delegations.subtitle")}
         breadcrumbs={trail}
         actions={
-          <button
-            type="button"
+          <Button
+            variant="primary"
             className="bhd-focusable"
+            icon={<IconAdd size={16} />}
             onClick={() => setCreateOpen(true)}
             data-testid="documents-delegation-create"
           >
             {t("documents.delegations.create")}
-          </button>
+          </Button>
         }
       />
 
@@ -651,9 +672,9 @@ function DelegationFormDialog({
 
       {cycle ? (
         <p role="alert" className="error" style={{ margin: 0, fontSize: 12 }}>
-          {`${t("documents.errors.approval_delegation_cycle")} ${errors
-            .cycleChain(submit.error)
-            .join(" → ")}`}
+          {`${t("documents.errors.approval_delegation_cycle")} `}
+          {/* Занҷир МАТН мемонад (далели маъмур, тести ошкор) — танҳо мономатн. */}
+          <span style={monoStyle}>{errors.cycleChain(submit.error).join(" → ")}</span>
         </p>
       ) : null}
 

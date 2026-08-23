@@ -11,6 +11,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { formatDate, formatDateTime } from "@buildhub/i18n";
+import { bhFont, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   ConstructionEmptyState,
@@ -61,13 +62,20 @@ export function DocsTable<T>({ caption, columns, rows, rowKey, rowStyle }: DocsT
   return (
     <div className="bhc-table-wrap">
       <table className="bhc-table">
-        <caption style={{ textAlign: "left", fontSize: 12, color: constructionColors.textMuted, paddingBottom: 6 }}>
+        <caption
+          style={{
+            textAlign: "left",
+            fontSize: 12,
+            color: constructionColors.textMuted,
+            padding: "10px 12px",
+          }}
+        >
           {caption}
         </caption>
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key} scope="col" style={{ padding: "8px 10px", fontSize: 12 }}>
+              <th key={column.key} scope="col">
                 {column.header}
               </th>
             ))}
@@ -79,8 +87,8 @@ export function DocsTable<T>({ caption, columns, rows, rowKey, rowStyle }: DocsT
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  style={{ padding: "8px 10px", fontSize: 13 }}
-                  data-hide-mobile={column.hideOnMobile ? "true" : undefined}
+                  // `moduleCss` сутунро дар экрани танг бо `"1"` пинҳон мекунад.
+                  data-hide-mobile={column.hideOnMobile ? "1" : undefined}
                 >
                   <span className="bhc-cell-label">{column.header}</span>
                   <span style={{ minWidth: 0 }}>{column.render(row)}</span>
@@ -358,11 +366,42 @@ export function MetricList({ rows }: { rows: readonly MetricRow[] }) {
         // ва мантиқи миқёсро бояд ба ҳар истеъмолкунанда такрор накунад.
         const shown = metricDisplayValue(row);
         return (
-          <div key={row.key} style={{ ...panelStyle, padding: 12 }}>
-            <dt style={{ fontSize: 12, color: constructionColors.textMuted }}>
+          // Карти KPI: тасмаи аксент дар чап, тамғаи uppercase, рақами 28px tabular.
+          <div
+            key={row.key}
+            style={{
+              ...panelStyle,
+              padding: "14px 16px",
+              borderLeft: `3px solid ${constructionColors.accent}`,
+              display: "grid",
+              gap: 6,
+              minWidth: 0,
+            }}
+          >
+            <dt
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                letterSpacing: "0.04em",
+                textTransform: "uppercase",
+                color: constructionColors.textMuted,
+                overflowWrap: "anywhere",
+              }}
+            >
               {dt(row.labelKey)}
             </dt>
-            <dd style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
+            <dd
+              style={{
+                ...numericStyle,
+                margin: 0,
+                fontSize: bhFont.size.kpi,
+                lineHeight: 1.1,
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                color: constructionColors.text,
+                overflowWrap: "anywhere",
+              }}
+            >
               {shown === null ? (
                 // «Миёна бе сатр» -> ҳисоб маъно надорад. `0` дурӯғ мебуд.
                 <span style={{ fontSize: 13, fontWeight: 400, color: constructionColors.textMuted }}>
@@ -372,7 +411,10 @@ export function MetricList({ rows }: { rows: readonly MetricRow[] }) {
                 <>
                   {shown}
                   {unitKey ? (
-                    <span style={{ fontSize: 13, fontWeight: 400 }}> {dt(unitKey)}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: constructionColors.textMuted }}>
+                      {" "}
+                      {dt(unitKey)}
+                    </span>
                   ) : null}
                 </>
               )}
@@ -389,8 +431,8 @@ export function MetricGroups({ groups }: { groups: readonly MetricGroup[] }) {
   return (
     <div className="stack" style={{ gap: 20 }}>
       {groups.map((group) => (
-        <section key={group.key} aria-label={dt(group.labelKey)} className="stack" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 15 }}>{dt(group.labelKey)}</h3>
+        <section key={group.key} aria-label={dt(group.labelKey)} className="stack" style={{ gap: 10 }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{dt(group.labelKey)}</h3>
           <MetricList rows={group.rows} />
         </section>
       ))}

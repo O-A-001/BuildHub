@@ -9,12 +9,15 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { useInventoryStyles } from "../../../components/coreStyles";
+import { PageHeader } from "../../projects/_shared/state";
 import type { ImportJob } from "@buildhub/types";
 import { useQueryState } from "../../../components/unit/useQueryState";
 import { useApiError } from "../../../components/unit/useApiError";
 import { useHierarchy } from "../../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../../components/unit/unitI18n";
-import { ErrorCell, LabeledField, Section } from "../../../components/unit/ui";
+import { Card, ErrorBanner, ErrorCell, LabeledField, Section } from "../../../components/unit/ui";
 
 const REQUIRED_COLUMNS = ["number"];
 const OPTIONAL_COLUMNS = [
@@ -43,6 +46,7 @@ const DEFAULTS = { project: "", building: "" };
 function ImportInner() {
   const { client, hasPermission } = useAuth();
   const { t } = useUnitLocale();
+  useInventoryStyles();
   const { error, setError, fail } = useApiError();
   const [query, setQuery] = useQueryState<typeof DEFAULTS>(DEFAULTS);
 
@@ -143,21 +147,26 @@ function ImportInner() {
     URL.revokeObjectURL(url);
   };
 
-  if (!canImport) return <div className="error">{t("error.permission_denied")}</div>;
+  if (!canImport) return <ErrorBanner message={t("error.permission_denied")} />;
 
   const invalidRows = (job?.row_results ?? []).filter((row) => !row.valid);
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{t("dialog.importTitle")}</h1>
-        <Link href="/units">{t("units.common.backToList")}</Link>
-      </div>
+      <PageHeader
+        title={t("dialog.importTitle")}
+        breadcrumbs={[{ href: "/units", label: t("nav.units") }]}
+      >
+        <Link href="/units" className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("units.common.backToList")}
+        </Link>
+      </PageHeader>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBanner message={error} />
 
       <Section title={t("units.import.pickBuilding")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={`${t("field.project")} *`} htmlFor="bh-imp-project">
             <select
               id="bh-imp-project"
@@ -198,7 +207,7 @@ function ImportInner() {
           {t("units.import.optionalColumns")}: {OPTIONAL_COLUMNS.join(", ")}
         </p>
         <div className="row">
-          <button type="button" onClick={downloadTemplate}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={downloadTemplate}>
             {t("units.import.template")}
           </button>
           <input
@@ -221,26 +230,11 @@ function ImportInner() {
       {job && (
         <Section title={t("units.import.jobStatus")}>
           <div className="cards">
-            <div className="card">
-              <div className="k">{t("import.status")}</div>
-              <div className="v">{t(`importStatus.${job.status}`)}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("import.totalRows")}</div>
-              <div className="v">{job.total_rows}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("import.validRows")}</div>
-              <div className="v">{job.valid_rows}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("import.errorRows")}</div>
-              <div className="v">{job.error_rows}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("import.createdRows")}</div>
-              <div className="v">{job.created_rows}</div>
-            </div>
+            <Card k={t("import.status")} v={t(`importStatus.${job.status}`)} />
+            <Card k={t("import.totalRows")} v={String(job.total_rows)} />
+            <Card k={t("import.validRows")} v={String(job.valid_rows)} />
+            <Card k={t("import.errorRows")} v={String(job.error_rows)} />
+            <Card k={t("import.createdRows")} v={String(job.created_rows)} />
           </div>
 
           {job.header_errors && job.header_errors.length > 0 && (
@@ -251,12 +245,12 @@ function ImportInner() {
 
           <div className="row">
             {job.status === "validated" && job.valid_rows > 0 && (
-              <button type="button" onClick={() => void confirm()} disabled={busy}>
+              <button type="button" className="bh-btn" data-variant="primary" onClick={() => void confirm()} disabled={busy}>
                 {t("import.confirm")} ({job.valid_rows})
               </button>
             )}
             {!TERMINAL.includes(job.status) && (
-              <button type="button" onClick={() => void cancel()} disabled={busy}>
+              <button type="button" className="bh-btn" data-variant="secondary" onClick={() => void cancel()} disabled={busy}>
                 {t("import.cancel")}
               </button>
             )}

@@ -92,9 +92,7 @@ export function EquipmentVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("equipment.errors.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 

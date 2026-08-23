@@ -9,8 +9,8 @@
   "scope": "/field/",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#2563eb",
-  "background_color": "#f8fafc",
+  "theme_color": "#232a33",
+  "background_color": "#f2f3f1",
   "icons": [
     {
       "src": "/icons/icon-192.png",

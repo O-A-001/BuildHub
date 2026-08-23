@@ -7,8 +7,14 @@
 //     кунед».
 // Бо як матни ягона корбар филтри фаъолро намедид ва фикр мекард, ки маълумот
 // гум шудааст.
+//
+// Намуд: аломати икон дар мураббаи фурӯрафта (44px; 32px дар `compact`), унвони
+// 15px/600, изоҳи 13px ва амали мавҷуда. Иконаи пешфарз аз рӯи `variant`
+// интихоб мешавад — қуттии холӣ барои «ҳанӯз нест», айнак барои «ёфт нашуд» —
+// ва ҳамеша ороишист: маъно аз матн меояд.
 
 import type { CSSProperties, ReactNode } from "react";
+import { IconInbox, IconSearch } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { crmColors } from "./styles";
 
@@ -22,7 +28,7 @@ export interface CrmEmptyStateProps {
   hint?: string;
   /** Тугмаи амал (масалан «Сохтан») — компонент онро худаш намесозад. */
   action?: ReactNode;
-  /** Ороиши визуалӣ; ҳамеша `aria-hidden`. */
+  /** Ороиши визуалӣ; ҳамеша `aria-hidden`. Пешфарз — икон аз рӯи `variant`. */
   icon?: ReactNode;
   /** Дар ҷадвал ҷои камтар мегирад. */
   compact?: boolean;
@@ -44,6 +50,14 @@ export function CrmEmptyState({
     title ?? t(variant === "noResults" ? "crm.common.noResults" : "crm.common.emptyTitle");
   const resolvedHint =
     hint ?? t(variant === "noResults" ? "crm.common.noResultsHint" : "crm.common.emptyHint");
+  const markSize = compact ? 32 : 44;
+  const mark =
+    icon ??
+    (variant === "noResults" ? (
+      <IconSearch size={compact ? 16 : 20} />
+    ) : (
+      <IconInbox size={compact ? 16 : 20} />
+    ));
 
   return (
     <div
@@ -58,18 +72,29 @@ export function CrmEmptyState({
         ...style,
       }}
     >
-      {icon ? (
-        <span aria-hidden="true" style={{ fontSize: 28, lineHeight: 1 }}>
-          {icon}
-        </span>
-      ) : null}
-      <p style={{ margin: 0, fontSize: compact ? 14 : 16, fontWeight: 600, color: crmColors.text }}>
+      <span
+        aria-hidden="true"
+        style={{
+          width: markSize,
+          height: markSize,
+          borderRadius: 8,
+          display: "grid",
+          placeItems: "center",
+          background: crmColors.surfaceSunken,
+          color: crmColors.textMuted,
+          fontSize: compact ? 18 : 24,
+          lineHeight: 1,
+        }}
+      >
+        {mark}
+      </span>
+      <p style={{ margin: 0, fontSize: compact ? 14 : 15, fontWeight: 600, color: crmColors.text }}>
         {resolvedTitle}
       </p>
-      <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
+      <p style={{ margin: 0, maxWidth: 420, fontSize: 13, color: crmColors.textMuted }}>
         {resolvedHint}
       </p>
-      {action ? <div className="row" style={{ justifyContent: "center" }}>{action}</div> : null}
+      {action ? <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>{action}</div> : null}
     </div>
   );
 }

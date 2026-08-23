@@ -27,11 +27,12 @@ import {
   PLATFORM_ANALYTICS_MIN_MONTHS,
   type PlatformAnalytics,
 } from "@buildhub/types";
+import { IconRefresh } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { MonthSeries } from "./MonthBars";
-import { PlatformErrorView } from "./pageStates";
+import { PlatformErrorView, PlatformPageHeader } from "./pageStates";
 import { useUrlFilters } from "./urlFilters";
 
 /**
@@ -105,8 +106,10 @@ export function AnalyticsView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.analytics.title")}</h1>
-      <p className="muted">{t("platform.analytics.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.analytics.title")}
+        subtitle={t("platform.analytics.subtitle")}
+      />
       <p className="notice">{t("platform.analytics.notice")}</p>
       <p className="muted">{t("platform.analytics.chartHint")}</p>
 
@@ -129,6 +132,7 @@ export function AnalyticsView(): React.ReactElement {
           <span className="muted">{t("platform.analytics.windowHint")}</span>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}>
+          <IconRefresh size={16} />
           {t("platform.analytics.refresh")}
         </button>
       </div>

@@ -21,6 +21,7 @@ import { useAuth } from "@buildhub/auth";
 import { PermissionGate } from "@buildhub/permissions";
 import type { WbsNode } from "@buildhub/types/src/construction";
 import { WBS_NODE_STATUSES, WBS_NODE_TYPES } from "@buildhub/types/src/construction";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../../../locale";
 import { useQueryState } from "../../../../../components/unit/useQueryState";
 import {
@@ -303,13 +304,15 @@ function WbsPageBody({ projectId }: { projectId: string }) {
           canPlan ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               disabled={mutation.loading}
               onClick={() => {
                 setDialogNode(null);
                 setDialogMode("create");
               }}
             >
+              <IconAdd size={16} />
               {t("construction.common.create")}
             </button>
           ) : null
@@ -357,14 +360,16 @@ function WbsPageBody({ projectId }: { projectId: string }) {
           <span className="row" style={{ gap: 8 }}>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
               onClick={() => setExpanded(new Set(expandableIds(nodes)))}
             >
               {t("construction.wbs.action.expandAll")}
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
               onClick={() => setExpanded(new Set<string>())}
             >
               {t("construction.wbs.action.collapseAll")}

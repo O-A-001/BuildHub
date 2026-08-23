@@ -40,12 +40,18 @@ import {
   type PlatformInvoiceLineInput,
   type PlatformInvoiceRow,
 } from "@buildhub/types";
+import { IconAdd, IconDelete, IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { orDash } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { PlatformDialog } from "./PlatformDialog";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import {
+  PlatformErrorView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "./pageStates";
 import { idempotencyKey, usePlatformMutation } from "./platformMutation";
 import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "./urlFilters";
 
@@ -234,16 +240,18 @@ export function InvoicesView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.invoices.title")}</h1>
-      <p className="muted">{t("platform.invoices.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.invoices.title")}
+        subtitle={t("platform.invoices.subtitle")}
+        actions={
+          <button type="button" className="primary" onClick={openCreate} disabled={mutation.busy}>
+            <IconAdd size={16} />
+            {t("platform.invoices.action.create")}
+          </button>
+        }
+      />
       <p className="notice">{t("platform.billing.mutationNotice")}</p>
       <p className="muted">{t("platform.billing.idempotency")}</p>
-
-      <div className="reorder">
-        <button type="button" onClick={openCreate} disabled={mutation.busy}>
-          {t("platform.invoices.action.create")}
-        </button>
-      </div>
 
       <div className="filters">
         <div className="field">
@@ -351,6 +359,7 @@ export function InvoicesView(): React.ReactElement {
             <>
               <button
                 type="button"
+                className="primary"
                 onClick={() => void submitCreate()}
                 disabled={mutation.busy}
               >
@@ -546,12 +555,14 @@ export function InvoicesView(): React.ReactElement {
               {lines.length > 1 ? (
                 <button
                   type="button"
+                  className="ghost"
                   onClick={() =>
                     setLines((current) =>
                       current.filter((_, at) => at !== index),
                     )
                   }
                 >
+                  <IconDelete size={16} />
                   {t("platform.invoices.lines.remove")}
                 </button>
               ) : null}
@@ -563,6 +574,7 @@ export function InvoicesView(): React.ReactElement {
               setLines((current) => [...current, { ...EMPTY_LINE }])
             }
           >
+            <IconAdd size={16} />
             {t("platform.invoices.lines.add")}
           </button>
 
@@ -580,12 +592,14 @@ export function InvoicesView(): React.ReactElement {
             <>
               <button
                 type="button"
+                className="danger"
                 onClick={() => void submitVoid()}
                 // Сабаб ҲАТМИСТ: тугмаи ҳатман 400-гиранда аз тугмаи қулф
                 // бадтар аст — ин ягона ҷои саҳифа аст, ки санҷиши маҳаллӣ
                 // қоидаи СЕРВЕРРО такрор мекунад ва матн онро мегӯяд.
                 disabled={mutation.busy || voidReason.trim() === ""}
               >
+                <IconWarning size={16} />
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
@@ -686,7 +700,9 @@ export function InvoicesView(): React.ReactElement {
                     {row.amount_due}
                   </td>
                   <td data-label={t("platform.invoices.column.status")}>
-                    {platformStatusLabel(locale, "invoiceStatus", row.status)}
+                    <PlatformStatusPlate code={row.status}>
+                      {platformStatusLabel(locale, "invoiceStatus", row.status)}
+                    </PlatformStatusPlate>
                   </td>
                   {/* `due_date` `DateField` аст — вақт надорад. */}
                   <td data-label={t("platform.invoices.column.dueDate")}>
@@ -701,8 +717,10 @@ export function InvoicesView(): React.ReactElement {
                     >
                       {t("platform.invoices.action.issue")}
                     </button>
+                    {/* Бекор кардани ҳисобнома — амали хатарнок, сурх. */}
                     <button
                       type="button"
+                      className="danger"
                       disabled={mutation.busy}
                       onClick={() => {
                         mutation.reset();
@@ -710,6 +728,7 @@ export function InvoicesView(): React.ReactElement {
                         setVoiding(row);
                       }}
                     >
+                      <IconWarning size={16} />
                       {t("platform.invoices.action.void")}
                     </button>
                     <Link href={`/companies/${row.company_id}`}>

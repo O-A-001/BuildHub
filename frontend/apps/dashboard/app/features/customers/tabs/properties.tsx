@@ -157,7 +157,8 @@ export function CustomerPropertiesTab({ customerId }: CustomerPropertiesTabProps
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           onClick={() => {
             setTarget(row);
             setToStatus(row.status);
@@ -174,7 +175,7 @@ export function CustomerPropertiesTab({ customerId }: CustomerPropertiesTabProps
       <CustomersPanel
         title={ct("customers.properties.title")}
         actions={
-          <button type="button" className="bhc-focusable" onClick={() => setAddOpen(true)}>
+          <button type="button" className="bh-btn" data-variant="primary" onClick={() => setAddOpen(true)}>
             {ct("customers.properties.add")}
           </button>
         }

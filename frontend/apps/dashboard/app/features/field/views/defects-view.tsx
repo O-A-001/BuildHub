@@ -50,6 +50,7 @@ import {
   FieldLoadingState,
   FieldPageHeader,
   fieldCardStyle,
+  fieldStripeStyle,
   fieldColors,
   prepareFieldPhoto,
   putFieldPresigned,
@@ -60,6 +61,8 @@ import {
   FieldDeferredPhotoInput,
   FieldFormField,
   FieldSection,
+  FieldStatusLine,
+  fieldStatusTone,
   FieldStatusBadge,
   readFieldPresignedUpload,
   resolveFieldDefectsApi,
@@ -266,7 +269,7 @@ export function FieldDefectsView() {
           Филтрҳо тугмаи ҳолатанд, на checkbox: ҳадафи 48px ва ҳолати фаъол дар
           дарахти дастрасӣ (`aria-pressed`) — на танҳо ранг.
         */}
-        <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <FilterToggle
             label={t("field.defect.filterOpen")}
             pressed={openOnly}
@@ -447,20 +450,20 @@ export function FieldDefectsView() {
         </button>
 
         {create.status === "done" ? (
-          <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.positive }}>
+          <FieldStatusLine kind="success" style={{ marginTop: 8 }}>
             {t("field.reporting.sent")}
-          </p>
+          </FieldStatusLine>
         ) : null}
         {create.status === "error" ? (
-          <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
+          <FieldStatusLine kind="error" style={{ marginTop: 8 }}>
             {errorText(create.error)}
-          </p>
+          </FieldStatusLine>
         ) : null}
         {online ? null : (
-          <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.warning }}>
+          <FieldStatusLine kind="offline" style={{ marginTop: 8 }}>
             <strong>{t("field.reporting.offlineAction")}</strong>{" "}
             {t("field.reporting.offlineActionHint")}
-          </p>
+          </FieldStatusLine>
         )}
       </FieldSection>
 
@@ -481,17 +484,19 @@ export function FieldDefectsView() {
             <li key={row.id}>
               <Link
                 href={`/field/defects/${row.id}`}
-                className="bhfl-touch"
+                className="bhfl-touch bhfl-card-link"
                 style={{
                   ...fieldCardStyle,
-                  display: "grid",
+                  ...fieldStripeStyle(
+                    row.severity === "critical" || row.severity === "high"
+                      ? "danger"
+                      : fieldStatusTone(row.status)
+                  ),
                   gap: 6,
-                  color: fieldColors.text,
-                  textDecoration: "none",
                 }}
               >
                 <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <strong className="bhfl-clamp-2" style={{ fontSize: 16 }}>
+                  <strong className="bhfl-clamp-2" style={{ fontSize: 16, minWidth: 0 }}>
                     {row.title}
                   </strong>
                   <FieldStatusBadge code={row.status} namespace="field.defect.status" />
@@ -534,8 +539,9 @@ function FilterToggle({ label, pressed, onToggle }: FilterToggleProps) {
   return (
     <button
       type="button"
-      className={pressed ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
+      className="bhfl-btn"
       aria-pressed={pressed}
+      style={{ padding: "10px 12px", fontSize: 14 }}
       onClick={onToggle}
     >
       {label}

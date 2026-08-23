@@ -2,61 +2,83 @@
  *
  * Ҳамон қоидаҳои `../apartments/apartments.css`: танҳо селекторҳои `cnt-*`,
  * ҳеҷ селектори глобалӣ ва ҳеҷ ранги сахткодшуда берун аз тағйирёбандаҳои
- * мавзӯи tenant (`--pub-*`).
+ * мавзӯи tenant (`--pub-color-*`) ва токенҳои ҳосилшудаи `app/public.css`.
  */
 
 .cnt-page-heading {
-  margin-block: 1.5rem 2rem;
+  margin-block: var(--pub-stack-y) 32px;
+  max-width: 760px;
 }
 
 .cnt-page-heading h1 {
-  margin: 0.25rem 0 0.5rem;
-  font-size: clamp(1.6rem, 1.1rem + 2vw, 2.4rem);
+  margin: 0;
+}
+
+.cnt-page-heading > p:last-child {
+  margin: 14px 0 0;
+  font-size: var(--pub-text-lead);
+  color: var(--pub-ink-muted);
 }
 
 .cnt-section {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 20px;
+  padding-bottom: var(--pub-section-y);
 }
 
 .cnt-filters,
 .cnt-sorts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .cnt-filter,
 .cnt-sort {
-  padding: 0.35rem 0.85rem;
-  border: 1px solid var(--pub-border, #e2e8f0);
-  border-radius: 999px;
-  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  font-size: var(--pub-text-small);
+  font-weight: 500;
   text-decoration: none;
   color: inherit;
+  transition:
+    background-color var(--pub-motion),
+    border-color var(--pub-motion);
+}
+
+.cnt-filter:hover,
+.cnt-sort:hover {
+  background: var(--pub-hover);
+  text-decoration: none;
 }
 
 .cnt-filter[aria-current="true"],
 .cnt-sort[aria-current="true"] {
-  background: var(--pub-primary, #1d4ed8);
-  border-color: var(--pub-primary, #1d4ed8);
-  color: #fff;
+  background: var(--pub-color-text, #0f172a);
+  border-color: var(--pub-color-text, #0f172a);
+  color: var(--pub-color-background, #ffffff);
 }
 
 .cnt-count {
   margin: 0;
-  font-size: 0.9rem;
-  color: var(--pub-muted, #64748b);
+  font-size: var(--pub-text-small);
+  font-weight: 600;
+  color: var(--pub-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .cnt-grid {
   display: grid;
-  gap: 1.25rem;
+  gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
 
 .cnt-card {
@@ -64,9 +86,17 @@
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--pub-border, #e2e8f0);
-  border-radius: 0.75rem;
-  background: var(--pub-surface, #fff);
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  background: var(--pub-color-background, #ffffff);
+  transition:
+    box-shadow var(--pub-motion),
+    transform var(--pub-motion);
+}
+
+.cnt-card:hover {
+  box-shadow: var(--pub-shadow-hover);
+  transform: translateY(-2px);
 }
 
 .cnt-card-media img {
@@ -80,33 +110,40 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 1rem;
+  gap: 10px;
+  padding: 20px 22px 22px;
 }
 
 .cnt-card-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
+/* Плитаи нишона: росткунҷа, ҳарфи калон, тинти бренд. */
 .cnt-chip {
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  background: var(--pub-chip-bg, #f1f5f9);
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--pub-radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--pub-tint);
+  color: var(--pub-color-primary, #1d4ed8);
 }
 
 .cnt-chip-promo,
 .cnt-chip-urgent {
-  background: var(--pub-accent, #f59e0b);
-  color: #1f2937;
+  background: var(--pub-color-accent, #f59e0b);
+  color: var(--pub-on-accent);
 }
 
 .cnt-card-title {
   margin: 0;
-  font-size: 1.05rem;
-  line-height: 1.35;
+  font-size: var(--pub-text-title);
+  line-height: 1.3;
 }
 
 .cnt-card-title a {
@@ -121,124 +158,208 @@
 
 .cnt-card-summary {
   margin: 0;
-  color: var(--pub-muted, #64748b);
-  font-size: 0.9rem;
+  color: var(--pub-ink-muted);
+  font-size: 15px;
 }
 
 .cnt-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 12px;
   margin-top: auto;
-  padding-top: 0.5rem;
-  font-size: 0.85rem;
+  padding-top: 14px;
+  border-top: 1px solid var(--pub-line);
+  font-size: var(--pub-text-caption);
+  color: var(--pub-ink-muted);
+}
+
+.cnt-card-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: var(--pub-text-small);
 }
 
 .cnt-pagination {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.cnt-pagination a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  color: var(--pub-color-text, #0f172a);
+  font-weight: 600;
+}
+
+.cnt-pagination a:hover {
+  background: var(--pub-hover);
+  text-decoration: none;
+}
+
+.cnt-pagination-state {
+  font-size: var(--pub-text-small);
+  color: var(--pub-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .cnt-empty,
 .cnt-error {
-  padding: 2rem 1rem;
+  padding: 40px 20px;
   text-align: center;
-  border: 1px dashed var(--pub-border, #e2e8f0);
-  border-radius: 0.75rem;
+  border: 1px dashed var(--pub-line-strong);
+  border-radius: var(--pub-radius-lg);
+}
+
+.cnt-error {
+  border-style: solid;
+  border-color: var(--pub-line);
+  border-left: 3px solid var(--pub-status-danger);
+  text-align: left;
 }
 
 /* --- мақола --- */
 .cnt-article {
-  max-width: 46rem;
+  max-width: 760px;
   margin-inline: auto;
+  padding-block: var(--pub-stack-y) var(--pub-section-y);
 }
 
 .cnt-article-header h1 {
-  margin: 0.5rem 0;
-  font-size: clamp(1.6rem, 1.1rem + 2vw, 2.4rem);
+  margin: 12px 0;
 }
 
 .cnt-article-summary {
-  color: var(--pub-muted, #64748b);
-  font-size: 1.05rem;
+  color: var(--pub-ink-muted);
+  font-size: var(--pub-text-lead);
+}
+
+.cnt-article-date {
+  font-size: var(--pub-text-small);
+  color: var(--pub-ink-muted);
+}
+
+.cnt-article-media {
+  margin: 28px 0;
 }
 
 .cnt-article-media img {
   width: 100%;
-  border-radius: 0.75rem;
+  height: auto;
+  border-radius: var(--pub-radius-lg);
 }
 
 .cnt-article-body {
+  font-size: 17px;
   line-height: 1.7;
 }
 
 .cnt-article-body img {
   max-width: 100%;
   height: auto;
-  border-radius: 0.5rem;
+  border-radius: var(--pub-radius-md);
 }
 
 .cnt-article-body h2,
 .cnt-article-body h3,
 .cnt-article-body h4 {
-  margin-block: 1.5rem 0.5rem;
+  margin-block: 32px 12px;
+}
+
+.cnt-article-body h2 {
+  font-size: var(--pub-text-h3);
+}
+
+.cnt-article-body h3 {
+  font-size: var(--pub-text-title);
 }
 
 .cnt-article-body blockquote {
   margin-inline: 0;
-  padding-inline-start: 1rem;
-  border-inline-start: 3px solid var(--pub-primary, #1d4ed8);
-  color: var(--pub-muted, #64748b);
+  padding-inline-start: 20px;
+  border-inline-start: 3px solid var(--pub-color-primary, #1d4ed8);
+  color: var(--pub-ink-muted);
+}
+
+.cnt-article-cta {
+  margin-top: 32px;
+}
+
+.cnt-article-back {
+  margin-top: 24px;
 }
 
 .cnt-preview-banner {
-  padding: 0.6rem 0.9rem;
-  border-radius: 0.5rem;
-  background: var(--pub-accent, #f59e0b);
-  color: #1f2937;
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-radius: var(--pub-radius-md);
+  border: 1px solid var(--pub-color-accent, #f59e0b);
+  background: var(--pub-accent-tint);
+  color: var(--pub-color-text, #0f172a);
+  font-weight: 600;
 }
 
 /* --- FAQ --- */
 .cnt-faq {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  max-width: 46rem;
+  gap: 10px;
+  max-width: 760px;
+  padding-bottom: var(--pub-section-y);
 }
 
 .cnt-faq-item {
-  border: 1px solid var(--pub-border, #e2e8f0);
-  border-radius: 0.5rem;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-background, #ffffff);
+}
+
+.cnt-faq-item[open] {
+  border-color: var(--pub-line-strong);
 }
 
 .cnt-faq-question {
-  padding: 0.85rem 1rem;
+  padding: 16px 18px;
   cursor: pointer;
   font-weight: 600;
+  font-size: 17px;
+}
+
+.cnt-faq-question:hover {
+  background: var(--pub-hover);
+  border-radius: inherit;
 }
 
 .cnt-faq-answer {
-  padding: 0 1rem 1rem;
+  padding: 0 18px 18px;
   line-height: 1.65;
+  color: var(--pub-ink-muted);
 }
 
 /* --- скелет --- */
 .cnt-card-skeleton .cnt-card-media,
 .cnt-card-skeleton .cnt-card-body span {
   display: block;
-  background: var(--pub-chip-bg, #f1f5f9);
-  border-radius: 0.35rem;
+  background: var(--pub-hover);
+  border-radius: var(--pub-radius-sm);
 }
 
 .cnt-card-skeleton .cnt-card-media {
   aspect-ratio: 16 / 9;
+  border-radius: 0;
 }
 
 .cnt-card-skeleton .cnt-card-body span {
-  height: 0.85rem;
+  height: 14px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

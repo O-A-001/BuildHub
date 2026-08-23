@@ -34,7 +34,7 @@ interface ReasonListProps {
 }
 
 function ReasonList({ title, tone, reasons, text, emptyLabel }: ReasonListProps) {
-  const color = tone === "positive" ? "#166534" : crmColors.danger;
+  const color = tone === "positive" ? crmColors.positive : crmColors.danger;
   const marker = tone === "positive" ? "+" : "−";
 
   return (

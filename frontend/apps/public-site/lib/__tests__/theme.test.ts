@@ -8,7 +8,9 @@ import {
   FONT_ALLOWLIST,
   buildThemeStyle,
   safeColor,
+  safeFooterStyle,
   safeFontStack,
+  safeHeaderStyle,
 } from "../theme";
 import type { PublicTheme } from "../types";
 
@@ -85,5 +87,17 @@ describe("buildThemeStyle", () => {
       colors: { ...theme.colors, primary: "javascript:alert(1)" },
     };
     expect(buildThemeStyle(broken)["--pub-color-primary"]).toBe(DEFAULT_THEME_COLORS.primary);
+  });
+});
+
+describe("safeHeaderStyle / safeFooterStyle", () => {
+  it("passes an allowlisted variant through and falls back to default otherwise", () => {
+    expect(safeHeaderStyle("centered")).toBe("centered");
+    expect(safeHeaderStyle("transparent")).toBe("transparent");
+    expect(safeFooterStyle("expanded")).toBe("expanded");
+    // қимати бегона ҳеҷ гоҳ ба атрибути data-* намерасад
+    expect(safeHeaderStyle("neon; background:url(x)")).toBe("default");
+    expect(safeFooterStyle(null)).toBe("default");
+    expect(safeHeaderStyle(undefined)).toBe("default");
   });
 });

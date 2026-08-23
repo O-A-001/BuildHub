@@ -31,6 +31,7 @@ import {
   type RequestPriority,
   type RequestType,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { portalErrorKey } from "../../../errors";
 import { useLocale } from "../../../locale";
@@ -97,6 +98,10 @@ export default function NewRequestPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/requests">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{t("customerPortal.requests.form.title")}</h1>
         <p className="muted">{t("customerPortal.requests.form.hint")}</p>
       </section>
@@ -185,10 +190,6 @@ export default function NewRequestPage() {
           </button>
         </form>
       </section>
-
-      <Link className="row-link" href="/requests">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

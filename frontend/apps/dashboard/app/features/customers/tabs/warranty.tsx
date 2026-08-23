@@ -111,6 +111,20 @@ const WARRANTY_STATUS_TONES: Readonly<Record<string, CustomersTone>> = {
  */
 const WARRANTY_REQUEST_FILTER_DEFAULTS: CustomersFilterValues = {};
 
+/**
+ * Зинаҳои давраи ҳаёти даъво — ҳамон кодҳои `WARRANTY_REQUEST_STATUSES` бе
+ * шохаи `rejected`, танҳо барои НАМОИШи роҳи муқаррарӣ (зинанизоми уфуқӣ).
+ */
+const WARRANTY_LIFECYCLE: readonly string[] = [
+  "submitted",
+  "under_review",
+  "accepted",
+  "scheduled",
+  "in_progress",
+  "resolved",
+  "closed",
+];
+
 /** Санаи имрӯза дар шакли `YYYY-MM-DD` — ҳамон шакли `ISODate`-и сервер. */
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -292,7 +306,8 @@ export function CustomerWarrantyTab({ customerId }: CustomerWarrantyTabProps) {
           canManageWarranty && canReadProperties ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => {
                 setPropertyId(linkRows[0]?.id ?? "");
                 setStartsAt(today);
@@ -340,6 +355,16 @@ export function CustomerWarrantyTab({ customerId }: CustomerWarrantyTabProps) {
       </CustomersPanel>
 
       <CustomersPanel title={ct("customers.warranty.requests.title")}>
+        <ol className="bhcu-stepper" aria-label={ct("customers.field.status")}>
+          {WARRANTY_LIFECYCLE.map((code, index) => (
+            <li key={code} className="bhcu-step" data-state="pending">
+              <span className="bhcu-step-index" aria-hidden="true">
+                {index + 1}
+              </span>
+              {ct(`${CUSTOMERS_NAMESPACES.warrantyRequestStatus}.${code}`)}
+            </li>
+          ))}
+        </ol>
         {requests.error ? (
           <CustomersErrorState
             message={errors.message(requests.error)}

@@ -6,7 +6,7 @@
 // мешаванд; шумораи ошёнаҳо адади бутун аст. Майдони холӣ -> `null`.
 
 import { useState } from "react";
-import { Field } from "@buildhub/ui";
+import { Button, Field, IconCheck, Panel, bhColors, bhFont } from "@buildhub/ui";
 import type { Building, BuildingWriteBody, ConstructionType, UUID } from "@buildhub/types";
 import { useT } from "../../../components/i18nExtra";
 
@@ -98,6 +98,22 @@ const GRID: React.CSSProperties = {
   gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
 };
 
+/** Сарлавҳаи бахши форма — 15px/600. */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <h2
+      style={{
+        margin: "0 0 14px",
+        fontSize: bhFont.size.cardTitle,
+        fontWeight: 600,
+        color: bhColors.text,
+      }}
+    >
+      {children}
+    </h2>
+  );
+}
+
 export interface BuildingFormProps {
   initial?: Building;
   /** Ҳангоми сохтан ҳатмист. */
@@ -129,141 +145,161 @@ export function BuildingForm({
         onSubmit(toBody(values, project));
       }}
     >
-      <div style={GRID}>
-        <Field label={`${t("field.name")} *`}>
-          <input
-            value={values.name}
-            onChange={(event) => set({ name: event.target.value })}
-            required
-            maxLength={200}
+      <Panel as="section">
+        <SectionTitle>{t("form.general")}</SectionTitle>
+        <div style={GRID}>
+          <Field label={`${t("field.name")} *`}>
+            <input
+              value={values.name}
+              onChange={(event) => set({ name: event.target.value })}
+              required
+              maxLength={200}
+            />
+          </Field>
+          <Field label={`${t("field.code")} *`}>
+            <input
+              value={values.code}
+              onChange={(event) => set({ code: event.target.value })}
+              required
+              maxLength={50}
+            />
+          </Field>
+          <Field label={t("field.buildingNumber")}>
+            <input
+              value={values.building_number}
+              onChange={(event) => set({ building_number: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.constructionType")}>
+            <select
+              value={values.construction_type}
+              onChange={(event) => set({ construction_type: event.target.value })}
+            >
+              <option value="">{t("common.none")}</option>
+              {CONSTRUCTION_TYPES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`constructionType.${value}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </Panel>
+
+      <Panel as="section">
+        <SectionTitle>{t("form.structure")}</SectionTitle>
+        <div style={GRID}>
+          <Field label={t("field.floorsAboveGround")}>
+            <input
+              value={values.floors_above_ground}
+              inputMode="numeric"
+              onChange={(event) => set({ floors_above_ground: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.floorsBelowGround")}>
+            <input
+              value={values.floors_below_ground}
+              inputMode="numeric"
+              onChange={(event) => set({ floors_below_ground: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.totalArea")}>
+            <input
+              value={values.total_area}
+              inputMode="decimal"
+              onChange={(event) => set({ total_area: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.saleableArea")}>
+            <input
+              value={values.saleable_area}
+              inputMode="decimal"
+              onChange={(event) => set({ saleable_area: event.target.value })}
+            />
+          </Field>
+        </div>
+      </Panel>
+
+      <Panel as="section">
+        <SectionTitle>{t("form.schedule")}</SectionTitle>
+        <div style={GRID}>
+          <Field label={t("field.plannedCompletionDate")}>
+            <input
+              type="date"
+              value={values.planned_completion_date}
+              onChange={(event) => set({ planned_completion_date: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.actualCompletionDate")}>
+            <input
+              type="date"
+              value={values.actual_completion_date}
+              onChange={(event) => set({ actual_completion_date: event.target.value })}
+            />
+          </Field>
+        </div>
+      </Panel>
+
+      <Panel as="section">
+        <SectionTitle>{t("form.location")}</SectionTitle>
+        <div style={GRID}>
+          <Field label={t("field.address")}>
+            <input value={values.address} onChange={(event) => set({ address: event.target.value })} />
+          </Field>
+          <Field label={t("field.latitude")}>
+            <input
+              value={values.latitude}
+              inputMode="decimal"
+              onChange={(event) => set({ latitude: event.target.value })}
+            />
+          </Field>
+          <Field label={t("field.longitude")}>
+            <input
+              value={values.longitude}
+              inputMode="decimal"
+              onChange={(event) => set({ longitude: event.target.value })}
+            />
+          </Field>
+        </div>
+      </Panel>
+
+      <Panel as="section">
+        <SectionTitle>{t("form.additional")}</SectionTitle>
+        <div style={GRID}>
+          <Field label={t("field.sortOrder")}>
+            <input
+              value={values.sort_order}
+              inputMode="numeric"
+              onChange={(event) => set({ sort_order: event.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label={t("field.description")}>
+          <textarea
+            value={values.description}
+            onChange={(event) => set({ description: event.target.value })}
+            rows={3}
           />
-        </Field>
-        <Field label={`${t("field.code")} *`}>
-          <input
-            value={values.code}
-            onChange={(event) => set({ code: event.target.value })}
-            required
-            maxLength={50}
-          />
-        </Field>
-        <Field label={t("field.buildingNumber")}>
-          <input
-            value={values.building_number}
-            onChange={(event) => set({ building_number: event.target.value })}
-          />
-        </Field>
-        <Field label={t("field.constructionType")}>
-          <select
-            value={values.construction_type}
-            onChange={(event) => set({ construction_type: event.target.value })}
-          >
-            <option value="">{t("common.none")}</option>
-            {CONSTRUCTION_TYPES.map((value) => (
-              <option key={value} value={value}>
-                {t(`constructionType.${value}`)}
-              </option>
-            ))}
-          </select>
         </Field>
 
-        <Field label={t("field.floorsAboveGround")}>
+        <label className="row" style={{ gap: 8, marginBottom: 0 }}>
           <input
-            value={values.floors_above_ground}
-            inputMode="numeric"
-            onChange={(event) => set({ floors_above_ground: event.target.value })}
+            type="checkbox"
+            checked={values.is_active}
+            onChange={(event) => set({ is_active: event.target.checked })}
           />
-        </Field>
-        <Field label={t("field.floorsBelowGround")}>
-          <input
-            value={values.floors_below_ground}
-            inputMode="numeric"
-            onChange={(event) => set({ floors_below_ground: event.target.value })}
-          />
-        </Field>
+          <span>{t("field.isActive")}</span>
+        </label>
+      </Panel>
 
-        <Field label={t("field.totalArea")}>
-          <input
-            value={values.total_area}
-            inputMode="decimal"
-            onChange={(event) => set({ total_area: event.target.value })}
-          />
-        </Field>
-        <Field label={t("field.saleableArea")}>
-          <input
-            value={values.saleable_area}
-            inputMode="decimal"
-            onChange={(event) => set({ saleable_area: event.target.value })}
-          />
-        </Field>
-
-        <Field label={t("field.plannedCompletionDate")}>
-          <input
-            type="date"
-            value={values.planned_completion_date}
-            onChange={(event) => set({ planned_completion_date: event.target.value })}
-          />
-        </Field>
-        <Field label={t("field.actualCompletionDate")}>
-          <input
-            type="date"
-            value={values.actual_completion_date}
-            onChange={(event) => set({ actual_completion_date: event.target.value })}
-          />
-        </Field>
-
-        <Field label={t("field.address")}>
-          <input value={values.address} onChange={(event) => set({ address: event.target.value })} />
-        </Field>
-        <Field label={t("field.latitude")}>
-          <input
-            value={values.latitude}
-            inputMode="decimal"
-            onChange={(event) => set({ latitude: event.target.value })}
-          />
-        </Field>
-        <Field label={t("field.longitude")}>
-          <input
-            value={values.longitude}
-            inputMode="decimal"
-            onChange={(event) => set({ longitude: event.target.value })}
-          />
-        </Field>
-        <Field label={t("field.sortOrder")}>
-          <input
-            value={values.sort_order}
-            inputMode="numeric"
-            onChange={(event) => set({ sort_order: event.target.value })}
-          />
-        </Field>
-      </div>
-
-      <Field label={t("field.description")}>
-        <textarea
-          value={values.description}
-          onChange={(event) => set({ description: event.target.value })}
-          rows={3}
-          style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid #e5e7eb" }}
-        />
-      </Field>
-
-      <label className="row" style={{ gap: 6 }}>
-        <input
-          type="checkbox"
-          checked={values.is_active}
-          onChange={(event) => set({ is_active: event.target.checked })}
-          style={{ width: "auto" }}
-        />
-        <span className="muted">{t("field.isActive")}</span>
-      </label>
-
-      <div className="row">
-        <button type="submit" disabled={busy}>
+      <div className="row" style={{ gap: 8 }}>
+        <Button type="submit" variant="primary" busy={busy} icon={<IconCheck size={16} />}>
           {busy ? t("common.saving") : submitLabel}
-        </button>
+        </Button>
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
             {t("common.cancel")}
-          </button>
+          </Button>
         )}
       </div>
     </form>

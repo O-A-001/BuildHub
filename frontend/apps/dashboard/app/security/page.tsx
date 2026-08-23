@@ -20,34 +20,48 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { IconBack, Panel } from "@buildhub/ui";
+import { AuthFrame } from "../components/AuthFrame";
 import { useLocale } from "../locale";
 import { AccountPasswordPanel } from "../features/saas/accountPassword";
 import { TwoFactorPanel } from "../features/saas/twoFactor";
-import { SaasPageHeader, useSaasSharedStyles } from "../features/saas/shared";
 
 export default function AccountSecurityPage() {
   const { client, me, loading, logout } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
-  useSaasSharedStyles();
 
   useEffect(() => {
     if (loading) return;
     if (me === null) router.replace("/login");
   }, [loading, me, router]);
 
-  if (loading || me === null) return <div className="center">{t("common.loading")}</div>;
+  if (loading || me === null) {
+    return (
+      <AuthFrame title={t("saas.security.title")} maxWidth={640} align="start">
+        <p role="status" className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {t("common.loading")}
+        </p>
+      </AuthFrame>
+    );
+  }
 
   return (
-    <div className="center" style={{ alignItems: "flex-start", paddingTop: 32 }}>
-      <div className="stack" style={{ width: "min(640px, 100%)", gap: 16 }}>
-        <SaasPageHeader
-          title={t("saas.security.title")}
-          subtitle={me.user.email}
-        />
-
-        {/* Иваз кардани парол ва бастани сессияҳо — ҳарду сарҳад аз Phase 1
-            кор мекунанд ва то ин ҷо СИФР даъваткунанда доштанд. */}
+    <AuthFrame
+      title={t("saas.security.title")}
+      subtitle={me.user.email}
+      maxWidth={640}
+      align="start"
+      footer={
+        <Link href="/dashboard">
+          <IconBack size={14} />
+          {t("nav.dashboard")}
+        </Link>
+      }
+    >
+      {/* Иваз кардани парол ва бастани сессияҳо — ҳарду сарҳад аз Phase 1
+          кор мекунанд ва то ин ҷо СИФР даъваткунанда доштанд. */}
+      <Panel>
         <AccountPasswordPanel
           api={client}
           // Ҳарду амал сессияи ҶОРИРО низ мекушанд (`services.change_password`,
@@ -58,13 +72,11 @@ export default function AccountSecurityPage() {
             router.replace("/login");
           }}
         />
+      </Panel>
 
+      <Panel>
         <TwoFactorPanel api={client} />
-
-        <p className="muted" style={{ margin: 0 }}>
-          <Link href="/dashboard">{t("nav.dashboard")}</Link>
-        </p>
-      </div>
-    </div>
+      </Panel>
+    </AuthFrame>
   );
 }

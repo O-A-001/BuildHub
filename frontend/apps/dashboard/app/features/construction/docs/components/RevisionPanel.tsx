@@ -257,7 +257,9 @@ export function RevisionPanel({
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={download.loading}
           onClick={() => void download.mutate(row.id)}
         >
@@ -296,11 +298,14 @@ export function RevisionPanel({
   return (
     <section aria-label={t("construction.documents.revision.title")} className="stack" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("construction.documents.revision.title")}</h2>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+          {t("construction.documents.revision.title")}
+        </h2>
         {canManage ? (
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => {
               reset();
               setOpen(true);
@@ -420,7 +425,10 @@ export function RevisionPanel({
         ) : null}
 
         {file !== null ? (
-          <p className="muted" style={{ margin: 0, fontSize: 12, ...panelStyle, padding: 8 }}>
+          <p
+            className="muted"
+            style={{ margin: 0, fontSize: 12, ...panelStyle, padding: "8px 10px", background: constructionColors.surfaceMuted }}
+          >
             {file.name} · {formatFileSize(file.size)}
           </p>
         ) : null}

@@ -23,7 +23,7 @@ import type { CSSProperties } from "react";
 import type { UUID } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
 import { CrmErrorState } from "../components";
-import { crmColors } from "../components/styles";
+import { useCrmSharedStyles } from "../components/styles";
 import { useCrmError } from "../errors";
 import {
   useAllowedActions,
@@ -101,6 +101,7 @@ export function CrmAllowedActions({
 }: CrmAllowedActionsProps) {
   const { t } = useLocale();
   const { message } = useCrmError();
+  useCrmSharedStyles();
   const state = useAllowedActions(kind, id, { load, enabled });
   const { reload, rowVersion } = state;
 
@@ -161,7 +162,12 @@ export function CrmAllowedActions({
         <button
           key={item.action}
           type="button"
-          className="crm-focusable"
+          className="bh-btn crm-focusable"
+          // Амали хатарнок (бойгонӣ, бекоркунӣ) аз дигарон бо ранг ВА матни
+          // худ фарқ мекунад; боқимонда тугмаҳои дуюмдараҷаанд — амали асосии
+          // саҳифа дар сарлавҳа аст, на ин ҷо.
+          data-variant={item.danger === true ? "danger" : "secondary"}
+          data-size={compact ? "sm" : "md"}
           // Локатори устувори амал: `crm-action-<коди backend>`. Матни намоёни
           // тугма ҳам динамикӣ (аз домен) ва ҳам тарҷумашаванда аст, бинобар ин
           // ҳар локатори матнӣ ба забон вобаста мешуд. Код ҳамонест, ки
@@ -177,13 +183,6 @@ export function CrmAllowedActions({
               rowVersion,
             })
           }
-          style={{
-            padding: compact ? "4px 10px" : "8px 12px",
-            fontSize: compact ? 13 : 14,
-            fontWeight: 600,
-            color: item.danger === true ? crmColors.danger : crmColors.text,
-            borderColor: item.danger === true ? crmColors.danger : crmColors.border,
-          }}
         >
           {item.label}
         </button>

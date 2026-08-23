@@ -30,6 +30,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { ApprovalInbox, ApprovalInboxItem, ApprovalKind } from "@buildhub/types";
+import { Button, IconCheck, IconClose, IconForward, IconUser, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { documentNavTrail } from "../navigation";
 import {
@@ -52,6 +53,7 @@ import {
   dateTimeText,
   documentControlStyle,
   documentModuleKey,
+  monoStyle,
   newIdempotencyKey,
   useDocumentError,
   useDocumentMutation,
@@ -166,26 +168,28 @@ export function DocumentApprovalsView() {
       render: (row) => {
         const key = row.label_key === "" ? approvalKindKey(row.kind) : row.label_key;
         const label = t(key);
-        return <span>{label === key ? row.kind : label}</span>;
+        return <span className="bhd-type-plate">{label === key ? row.kind : label}</span>;
       },
     },
     {
       key: "title",
       header: t("documents.approvals.column.title"),
       render: (row) => (
-        <span>
-          {row.title === "" ? EMPTY_TEXT : row.title}
-          {row.overdue ? (
-            <>
-              {" "}
-              {/* §28: «дермонда» МАТН аст, на танҳо ранг. */}
+        <span className="stack" style={{ gap: 4 }}>
+          <span style={{ fontWeight: 500, color: bhColors.text }}>
+            {row.title === "" ? EMPTY_TEXT : row.title}
+          </span>
+          <span className="row" style={{ gap: 6 }}>
+            {row.number === "" ? null : <span style={monoStyle}>{row.number}</span>}
+            {row.overdue ? (
+              /* §28: «дермонда» МАТН аст, на танҳо ранг. */
               <DocumentBadge
                 label={t("documents.approvals.overdue")}
                 tone="warning"
                 title={t("documents.approvals.overdueHint")}
               />
-            </>
-          ) : null}
+            ) : null}
+          </span>
         </span>
       ),
     },
@@ -218,11 +222,28 @@ export function DocumentApprovalsView() {
       // Банди делегатӣ ҲАМЕША ном мегирад; банди худӣ матни ошкори «худи шумо».
       render: (row) =>
         row.on_behalf_of === null ? (
-          <span className="muted" data-delegated="0">
+          <span
+            className="muted"
+            data-delegated="0"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <IconUser size={14} />
             {t("documents.approvals.own")}
           </span>
         ) : (
-          <span data-delegated="1" title={t("documents.approvals.onBehalfOfHint")}>
+          // Занҷири делегатсия — тир танҳо такрори визуалист; матн маъноро мебарад.
+          <span
+            data-delegated="1"
+            title={t("documents.approvals.onBehalfOfHint")}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: bhColors.accentText,
+              fontWeight: 600,
+            }}
+          >
+            <IconForward size={14} />
             {`${t("documents.approvals.onBehalfOf")}: ${row.on_behalf_of.display_name}`}
           </span>
         ),
@@ -487,24 +508,28 @@ function ApprovalRowActions({
   }
 
   return (
-    <span className="row" style={{ gap: 8, flexWrap: "wrap" }} data-can-decide="1">
+    <span className="row" style={{ gap: 6, flexWrap: "wrap" }} data-can-decide="1">
       {canApprove ? (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           className="bhd-focusable"
+          icon={<IconCheck size={14} />}
           onClick={() => onDecide({ item: row, decision: "approved" })}
         >
           {t("documents.approvals.approve")}
-        </button>
+        </Button>
       ) : null}
       {canReject ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className="bhd-focusable"
+          icon={<IconClose size={14} />}
           onClick={() => onDecide({ item: row, decision: "rejected" })}
         >
           {t("documents.approvals.reject")}
-        </button>
+        </Button>
       ) : (
         <span className="muted" style={{ fontSize: 12 }}>
           {t("documents.approvals.rejectUnavailable")}

@@ -55,7 +55,6 @@
 // дархост медод ва рақами саҳифабандиро дурӯғ мекард.
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
 import type {
@@ -71,17 +70,23 @@ import type {
 } from "@buildhub/types";
 import { EQUIPMENT_DOWNTIME_SEVERITIES } from "@buildhub/types";
 
+import { IconChevronDown, IconSuccess } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FIELD_PERMISSIONS,
   FieldBadge,
   FieldEmptyState,
   FieldErrorState,
+  FieldListSection,
   FieldLoadingState,
   FieldPageHeader,
   FieldPhotoPicker,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldStripeStyle,
   useFieldSharedStyles,
   useOnline,
   type FieldPhotoUploader,
@@ -258,13 +263,27 @@ export function FieldEquipmentView() {
       ) : null}
 
       {done !== "" ? (
-        <p role="status" style={{ margin: "12px 0 0", fontSize: 14, color: fieldColors.positive }}>
-          {t(done === "usage" ? "field.equipment.usageDone" : "field.equipment.downtimeDone")}
+        <p
+          role="status"
+          style={{
+            margin: "12px 0 0",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 14,
+            fontWeight: 600,
+            color: fieldColors.positive,
+          }}
+        >
+          <IconSuccess size={18} />
+          <span>
+            {t(done === "usage" ? "field.equipment.usageDone" : "field.equipment.downtimeDone")}
+          </span>
         </p>
       ) : null}
 
       {/* --- техникаи ман --- */}
-      <Section title={t("field.equipment.mine")} hint={t("field.equipment.mineHint")}>
+      <FieldListSection title={t("field.equipment.mine")} hint={t("field.equipment.mineHint")}>
         {mine.loading || fleet.loading ? <FieldLoadingState /> : null}
         {mine.error ? (
           <FieldErrorState
@@ -280,11 +299,21 @@ export function FieldEquipmentView() {
           />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-equipment-mine">
+        <ul style={fieldListStyle} data-testid="field-equipment-mine">
           {(mine.data?.results ?? []).map((assignment) => (
-            <li key={assignment.id} style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
-              <div style={rowStyle}>
-                <strong style={{ fontSize: 15 }}>{equipmentLabel(assignment.equipment)}</strong>
+            <li
+              key={assignment.id}
+              style={{
+                ...fieldCardStyle,
+                ...fieldStripeStyle(assignment.status === "overdue" ? "warning" : "info"),
+                display: "grid",
+                gap: 10,
+              }}
+            >
+              <div style={fieldRowStyle}>
+                <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {equipmentLabel(assignment.equipment)}
+                </strong>
                 <FieldBadge
                   tone={assignment.status === "overdue" ? "warning" : "info"}
                   label={translate(locale, `equipment.assignmentStatus.${assignment.status}`)}
@@ -325,10 +354,10 @@ export function FieldEquipmentView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- техникаи дастрас --- */}
-      <Section title={t("field.equipment.available")}>
+      <FieldListSection title={t("field.equipment.available")}>
         <FieldProjectPicker
           label={t("field.equipment.project")}
           placeholder={t("field.equipment.projectAll")}
@@ -349,11 +378,21 @@ export function FieldEquipmentView() {
           <FieldEmptyState title={t("field.equipment.availableEmpty")} hint="" />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-equipment-available">
+        <ul style={fieldListStyle} data-testid="field-equipment-available">
           {(available.data?.results ?? []).map((item) => (
-            <li key={item.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
-              <div style={rowStyle}>
-                <strong style={{ fontSize: 15 }}>{item.name}</strong>
+            <li
+              key={item.id}
+              style={{
+                ...fieldCardStyle,
+                ...fieldStripeStyle(EQUIPMENT_TONES[item.status] ?? "neutral"),
+                display: "grid",
+                gap: 4,
+              }}
+            >
+              <div style={fieldRowStyle}>
+                <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {item.name}
+                </strong>
                 <FieldBadge
                   tone={EQUIPMENT_TONES[item.status] ?? "neutral"}
                   label={translate(locale, `equipment.status.${item.status}`)}
@@ -369,12 +408,15 @@ export function FieldEquipmentView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- хизматрасонии кушода --- */}
-      <Section title={t("field.equipment.maintenance")} hint={t("field.equipment.maintenanceHint")}>
+      <FieldListSection
+        title={t("field.equipment.maintenance")}
+        hint={t("field.equipment.maintenanceHint")}
+      >
         <label style={{ display: "grid", gap: 6, marginTop: 12 }}>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>
+          <span className="bhfl-label" style={{ marginBottom: 0 }}>
             {t("field.equipment.maintenanceStatus")}
           </span>
           <select
@@ -407,10 +449,15 @@ export function FieldEquipmentView() {
           <FieldEmptyState title={t("field.equipment.maintenanceEmpty")} hint="" />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-equipment-maintenance">
+        <ul style={fieldListStyle} data-testid="field-equipment-maintenance">
           {(maintenance.data?.results ?? []).map((record) => (
-            <li key={record.id} style={{ ...fieldCardStyle, display: "grid", gap: 4 }}>
-              <strong style={{ fontSize: 15 }}>{equipmentLabel(record.equipment)}</strong>
+            <li
+              key={record.id}
+              style={{ ...fieldCardStyle, ...fieldStripeStyle("warning"), display: "grid", gap: 4 }}
+            >
+              <strong style={{ fontSize: 16, overflowWrap: "anywhere" }}>
+                {equipmentLabel(record.equipment)}
+              </strong>
               <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
                 {translate(locale, `equipment.maintenanceKind.${record.kind}`)} ·{" "}
                 {fieldDate(record.scheduled_at)}
@@ -418,7 +465,7 @@ export function FieldEquipmentView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
     </>
   );
 }
@@ -426,34 +473,6 @@ export function FieldEquipmentView() {
 // =============================================================================
 // Ҷузъҳои дохилӣ
 // =============================================================================
-
-const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
-const rowStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-} as const;
-
-function Section({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section style={{ marginTop: 24 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
-      {hint ? (
-        <p style={{ margin: "4px 0 0", fontSize: 13, color: fieldColors.textMuted }}>{hint}</p>
-      ) : null}
-      {children}
-    </section>
-  );
-}
 
 interface UsageFormProps {
   equipmentId: string;
@@ -490,11 +509,12 @@ function UsageForm({ equipmentId, projectId, allowed, busy, onSubmit }: UsageFor
   const empty = hours.trim() === "" && meter.trim() === "";
 
   return (
-    <details>
+    <details className="bhfl-divider">
       <summary className="bhfl-touch" style={summaryStyle}>
-        {t("field.equipment.usage")}
+        <span>{t("field.equipment.usage")}</span>
+        <IconChevronDown size={18} />
       </summary>
-      <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+      <div style={{ display: "grid", gap: 10, marginTop: 4, marginBottom: 8 }}>
         <TextField
           label={t("field.equipment.usageDate")}
           type="date"
@@ -521,7 +541,7 @@ function UsageForm({ equipmentId, projectId, allowed, busy, onSubmit }: UsageFor
         <TextField label={t("field.equipment.usageNotes")} value={notes} onChange={setNotes} />
 
         {empty ? (
-          <p role="alert" style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}>
+          <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
             {t("field.equipment.usageNeedValue")}
           </p>
         ) : null}
@@ -592,7 +612,11 @@ function DowntimePhotos({ downtimeId }: { downtimeId: string }) {
   );
 
   return (
-    <div data-testid="field-equipment-photos" style={{ display: "grid", gap: 6 }}>
+    <div
+      data-testid="field-equipment-photos"
+      className="bhfl-divider"
+      style={{ display: "grid", gap: 6 }}
+    >
       <strong style={{ fontSize: 14 }}>{t("field.equipment.photosFor")}</strong>
       <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
         {online ? t("field.equipment.photosHint") : t("field.equipment.photosOffline")}
@@ -653,18 +677,21 @@ function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProp
   const empty = reason.trim() === "";
 
   return (
-    <details>
+    <details className="bhfl-divider">
       <summary className="bhfl-touch" style={summaryStyle}>
-        {t("field.equipment.downtime")}
+        <span>{t("field.equipment.downtime")}</span>
+        <IconChevronDown size={18} />
       </summary>
-      <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+      <div style={{ display: "grid", gap: 10, marginTop: 4, marginBottom: 8 }}>
         <TextField
           label={t("field.equipment.downtimeReason")}
           value={reason}
           onChange={setReason}
         />
-        <label style={{ display: "grid", gap: 4 }}>
-          <span style={{ fontSize: 13 }}>{t("field.equipment.downtimeSeverity")}</span>
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="bhfl-label" style={{ marginBottom: 0 }}>
+            {t("field.equipment.downtimeSeverity")}
+          </span>
           <select
             className="bhfl-input"
             value={severity}
@@ -681,7 +708,7 @@ function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProp
         </label>
 
         {empty ? (
-          <p role="alert" style={{ margin: 0, fontSize: 13, color: fieldColors.danger }}>
+          <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
             {t("field.equipment.downtimeNeedReason")}
           </p>
         ) : null}
@@ -708,11 +735,15 @@ function DowntimeForm({ equipmentId, allowed, busy, onSubmit }: DowntimeFormProp
   );
 }
 
+/** Сатри `<summary>` — тамоми паҳно ҳадафи ламс аст; чеврон ороишист. */
 const summaryStyle = {
   display: "flex",
   alignItems: "center",
-  fontSize: 14,
+  justifyContent: "space-between",
+  gap: 8,
+  fontSize: 15,
   fontWeight: 600,
+  color: fieldColors.text,
   cursor: "pointer",
 } as const;
 
@@ -726,8 +757,8 @@ interface TextFieldProps {
 
 function TextField({ label, value, onChange, type = "text", decimal = false }: TextFieldProps) {
   return (
-    <label style={{ display: "grid", gap: 4 }}>
-      <span style={{ fontSize: 13 }}>{label}</span>
+    <label style={{ display: "grid", gap: 6 }}>
+      <span className="bhfl-label" style={{ marginBottom: 0 }}>{label}</span>
       <input
         className="bhfl-input"
         type={type}

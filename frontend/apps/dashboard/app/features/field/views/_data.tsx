@@ -388,7 +388,7 @@ export function FieldProjectPicker({
 }: FieldProjectPickerProps) {
   return (
     <label style={{ display: "grid", gap: 6, marginTop: 16 }}>
-      <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
+      <span className="bhfl-label" style={{ marginBottom: 0 }}>{label}</span>
       <select
         className="bhfl-input"
         data-testid="field-project-picker"

@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconFilter, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   PROCUREMENT_STATUS_TONES,
@@ -13,6 +14,7 @@ import {
   badgeStyle,
   procurementColors,
   toneFromMap,
+  useProcurementSharedStyles,
   type ProcurementTone,
 } from "./styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
@@ -38,7 +40,11 @@ export interface ProcurementPageHeaderProps {
   style?: CSSProperties;
 }
 
-/** Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо. */
+/**
+ * Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо.
+ * Зинанизом: breadcrumb (12px) → бозгашт → унвон 24px/600 + плейтҳо → амалҳо
+ * дар рост → мета 12px; хати поёнии 1px.
+ */
 export function ProcurementPageHeader({
   title,
   subtitle,
@@ -52,13 +58,14 @@ export function ProcurementPageHeader({
   style,
 }: ProcurementPageHeaderProps) {
   const { t } = useLocale();
+  useProcurementSharedStyles();
 
   return (
     <header
       className="stack"
       style={{
-        gap: 8,
-        paddingBottom: 12,
+        gap: 10,
+        paddingBottom: 16,
         borderBottom: `1px solid ${procurementColors.border}`,
         ...style,
       }}
@@ -70,6 +77,7 @@ export function ProcurementPageHeader({
               listStyle: "none",
               display: "flex",
               flexWrap: "wrap",
+              alignItems: "center",
               gap: 6,
               margin: 0,
               padding: 0,
@@ -80,15 +88,35 @@ export function ProcurementPageHeader({
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
-                    <Link href={item.href} className="bhp-focusable">
+                    <Link
+                      href={item.href}
+                      className="bhp-focusable"
+                      style={{ color: procurementColors.textMuted }}
+                    >
                       {item.label}
                     </Link>
                   ) : (
-                    <span aria-current={last ? "page" : undefined}>{item.label}</span>
+                    <span
+                      aria-current={last ? "page" : undefined}
+                      style={
+                        last
+                          ? { color: procurementColors.textStrong, fontWeight: 500 }
+                          : undefined
+                      }
+                    >
+                      {item.label}
+                    </span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: procurementColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -97,31 +125,56 @@ export function ProcurementPageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhp-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("procurement.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhp-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: procurementColors.textMuted,
+            }}
+          >
+            <IconBack size={16} />
+            <span>{backLabel ?? t("procurement.common.back")}</span>
+          </Link>
+        </div>
       ) : null}
 
       <div
         className="row"
         style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
+        <div className="stack" style={{ gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+            <h1
+              id={titleId}
+              style={{
+                margin: 0,
+                fontSize: bhFont.size.pageTitle,
+                lineHeight: 1.25,
+                fontWeight: 600,
+                letterSpacing: "-0.01em",
+                overflowWrap: "anywhere",
+              }}
+            >
               {title}
             </h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted" style={{ margin: 0, fontSize: 14, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            className="row"
+            style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap", flex: "0 0 auto" }}
+          >
             {actions}
           </div>
         ) : null}
@@ -130,7 +183,7 @@ export function ProcurementPageHeader({
       {meta ? (
         <div
           className="row"
-          style={{ gap: 16, fontSize: 12, color: procurementColors.textMuted, flexWrap: "wrap" }}
+          style={{ gap: 14, fontSize: 12, color: procurementColors.textMuted, flexWrap: "wrap" }}
         >
           {meta}
         </div>
@@ -170,6 +223,7 @@ export function ProcurementFilters({
   style,
 }: ProcurementFiltersProps) {
   const { t } = useLocale();
+  useProcurementSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `procurement-filters-${generatedId}`;
 
@@ -194,31 +248,26 @@ export function ProcurementFilters({
 
       <details
         id={regionId}
+        className="bhp-filters"
         data-hydrated={hydratedAttribute(hydrated)}
         data-active-filters={activeCount}
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
-        style={{
-          border: `1px solid ${procurementColors.border}`,
-          borderRadius: 10,
-          background: procurementColors.surface,
-          padding: "8px 12px",
-        }}
       >
         <summary
           className="bhp-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <IconFilter size={16} />
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: PROCUREMENT_TONES.info.background,
-                color: PROCUREMENT_TONES.info.color,
-                borderColor: PROCUREMENT_TONES.info.border,
+                background: PROCUREMENT_TONES.accent.background,
+                color: PROCUREMENT_TONES.accent.color,
+                borderColor: PROCUREMENT_TONES.accent.border,
               }}
             >
               {activeText}
@@ -234,7 +283,9 @@ export function ProcurementFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhp-focusable"
+                  className="bh-btn bhp-focusable"
+                  data-variant="ghost"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -305,8 +356,8 @@ export function ProcurementStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",

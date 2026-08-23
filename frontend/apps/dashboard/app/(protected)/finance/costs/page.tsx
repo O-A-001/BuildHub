@@ -22,6 +22,7 @@ import type {
   CostTransfer,
   ProjectCostTransaction,
 } from "@buildhub/types/src/finance";
+import { IconAdd, IconClose } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   FINANCE_BASIS_TONES,
@@ -90,7 +91,7 @@ function CostSummaryPanel({ projectId }: { projectId: string }) {
   return (
     <section className="stack" style={{ gap: 10 }}>
       <div className="stack" style={{ gap: 2 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.costTransactions.summaryTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.costTransactions.summaryTitle")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.costTransactions.summaryHint")}
         </p>
@@ -270,10 +271,13 @@ function CostAllocationEditor({
 
             <button
               type="button"
-              className="bhfi-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={rows.length <= 1}
               onClick={() => setRows((current) => current.filter((_row, i) => i !== index))}
             >
+              <IconClose size={14} />
               {t("common.remove")}
             </button>
           </div>
@@ -282,9 +286,12 @@ function CostAllocationEditor({
 
       <button
         type="button"
-        className="bhfi-focusable"
+        className="bh-btn"
+        data-variant="secondary"
+        data-size="sm"
         onClick={() => setRows((current) => [...current, EMPTY_ROW])}
       >
+        <IconAdd size={16} />
         {t("common.add")}
       </button>
 
@@ -535,7 +542,7 @@ function TransferSection({ onStale }: { onStale: (error: unknown) => void }) {
   return (
     <section className="stack" style={{ gap: 10 }}>
       <div className="stack" style={{ gap: 2 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.costTransfers.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.costTransfers.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.costTransfers.applyHint")}
         </p>
@@ -787,7 +794,7 @@ function CostsContent() {
       <CostSummaryPanel projectId={list.filters.project} />
 
       <section className="stack" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>
+        <h2 style={{ margin: 0 }}>
           {t(`${FINANCE_NAMESPACES.costBasis}.${list.filters.basis}`)}
         </h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>

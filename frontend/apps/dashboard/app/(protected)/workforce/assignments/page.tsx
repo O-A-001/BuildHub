@@ -247,7 +247,9 @@ function AssignmentsContent() {
               <button
                 key={action}
                 type="button"
-                className="bhwo-focusable"
+                className="bh-btn"
+                data-variant="ghost"
+                data-size="sm"
                 onClick={() => {
                   transitionMutation.reset();
                   setReason("");
@@ -317,7 +319,9 @@ function AssignmentsContent() {
               <button
                 key={action}
                 type="button"
-                className="bhwo-focusable"
+                className="bh-btn"
+                data-variant="ghost"
+                data-size="sm"
                 onClick={() => {
                   teamMutation.reset();
                   setReason("");
@@ -347,7 +351,8 @@ function AssignmentsContent() {
           canAssign ? (
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);

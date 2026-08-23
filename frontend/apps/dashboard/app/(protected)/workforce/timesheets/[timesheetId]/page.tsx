@@ -254,7 +254,8 @@ function TimesheetDetailContent({ timesheetId }: { timesheetId: string }) {
         editable && hasPermission(MANAGE) ? (
           <button
             type="button"
-            className="bhwo-focusable"
+            className="bh-btn"
+            data-variant="danger"
             disabled={removeEntry.loading}
             onClick={() => {
               void removeEntry.mutate(row);
@@ -292,7 +293,8 @@ function TimesheetDetailContent({ timesheetId }: { timesheetId: string }) {
                 <button
                   key={code}
                   type="button"
-                  className="bhwo-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
                   onClick={() => {
                     transition.reset();
                     setReason("");
@@ -340,7 +342,8 @@ function TimesheetDetailContent({ timesheetId }: { timesheetId: string }) {
         {editable && hasPermission(MANAGE) ? (
           <button
             type="button"
-            className="bhwo-focusable"
+            className="bh-btn"
+            data-variant="primary"
             onClick={() => {
               addEntry.reset();
               setEntryOpen(true);

@@ -24,6 +24,7 @@ import {
   type WorkerCertificationCreateBody,
   type WorkerCertificationWriteBody,
 } from "@buildhub/types";
+import { bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CertificationStatusBadge,
@@ -234,7 +235,7 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
       key: "worker",
       header: t("workforce.common.field.worker"),
       render: (row) => (
-        <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhw-focusable">
+        <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhwf-focusable">
           {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
         </Link>
       ),
@@ -271,7 +272,9 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
             <button
               key="verify"
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={verify.loading}
               onClick={() => void verify.mutate(row)}
             >
@@ -284,7 +287,9 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
             <button
               key="edit"
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={pending}
               onClick={() => openDialog({ kind: "edit", row })}
             >
@@ -293,10 +298,12 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
             <button
               key="delete"
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={pending}
               onClick={() => openDialog({ kind: "delete", row })}
-              style={{ color: "#b91c1c" }}
+              style={{ color: bhColors.danger }}
             >
               {t("workforce.common.action.delete")}
             </button>
@@ -334,14 +341,19 @@ export function CertificationRegistryView({ expiring = false }: { expiring?: boo
             {canManage ? (
               <button
                 type="button"
-                className="bhw-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 onClick={() => openDialog({ kind: "create" })}
               >
                 {t("workforce.certifications.createTitle")}
               </button>
             ) : null}
             {expiring ? null : (
-              <Link href={workforcePeopleRoutes.certificationsExpiring} className="bhw-focusable">
+              <Link
+                href={workforcePeopleRoutes.certificationsExpiring}
+                className="bh-btn"
+                data-variant="secondary"
+              >
                 {t("workforce.certifications.expiringSoon")}
               </Link>
             )}

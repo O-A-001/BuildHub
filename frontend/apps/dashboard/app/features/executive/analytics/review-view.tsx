@@ -25,6 +25,7 @@ import type {
 } from "@buildhub/types";
 import { useAuth } from "@buildhub/auth";
 import { formatDateTime, type Locale } from "@buildhub/i18n";
+import { IconPrint } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   ALERT_SEVERITY_TONES,
@@ -57,7 +58,7 @@ const PRINT_CSS = `
 @media print {
   nav, .bhx-tabs, [data-testid="executive-search"], [data-no-print] { display: none !important; }
   [data-review-section] { break-inside: avoid; page-break-inside: avoid; }
-  body { background: #ffffff; }
+  body { background: ${executiveColors.surface}; }
 }
 `;
 
@@ -88,7 +89,8 @@ function ReviewContent() {
         title={t("executive.review.title")}
         subtitle={t("executive.review.subtitle")}
         actions={
-          <button type="button" className="bhx-focusable" data-no-print onClick={print}>
+          <button type="button" className="bh-btn" data-variant="secondary" data-no-print onClick={print}>
+          <IconPrint size={16} />
             {t("executive.review.print")}
           </button>
         }
@@ -180,7 +182,7 @@ function SummaryBlock({
       data-review-section="summary"
       style={{ ...panelStyle, gap: 10, padding: 16 }}
     >
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.review.summary")}</h2>
+      <h2 style={{ margin: 0 }}>{t("executive.review.summary")}</h2>
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         {t("executive.review.summaryHint")}
       </p>
@@ -281,7 +283,7 @@ function ReviewSection({
       className="stack"
       style={{ ...panelStyle, gap: 10, padding: 16 }}
     >
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t(`executive.review.section.${code}`)}</h2>
+      <h2 style={{ margin: 0 }}>{t(`executive.review.section.${code}`)}</h2>
       {body}
     </section>
   );
@@ -469,7 +471,7 @@ function RisksAndActionsSection({
         {t("executive.review.risksLimited")}
       </p>
 
-      <h3 style={{ margin: 0, fontSize: 14 }}>{t("executive.review.actionRequired")}</h3>
+      <h3 style={{ margin: 0 }}>{t("executive.review.actionRequired")}</h3>
       <ActionRequiredPanel items={actions} />
     </div>
   );

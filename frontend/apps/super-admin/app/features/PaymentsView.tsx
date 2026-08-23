@@ -63,12 +63,18 @@ import {
   type PlatformPaymentFilters,
   type PlatformPaymentRow,
 } from "@buildhub/types";
+import { IconAdd, IconCheck, IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { maskTail, orDash } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { PlatformDialog } from "./PlatformDialog";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import {
+  PlatformErrorView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "./pageStates";
 import { idempotencyKey, usePlatformMutation } from "./platformMutation";
 import { PLATFORM_PAGE_SIZE, useUrlFilters } from "./urlFilters";
 
@@ -269,16 +275,18 @@ export function PaymentsView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.payments.title")}</h1>
-      <p className="muted">{t("platform.payments.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.payments.title")}
+        subtitle={t("platform.payments.subtitle")}
+        actions={
+          <button type="button" className="primary" onClick={openRecord} disabled={mutation.busy}>
+            <IconAdd size={16} />
+            {t("platform.payments.action.record")}
+          </button>
+        }
+      />
       <p className="notice">{t("platform.billing.mutationNotice")}</p>
       <p className="muted">{t("platform.payments.externalIdMasked")}</p>
-
-      <div className="reorder">
-        <button type="button" onClick={openRecord} disabled={mutation.busy}>
-          {t("platform.payments.action.record")}
-        </button>
-      </div>
 
       <div className="filters">
         <div className="field">
@@ -370,6 +378,7 @@ export function PaymentsView(): React.ReactElement {
             <>
               <button
                 type="button"
+                className="primary"
                 onClick={() => void submitRecord()}
                 disabled={mutation.busy}
               >
@@ -515,8 +524,10 @@ export function PaymentsView(): React.ReactElement {
           title={t(`platform.payments.dialog.${action.kind}`)}
           footer={
             <>
+              {/* Рад ва баргардонидан амалҳои хатарноканд — сурх; тасдиқ асосӣ. */}
               <button
                 type="button"
+                className={action.kind === "confirm" ? "primary" : "danger"}
                 data-testid={`platform-payment-${action.kind}-submit`}
                 onClick={() => void submitAction()}
                 // Тасдиқ бадан НАДОРАД ва ҳеҷ гоҳ қулф намешавад; рад ва
@@ -527,6 +538,7 @@ export function PaymentsView(): React.ReactElement {
                   (action.kind !== "confirm" && actionReason.trim() === "")
                 }
               >
+                {action.kind === "confirm" ? <IconCheck size={16} /> : <IconWarning size={16} />}
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
@@ -652,7 +664,9 @@ export function PaymentsView(): React.ReactElement {
                     {row.amount} {row.currency}
                   </td>
                   <td data-label={t("platform.payments.column.status")}>
-                    {platformStatusLabel(locale, "paymentStatus", row.status)}
+                    <PlatformStatusPlate code={row.status}>
+                      {platformStatusLabel(locale, "paymentStatus", row.status)}
+                    </PlatformStatusPlate>
                   </td>
                   {/*
                     `title` низ МАСКШУДА мемонад: гузоштани қимати пурра дар
@@ -675,6 +689,8 @@ export function PaymentsView(): React.ReactElement {
                       <button
                         key={kind}
                         type="button"
+                        // Рад/баргардонидан — хатарнок (сурх); тасдиқ муқаррарӣ.
+                        className={kind === "confirm" ? undefined : "danger"}
                         // `data-testid` ID-и САТРРО дар бар мегирад: як
                         // саҳифа даҳҳо сатр дорад ва testid-и умумӣ дар
                         // тест `getAllBy…`-и шикананда талаб мекард.
@@ -682,6 +698,7 @@ export function PaymentsView(): React.ReactElement {
                         disabled={mutation.busy}
                         onClick={() => openAction(kind, row)}
                       >
+                        {kind === "confirm" ? <IconCheck size={16} /> : <IconWarning size={16} />}
                         {t(`platform.payments.action.${kind}`)}
                       </button>
                     ))}

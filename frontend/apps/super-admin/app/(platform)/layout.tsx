@@ -26,6 +26,23 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { platformRoleLabel } from "@buildhub/i18n";
+import {
+  IconActivity,
+  IconAudit,
+  IconDashboard,
+  IconExecutive,
+  IconInventory,
+  IconInvoice,
+  IconLayers,
+  IconLogout,
+  IconMembers,
+  IconPayment,
+  IconSettings,
+  IconSupport,
+  IconWallet,
+  IconWarning,
+  type BhIconProps,
+} from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
@@ -37,6 +54,26 @@ import { visiblePlatformNavItems } from "./navigation";
 // эҳтимолиро мепазирад — ҳамон мантиқи `_PlanBaseView.READ_CODES`. Чунин
 // қоида дар байни JSX пинҳон намемонад: он ба `./navigation.ts` кӯчид ва
 // тест онро ҳамчун МАЪЛУМОТ месанҷад.
+
+/**
+ * Икони ҳар банд — ТАНҲО намоиш, аз ин рӯ ин ҷо, на дар `navigation.ts`:
+ * реестр маълумоти холис мемонад ва тест онро бе React мехонад. Банди бе
+ * икон (роҳи нав) бе икон render мешавад — ҳеҷ чиз намешиканад.
+ */
+const NAV_ICONS: Readonly<Record<string, (props: BhIconProps) => JSX.Element>> = {
+  "/dashboard": IconDashboard,
+  "/companies": IconInventory,
+  "/plans": IconLayers,
+  "/subscriptions": IconPayment,
+  "/invoices": IconInvoice,
+  "/payments": IconWallet,
+  "/usage": IconActivity,
+  "/analytics": IconExecutive,
+  "/operations": IconSettings,
+  "/support-sessions": IconSupport,
+  "/members": IconMembers,
+  "/audit": IconAudit,
+};
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const { me, loading, logout, hasPlatformPermission } = usePlatformAuth();
@@ -69,6 +106,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   return (
     <div className="shell">
       <div className="mode-banner" role="note">
+        <IconWarning size={18} strokeWidth={2} />
         <strong>{t("platform.common.modeBanner")}</strong>
         <span>{t("platform.common.modeBannerHint")}</span>
       </div>
@@ -76,7 +114,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       <header className="topbar">
         <span className="brand">{t("platform.common.appName")}</span>
         <div className="tools">
-          <span className="muted">
+          <span className="muted role-tag">
             {t("platform.auth.role.label")}:{" "}
             {me.role === null
               ? t("platform.auth.role.unknown")
@@ -85,22 +123,27 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           {/* Ҳамон интихобкунанда, ки акнун дар `/login` низ меистад
               (`app/LocaleSwitcher.tsx`) — як разметка, ду экран. */}
           <LocaleSwitcher />
-          <button type="button" onClick={() => void logout()}>
+          <button type="button" className="ghost" onClick={() => void logout()}>
+            <IconLogout size={16} />
             {t("platform.auth.logout.action")}
           </button>
         </div>
       </header>
 
       <nav className="side-nav" aria-label={t("platform.nav.label")}>
-        {visiblePlatformNavItems(hasPlatformPermission).map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={pathname === item.href ? "page" : undefined}
-          >
-            {t(item.labelKey)}
-          </Link>
-        ))}
+        {visiblePlatformNavItems(hasPlatformPermission).map((item) => {
+          const Icon = NAV_ICONS[item.href];
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={pathname === item.href ? "page" : undefined}
+            >
+              {Icon !== undefined ? <Icon size={18} /> : null}
+              <span>{t(item.labelKey)}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       <main className="content">{children}</main>

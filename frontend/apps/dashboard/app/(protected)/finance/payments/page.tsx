@@ -140,7 +140,7 @@ function PaymentDetailPanel({
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>
+        <h2 style={{ margin: 0 }}>
           {payment.number === "" ? shortId(payment.id) : payment.number}
         </h2>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -218,7 +218,7 @@ function PaymentDetailPanel({
         />
       </div>
 
-      <h3 style={{ margin: 0, fontSize: 14 }}>{t("finance.paymentAllocations.title")}</h3>
+      <h3 style={{ margin: 0 }}>{t("finance.paymentAllocations.title")}</h3>
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         {t("finance.paymentAllocations.rule")}
       </p>

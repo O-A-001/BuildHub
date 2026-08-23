@@ -2,6 +2,7 @@ import React from "react";
 import { translate, type Locale } from "@buildhub/i18n";
 
 import { routeHref } from "../../lib/navigation";
+import { IconArrowRight } from "./icons";
 import type {
   PublicHomepage,
   PublicLandingAction,
@@ -112,7 +113,7 @@ export function HeroSection({
   const style =
     section.layout === "full-background" && section.image
       ? {
-          backgroundImage: `linear-gradient(90deg, rgba(5,15,35,.78), rgba(5,15,35,.38)), url("${section.image}")`,
+          backgroundImage: `linear-gradient(180deg, rgba(5, 12, 28, 0.35) 0%, rgba(5, 12, 28, 0.82) 100%), url("${section.image}")`,
         }
       : undefined;
   return (
@@ -275,7 +276,8 @@ export function FeaturedProjectsSection({
                 ) : null}
                 {project.clickable && project.detail_path ? (
                   <a className="project-card-link" href={`${prefix}${project.detail_path}`}>
-                    {translate(locale, "common.details")} →
+                    {translate(locale, "common.details")}
+                    <IconArrowRight size={16} />
                   </a>
                 ) : null}
               </div>

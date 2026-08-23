@@ -278,14 +278,9 @@ function SupplierNewContent() {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="submit"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
             disabled={create.loading || legalName.trim() === ""}
-            style={{
-              background: procurementColors.accent,
-              borderColor: procurementColors.accent,
-              color: "#fff",
-              fontWeight: 600,
-            }}
+            data-variant="primary"
           >
             {create.loading ? t("procurement.common.saving") : t("procurement.common.create")}
           </button>

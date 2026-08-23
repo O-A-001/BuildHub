@@ -31,7 +31,9 @@ import {
   type UnitMedia,
 } from "@buildhub/types";
 
+import { Badge, EmptyState, IconLock, PageHeader, Panel } from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 import { pathSlugUrl, subdomainUrl } from "../website-settings/form";
 import { UnitPublicDetailLink } from "./UnitPublicDetailLink";
 import {
@@ -42,13 +44,8 @@ import {
   publishBlockersOf,
 } from "./helpers";
 
-const panel: React.CSSProperties = {
-  padding: 18,
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-};
-const field: React.CSSProperties = { display: "grid", gap: 5 };
+const panel: React.CSSProperties = cmsPanel;
+const field: React.CSSProperties = { display: "grid", gap: 6, minWidth: 0 };
 const grid: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
@@ -72,6 +69,12 @@ function featureText(
 }
 
 export function UnitPublicEditor({ unitId }: { unitId: string }) {
+  usePublicSiteStyles();
+  const renderLink = (href: string, children: React.ReactNode, className?: string) => (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
   const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
   const files = useMemo(() => createFilesApi(), []);
@@ -309,20 +312,28 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
 
   if (!canView) {
     return (
-      <section style={panel} className="stack">
-        <h1>{t("unitPublic.deniedTitle")}</h1>
-        <p className="muted">{t("unitPublic.deniedText")}</p>
-      </section>
+      <div className="stack">
+        <PageHeader title={t("unitPublic.title")} />
+        <Panel>
+          <EmptyState
+            icon={<IconLock size={22} />}
+            title={t("unitPublic.deniedTitle")}
+            hint={t("unitPublic.deniedText")}
+          />
+        </Panel>
+      </div>
     );
   }
 
   if (!profile) {
     return error ? (
-      <p className="error" role="alert">
+      <p className="error bhcms-note" role="alert" data-kind="danger">
         {error}
       </p>
     ) : (
-      <p>{t("common.loading")}</p>
+      <p role="status" className="muted">
+        {t("common.loading")}
+      </p>
     );
   }
 
@@ -333,8 +344,8 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
   const mediaOptions = media.filter((row) => Boolean(row.file));
 
   const imageRow = (target: ImageField, label: string) => (
-    <div style={field} key={target}>
-      <label style={field}>
+    <div className="stack" style={{ gap: 8, minWidth: 0 }} key={target}>
+      <label className="bhcms-field" style={field}>
         <span>{label}</span>
         <select
           disabled={!canMedia || busy}
@@ -353,7 +364,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
           ))}
         </select>
       </label>
-      <label style={field}>
+      <label className="bhcms-field" style={field}>
         <span>{`${t("unitPublic.media.upload")} — ${label}`}</span>
         <input
           type="file"
@@ -373,40 +384,46 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
 
   return (
     <div className="stack">
-      <header className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <Link href={`/units/${unitId}`}>{t("unitPublic.backToUnit")}</Link>
-          <h1>{t("unitPublic.title")}</h1>
-          <p className="muted">
-            {t("unitPublic.publicationStatus")}:{" "}
-            {t(`unitPublic.status.${profile.publication_status}`)} ·{" "}
-            {t("unitPublic.publicStatus")}:{" "}
-            {t(`unitPublic.publicStatus.${profile.public_status}`)} ·{" "}
-            {t("unitPublic.version")} {profile.row_version}
-          </p>
-          <p className="muted">
-            {t("unitPublic.isPublic")}:{" "}
-            {profile.is_public ? t("common.yes") : t("common.no")} ·{" "}
-            {t("unitPublic.isPublicHint")}
-          </p>
-          {profile.published_at ? (
-            <p className="muted">
-              {t("unitPublic.publishedAt")}:{" "}
-              {formatDateTime(locale, profile.published_at)}
-            </p>
-          ) : null}
-          <UnitPublicDetailLink
-            slug={profile.public_slug}
-            published={published}
-            publicSiteBase={publicSiteBase}
-            locale={locale}
-            t={t}
-          />
-        </div>
-        <div className="row">
+      <PageHeader
+        title={t("unitPublic.title")}
+        backHref={`/units/${unitId}`}
+        backLabel={t("unitPublic.backToUnit")}
+        renderLink={renderLink}
+        badges={
+          <Badge tone={published ? "success" : "neutral"} withDot>
+            {t(`unitPublic.status.${profile.publication_status}`)}
+          </Badge>
+        }
+        meta={
+          <>
+            <span>
+              {t("unitPublic.publicationStatus")}:{" "}
+              {t(`unitPublic.status.${profile.publication_status}`)} ·{" "}
+              {t("unitPublic.publicStatus")}:{" "}
+              {t(`unitPublic.publicStatus.${profile.public_status}`)} ·{" "}
+              {t("unitPublic.version")} {profile.row_version}
+            </span>
+            <span>
+              {t("unitPublic.isPublic")}:{" "}
+              {profile.is_public ? t("common.yes") : t("common.no")} ·{" "}
+              {t("unitPublic.isPublicHint")}
+            </span>
+            {profile.published_at ? (
+              <span>
+                {t("unitPublic.publishedAt")}:{" "}
+                {formatDateTime(locale, profile.published_at)}
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+
           {canPreview ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={busy}
               onClick={() => void preview()}
             >
@@ -416,6 +433,8 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
           {canPublish ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="outline"
               disabled={busy || dirty}
               onClick={() => {
                 if (published) setConfirmUnpublish(true);
@@ -428,31 +447,42 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
           {canManage ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="primary"
               disabled={busy || !dirty}
               onClick={() => void save()}
             >
               {t("unitPublic.save")}
             </button>
           ) : null}
-        </div>
-      </header>
+
+          </>
+        }
+      />
+      <UnitPublicDetailLink
+        slug={profile.public_slug}
+        published={published}
+        publicSiteBase={publicSiteBase}
+        locale={locale}
+        t={t}
+      />
 
       {canManage && dirty ? (
-        <p className="muted" style={panel}>
+        <p className="bhcms-note" data-kind="info">
           {t("unitPublic.saveFirst")}
         </p>
       ) : null}
 
       {stale ? (
         <section
-          style={panel}
+          style={{ ...panel, borderLeft: "3px solid var(--bh-danger)" }}
           className="stack"
           role="alertdialog"
           aria-label={t("unitPublic.stale.title")}
         >
-          <h2>{t("unitPublic.stale.title")}</h2>
+          <h2 className="bhcms-section-title">{t("unitPublic.stale.title")}</h2>
           <p>{t("unitPublic.stale.text")}</p>
-          <button type="button" onClick={() => void load()}>
+          <button type="button" className="bh-btn" data-variant="primary" onClick={() => void load()}>
             {t("unitPublic.stale.reload")}
           </button>
         </section>
@@ -460,7 +490,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
 
       {confirmUnpublish ? (
         <section
-          style={panel}
+          style={{ ...panel, borderLeft: "3px solid var(--bh-danger)" }}
           className="stack"
           role="alertdialog"
           aria-label={t("unitPublic.unpublish")}
@@ -469,12 +499,14 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
           <div className="row">
             <button
               type="button"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={busy}
               onClick={() => void unpublish()}
             >
               {t("common.confirm")}
             </button>
-            <button type="button" onClick={() => setConfirmUnpublish(false)}>
+            <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setConfirmUnpublish(false)}>
               {t("common.cancel")}
             </button>
           </div>
@@ -482,23 +514,23 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
       ) : null}
 
       {error ? (
-        <p className="error" role="alert" style={panel}>
+        <p className="error bhcms-note" role="alert" data-kind="danger" style={{ fontWeight: 600 }}>
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" style={{ ...panel, color: "#166534" }}>
+        <p role="status" className="bhcms-note" data-kind="success" style={{ fontWeight: 600 }}>
           {notice}
         </p>
       ) : null}
 
       {blockers.length > 0 ? (
         <section
-          style={panel}
+          style={{ ...panel, borderLeft: "3px solid var(--bh-warning)" }}
           className="stack"
           aria-label={t("unitPublic.blockers.title")}
         >
-          <h2>{t("unitPublic.blockers.title")}</h2>
+          <h2 className="bhcms-section-title">{t("unitPublic.blockers.title")}</h2>
           <ul>
             {blockers.map((code) => (
               <li key={code}>{t(`unitPublic.blocker.${code}`)}</li>
@@ -507,11 +539,11 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         </section>
       ) : null}
 
-      <section style={panel}>
-        <h2>{t("unitPublic.section.content")}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t("unitPublic.section.content")}</h2>
         <div style={grid}>
           <div style={field}>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("unitPublic.field.publicSlug")}</span>
               <input
                 disabled={!canManage || published}
@@ -524,7 +556,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
             </small>
           </div>
           <div style={field}>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("unitPublic.field.publicTitle")}</span>
               <input
                 disabled={!canManage}
@@ -538,7 +570,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
               {t("unitPublic.field.publicTitleHint")}
             </small>
           </div>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t("unitPublic.field.displayOrder")}
             <input
               type="number"
@@ -550,7 +582,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
               }
             />
           </label>
-          <label className="row">
+          <label className="bhcms-check">
             <input
               type="checkbox"
               disabled={!canManage}
@@ -562,13 +594,14 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t("unitPublic.section.text")}</h2>
-        <div role="tablist" className="row">
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t("unitPublic.section.text")}</h2>
+        <div role="tablist" className="bhcms-tabs">
           {PUBLIC_SITE_LOCALES.map((code) => (
             <button
               type="button"
               role="tab"
+              className="bhcms-tab"
               aria-selected={activeLocale === code}
               key={code}
               onClick={() => setActiveLocale(code)}
@@ -578,7 +611,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
           ))}
         </div>
         <div style={{ ...grid, marginTop: 16 }}>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t("unitPublic.field.publicTitle")} {t(`locale.${activeLocale}`)}
             <input
               disabled={!canManage}
@@ -588,7 +621,7 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
               }
             />
           </label>
-          <label style={{ ...field, gridColumn: "1 / -1" }}>
+          <label className="bhcms-field" style={{ ...field, gridColumn: "1 / -1" }}>
             {t("unitPublic.field.shortDescription")}{" "}
             {t(`locale.${activeLocale}`)}
             <textarea
@@ -603,12 +636,12 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t("unitPublic.section.visibility")}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t("unitPublic.section.visibility")}</h2>
         <div style={grid}>
           {UNIT_PUBLIC_VISIBILITY_FIELDS.map(
             (name: UnitPublicVisibilityField) => (
-              <label key={name} className="row">
+              <label key={name} className="bhcms-check">
                 <input
                   type="checkbox"
                   disabled={!canManage}
@@ -622,8 +655,8 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t("unitPublic.section.media")}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t("unitPublic.section.media")}</h2>
         <p className="muted">{t("unitPublic.media.hint")}</p>
         <div style={grid}>
           {imageRow("cover_image", t("unitPublic.field.coverImage"))}
@@ -632,6 +665,8 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         <div className="row">
           <button
             type="button"
+            className="bh-btn"
+            data-variant="secondary"
             disabled={!canMedia || busy}
             onClick={() => patch({ cover_image: null, floor_plan_image: null })}
           >
@@ -640,8 +675,8 @@ export function UnitPublicEditor({ unitId }: { unitId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t("unitPublic.section.features")}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t("unitPublic.section.features")}</h2>
         <p className="muted">{t("unitPublic.features.hint")}</p>
         {profile.show_features ? null : (
           <p className="muted">{t("unitPublic.features.hidden")}</p>

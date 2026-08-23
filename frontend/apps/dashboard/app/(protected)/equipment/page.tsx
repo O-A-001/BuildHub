@@ -6,34 +6,43 @@
 // (request_id + такрор), «дастрасӣ нест». Ҳеҷ кадоме саҳифаи сафед намедиҳад.
 
 import Link from "next/link";
-import { useAuth } from "@buildhub/auth";
 import {
-  EQUIPMENT_OWNERSHIPS,
-  EQUIPMENT_STATUSES,
-  type Equipment,
-} from "@buildhub/types";
+  IconActivity,
+  IconAdd,
+  IconExecutive,
+  IconKey,
+  IconLayers,
+  numericStyle,
+} from "@buildhub/ui";
+import { useAuth } from "@buildhub/auth";
+import { EQUIPMENT_OWNERSHIPS, EQUIPMENT_STATUSES } from "@buildhub/types";
 import { useLocale } from "../../locale";
 import {
   EQUIPMENT_NAMESPACES,
   EQUIPMENT_PERMISSIONS,
+  EQUIPMENT_STATUS_TONES,
+  EquipmentCard,
+  EquipmentCardLine,
   EquipmentEmptyState,
   EquipmentErrorState,
   EquipmentField,
   EquipmentFilters,
   EquipmentGuard,
+  EquipmentKpi,
+  EquipmentLoadingState,
   EquipmentPageHeader,
   EquipmentPagination,
   EquipmentStatusBadge,
-  EquipmentTable,
   ITEM_ORDERING_OPTIONS,
   controlStyle,
   equipmentColors,
   equipmentRoutes,
+  toneFromMap,
   useCategoryOptions,
   useEquipmentError,
   useEquipmentItemList,
   useEquipmentOverview,
-  type EquipmentColumn,
+  type EquipmentTone,
 } from "../../features/equipment";
 import {
   SaasFeatureLockedState,
@@ -48,7 +57,12 @@ function FleetSummary() {
   // мешавад, то саҳифа бо сабаби як виҷети иловагӣ нашиканад.
   if (overview.error !== null) return null;
 
-  const tiles: ReadonlyArray<{ key: string; label: string; value: string }> = [
+  const tiles: ReadonlyArray<{
+    key: string;
+    label: string;
+    value: string;
+    tone?: EquipmentTone;
+  }> = [
     {
       key: "total",
       label: t("equipment.common.fleetTotal"),
@@ -56,6 +70,7 @@ function FleetSummary() {
     },
     {
       key: "available",
+      tone: "success",
       label: t("equipment.status.available"),
       value: overview.data === null ? "…" : String(overview.data.byStatus.available),
     },
@@ -71,31 +86,22 @@ function FleetSummary() {
     },
     {
       key: "maintenance",
+      tone: "warning",
       label: t("equipment.status.maintenance"),
       value: overview.data === null ? "…" : String(overview.data.byStatus.maintenance),
     },
     {
       key: "downtime",
+      tone: "danger",
       label: t("equipment.common.openDowntimes"),
       value: overview.data === null ? "…" : String(overview.data.downtimeOpen),
     },
   ];
 
   return (
-    <section aria-label={t("equipment.common.summaryTitle")} className="bhe-grid">
+    <section aria-label={t("equipment.common.summaryTitle")} className="bhe-kpi-grid">
       {tiles.map((tile) => (
-        <div
-          key={tile.key}
-          style={{
-            border: `1px solid ${equipmentColors.border}`,
-            borderRadius: 10,
-            padding: "10px 14px",
-            background: equipmentColors.surface,
-          }}
-        >
-          <p style={{ margin: 0, fontSize: 12, color: equipmentColors.textMuted }}>{tile.label}</p>
-          <p style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>{tile.value}</p>
-        </div>
+        <EquipmentKpi key={tile.key} label={tile.label} value={tile.value} tone={tile.tone} />
       ))}
     </section>
   );
@@ -116,50 +122,6 @@ function EquipmentListContent() {
     return match === undefined ? id.slice(0, 8) : match.name;
   };
 
-  const columns: ReadonlyArray<EquipmentColumn<Equipment>> = [
-    {
-      key: "code",
-      header: t("equipment.items.field.code"),
-      render: (row) => (
-        <Link href={equipmentRoutes.item(row.id)} className="bhe-focusable">
-          {row.code}
-        </Link>
-      ),
-    },
-    {
-      key: "name",
-      header: t("equipment.items.field.name"),
-      render: (row) => row.name,
-    },
-    {
-      key: "category",
-      header: t("equipment.items.field.category"),
-      hideOnMobile: true,
-      render: (row) => categoryName(row.category),
-    },
-    {
-      key: "status",
-      header: t("equipment.items.field.status"),
-      render: (row) => (
-        <EquipmentStatusBadge code={row.status} namespace={EQUIPMENT_NAMESPACES.status} withDot />
-      ),
-    },
-    {
-      key: "ownership",
-      header: t("equipment.items.field.ownership"),
-      hideOnMobile: true,
-      render: (row) => t(`${EQUIPMENT_NAMESPACES.ownership}.${row.ownership}`),
-    },
-    {
-      key: "meter",
-      header: t("equipment.items.field.meterValue"),
-      hideOnMobile: true,
-      numeric: true,
-      // Decimal ҳамчун САТР — ҳеҷ табдил ва ҳеҷ ҳисоб.
-      render: (row) => (row.meter_type === "none" ? "—" : row.meter_value),
-    },
-  ];
-
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <EquipmentPageHeader
@@ -171,22 +133,21 @@ function EquipmentListContent() {
         ]}
         actions={
           <>
-            <Link href={equipmentRoutes.analytics} className="bhe-focusable">
+            <Link
+              href={equipmentRoutes.analytics}
+              className="bh-btn bhe-focusable"
+              data-variant="secondary"
+            >
+              <IconExecutive size={16} />
               {t("equipment.common.analyticsTitle")}
             </Link>
             {canCreate ? (
               <Link
                 href={equipmentRoutes.new}
-                className="bhe-focusable"
-                style={{
-                  padding: "8px 16px",
-                  borderRadius: 8,
-                  background: equipmentColors.accent,
-                  color: "#fff",
-                  fontWeight: 600,
-                  textDecoration: "none",
-                }}
+                className="bh-btn bhe-focusable"
+                data-variant="primary"
               >
+                <IconAdd size={16} />
                 {t("equipment.items.createTitle")}
               </Link>
             ) : null}
@@ -338,13 +299,51 @@ function EquipmentListContent() {
           }
         />
       ) : (
-        <EquipmentTable
-          caption={t("equipment.items.title")}
-          columns={columns}
-          rows={list.items}
-          rowKey={(row) => row.id}
-          loading={list.loading}
-        />
+        <section aria-label={t("equipment.items.title")} className="stack" style={{ gap: 10 }}>
+          {list.loading && list.items.length === 0 ? (
+            <EquipmentLoadingState rows={4} />
+          ) : (
+            <div className="bhe-cards">
+              {list.items.map((row) => (
+                <EquipmentCard
+                  key={row.id}
+                  title={
+                    <Link href={equipmentRoutes.item(row.id)} className="bhe-focusable">
+                      {row.name}
+                    </Link>
+                  }
+                  code={row.code}
+                  tone={toneFromMap(EQUIPMENT_STATUS_TONES, row.status)}
+                  badge={
+                    <EquipmentStatusBadge
+                      code={row.status}
+                      namespace={EQUIPMENT_NAMESPACES.status}
+                      withDot
+                    />
+                  }
+                >
+                  <EquipmentCardLine icon={<IconLayers size={14} />}>
+                    {categoryName(row.category)}
+                  </EquipmentCardLine>
+                  <EquipmentCardLine icon={<IconKey size={14} />}>
+                    {t(`${EQUIPMENT_NAMESPACES.ownership}.${row.ownership}`)}
+                  </EquipmentCardLine>
+                  {row.meter_type === "none" ? null : (
+                    <EquipmentCardLine icon={<IconActivity size={14} />}>
+                      {/* Decimal ҳамчун САТР — ҳеҷ табдил ва ҳеҷ ҳисоб. */}
+                      <strong style={numericStyle}>{row.meter_value}</strong>
+                    </EquipmentCardLine>
+                  )}
+                </EquipmentCard>
+              ))}
+            </div>
+          )}
+          {list.loading && list.items.length > 0 ? (
+            <p role="status" style={{ margin: 0, fontSize: 12, color: equipmentColors.textMuted }}>
+              {t("equipment.common.loading")}
+            </p>
+          ) : null}
+        </section>
       )}
 
       <EquipmentPagination

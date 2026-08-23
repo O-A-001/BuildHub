@@ -8,6 +8,9 @@
 //
 // Ҷудокунанда `aria-hidden` аст: «/» дар ҳар сатр хонда мешуд ва лентаро
 // шинохтан душвор мекард.
+//
+// Намуд: 12px, хира; истинодҳо ҳамранги матни хира (на кабуд) — лента
+// навигатсияи дуюмдараҷа аст ва набояд бо истиноди матнӣ рақобат кунад.
 
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -54,7 +57,7 @@ export function CrmBreadcrumbs({ items, ariaLabel, style }: CrmBreadcrumbsProps)
           listStyle: "none",
           margin: 0,
           padding: 0,
-          fontSize: 13,
+          fontSize: 12,
           color: crmColors.textMuted,
         }}
       >
@@ -63,14 +66,17 @@ export function CrmBreadcrumbs({ items, ariaLabel, style }: CrmBreadcrumbsProps)
           return (
             <li
               key={item.key ?? item.href ?? `${index}-${item.label}`}
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
+              style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}
             >
               {item.href && !isLast ? (
-                <Link href={item.href} className="crm-focusable">
+                <Link href={item.href} className="crm-focusable" style={{ color: crmColors.textMuted }}>
                   {item.label}
                 </Link>
               ) : (
-                <span aria-current={isLast ? "page" : undefined} style={isLast ? { color: crmColors.text } : undefined}>
+                <span
+                  aria-current={isLast ? "page" : undefined}
+                  style={isLast ? { color: crmColors.textStrong, fontWeight: 500 } : undefined}
+                >
                   {item.label}
                 </span>
               )}

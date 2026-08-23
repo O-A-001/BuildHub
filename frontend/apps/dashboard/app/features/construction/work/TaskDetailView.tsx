@@ -23,6 +23,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconCheck, IconEdit, IconUpload } from "@buildhub/ui";
 import type {
   ConstructionTask,
   ConstructionTaskStatus,
@@ -293,7 +294,7 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
         requiredPermission={errors.requiredPermission(task.error)}
         onRetry={task.reload}
         action={
-          <Link href={taskRoutes.list} className="bhc-focusable">
+          <Link href={taskRoutes.list} className="bh-btn" data-variant="secondary">
             {t("construction.common.back")}
           </Link>
         }
@@ -343,9 +344,11 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
             <ConstructionStatusBadge code={row.status} namespace="construction.taskStatus" />
             <ConstructionPriorityBadge code={row.priority} namespace="construction.taskPriority" />
             {overdue ? (
-              <span style={{ color: constructionColors.danger, fontSize: 12, fontWeight: 700 }}>
-                {t("construction.tasks.overdueBadge")}
-              </span>
+              <ConstructionStatusBadge
+                tone="danger"
+                label={t("construction.tasks.overdueBadge")}
+                withDot={false}
+              />
             ) : null}
             {row.archived_at !== null ? (
               <ConstructionStatusBadge
@@ -363,7 +366,8 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
                   <button
                     key={option.to_status}
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
                     data-testid={`construction-task-transition-${option.to_status}`}
                     // Гузариши иҷозати иловагӣ дошта ХОМӮШ мешавад, вале ПИНҲОН
                     // не: корбар бояд бидонад, ки чунин қадам вуҷуд дорад ва
@@ -387,22 +391,25 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
             {canManage ? (
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 data-testid="construction-task-edit"
                 onClick={() => setEditing(true)}
               >
+                <IconEdit size={16} />
                 {t("construction.common.edit")}
               </button>
             ) : null}
             {canAssign ? (
-              <button type="button" className="bhc-focusable" onClick={openAssign}>
+              <button type="button" className="bh-btn" data-variant="secondary" onClick={openAssign}>
                 {t("construction.common.assign")}
               </button>
             ) : null}
             {canArchive ? (
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="ghost"
                 onClick={() => setDialog(row.archived_at === null ? "archive" : "restore")}
               >
                 {row.archived_at === null
@@ -438,7 +445,7 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
         }}
       >
         <section aria-labelledby="construction-task-facts" style={panelStyle}>
-          <h2 id="construction-task-facts" style={{ fontSize: 15, margin: "0 0 8px" }}>
+          <h2 id="construction-task-facts" style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>
             {t("construction.tasks.detailTitle")}
           </h2>
 
@@ -478,7 +485,7 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
         </section>
 
         <section aria-labelledby="construction-task-assignees" style={panelStyle}>
-          <h2 id="construction-task-assignees" style={{ fontSize: 15, margin: "0 0 8px" }}>
+          <h2 id="construction-task-assignees" style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>
             {t("construction.tasks.assignee.title")}
           </h2>
           {row.task_assignees.length === 0 ? (
@@ -520,7 +527,7 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
 
       <section aria-labelledby="construction-task-attachments" style={panelStyle}>
         <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <h2 id="construction-task-attachments" style={{ fontSize: 15, margin: 0 }}>
+          <h2 id="construction-task-attachments" style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
             {t("construction.tasks.attachment.title")}
           </h2>
           {canManage ? (
@@ -543,10 +550,13 @@ export function TaskDetailView({ taskId, api: injected, today = todayIso() }: Ta
               />
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="sm"
                 disabled={upload.loading}
                 onClick={() => fileInputRef.current?.click()}
               >
+                <IconUpload size={14} />
                 {upload.loading
                   ? t("construction.common.submitInProgress")
                   : t("construction.tasks.attachment.uploadAction")}
@@ -814,11 +824,11 @@ function ChecklistSection({
   return (
     <section aria-labelledby="construction-task-checklist" style={panelStyle}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 id="construction-task-checklist" style={{ fontSize: 15, margin: 0 }}>
+        <h2 id="construction-task-checklist" style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>
           {t("construction.tasks.checklist.title")}
         </h2>
         {canManage ? (
-          <button type="button" className="bhc-focusable" onClick={onAdd}>
+          <button type="button" className="bh-btn" data-variant="secondary" data-size="sm" onClick={onAdd}>
             {t("construction.tasks.checklist.addTitle")}
           </button>
         ) : null}
@@ -852,11 +862,23 @@ function ChecklistSection({
               className="row"
               style={{ gap: 8, alignItems: "baseline", flexWrap: "wrap" }}
             >
+              {/* Нишонаи ҳолат — танҳо ороиш; ҳолат аз матн (ном/тугма) маълум аст. */}
               <span
                 aria-hidden="true"
-                style={{ color: item.is_completed ? constructionColors.accent : constructionColors.textMuted }}
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 18,
+                  height: 18,
+                  borderRadius: 999,
+                  flex: "0 0 auto",
+                  alignSelf: "center",
+                  border: `1px solid ${item.is_completed ? constructionColors.accent : constructionColors.borderStrong}`,
+                  background: item.is_completed ? constructionColors.accent : constructionColors.surface,
+                  color: constructionColors.accentForeground,
+                }}
               >
-                {item.is_completed ? "✓" : "○"}
+                {item.is_completed ? <IconCheck size={12} strokeWidth={2.5} /> : null}
               </span>
               <span style={{ fontSize: 13, flex: "1 1 200px" }}>
                 {item.text}
@@ -873,7 +895,9 @@ function ChecklistSection({
               ) : canManage ? (
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="sm"
                   disabled={pending}
                   data-testid={`construction-checklist-complete-${item.id}`}
                   onClick={() => onComplete(item)}
@@ -915,7 +939,7 @@ function CommentsSection({
 
   return (
     <section aria-labelledby="construction-task-comments" style={panelStyle}>
-      <h2 id="construction-task-comments" style={{ fontSize: 15, margin: "0 0 8px" }}>
+      <h2 id="construction-task-comments" style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>
         {t("construction.tasks.comment.title")}
       </h2>
 
@@ -966,7 +990,8 @@ function CommentsSection({
           </ConstructionField>
           <button
             type="submit"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             disabled={pending || value.trim() === ""}
             style={{ justifySelf: "start" }}
           >

@@ -26,7 +26,6 @@ import { useLocale } from "../../../../locale";
 import {
   ConstructionEmptyState,
   ConstructionField,
-  constructionColors,
   controlStyle,
   useConstructionSharedStyles,
   type ConstructionFieldErrors,
@@ -59,17 +58,6 @@ const EMPTY_DRAFT: DependencyDraft = {
   notes: "",
 };
 
-const cellStyle: CSSProperties = {
-  padding: "8px 10px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-};
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
-};
-
 export function DependencyPanel({
   dependencies,
   nodes,
@@ -96,7 +84,9 @@ export function DependencyPanel({
 
   return (
     <section className="stack" style={{ gap: 12, ...style }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("construction.schedule.dependency.title")}</h2>
+      <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+        {t("construction.schedule.dependency.title")}
+      </h2>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {t("construction.schedule.dependency.subtitle")}
       </p>
@@ -113,19 +103,19 @@ export function DependencyPanel({
           <table className="bhc-table" aria-label={t("construction.schedule.dependency.title")}>
             <thead>
               <tr>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.dependency.field.predecessor")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.dependency.field.successor")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.dependency.field.dependencyType")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.dependency.field.lagDays")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.common.actions")}
                 </th>
               </tr>
@@ -133,36 +123,38 @@ export function DependencyPanel({
             <tbody>
               {dependencies.map((dependency) => (
                 <tr key={dependency.id} data-dependency-id={dependency.id}>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.schedule.dependency.field.predecessor")}
                     </span>
                     <span>{dependency.predecessor_code}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.schedule.dependency.field.successor")}
                     </span>
                     <span>{dependency.successor_code}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.schedule.dependency.field.dependencyType")}
                     </span>
                     <span>{t(`construction.dependencyType.${dependency.dependency_type}`)}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.schedule.dependency.field.lagDays")}
                     </span>
                     <span>{dependency.lag_days}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">{t("construction.common.actions")}</span>
                     {canPlan ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="ghost"
+                        data-size="sm"
                         disabled={busy}
                         onClick={() => onDelete(dependency)}
                       >
@@ -190,7 +182,7 @@ export function DependencyPanel({
             setDraft(EMPTY_DRAFT);
           }}
         >
-          <h3 style={{ margin: 0, fontSize: 14 }}>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
             {t("construction.schedule.dependency.createTitle")}
           </h3>
 
@@ -315,7 +307,7 @@ export function DependencyPanel({
           </ConstructionField>
 
           <span className="row" style={{ gap: 8 }}>
-            <button type="submit" className="bhc-focusable" disabled={!canSubmit}>
+            <button type="submit" className="bh-btn" data-variant="secondary" disabled={!canSubmit}>
               {t("construction.common.add")}
             </button>
           </span>

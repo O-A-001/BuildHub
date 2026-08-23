@@ -40,7 +40,17 @@ import {
   errorMessage,
   formatDateTime,
 } from "@buildhub/i18n";
+import {
+  EmptyState as UiEmptyState,
+  IconChevronLeft,
+  IconChevronRight,
+  IconInbox,
+  IconSearch,
+  bhColors,
+  bhRadius,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { ErrorBox, Loading, PageHeader } from "../projects/_shared/state";
 import { useQueryState } from "../../components/useQueryState";
 
 const PAGE_SIZE = 25;
@@ -67,6 +77,28 @@ function dayStart(value: string): string {
 function dayEnd(value: string): string {
   return value ? `${value}T23:59:59` : "";
 }
+
+const FILTER_PANEL: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
+  gap: "12px 14px",
+  alignItems: "end",
+  padding: 14,
+  border: `1px solid ${bhColors.border}`,
+  borderRadius: bhRadius.lg,
+  background: bhColors.surfaceMuted,
+};
+
+const FIELD: React.CSSProperties = { display: "block", minWidth: 0 };
+
+const LABEL: React.CSSProperties = {
+  display: "block",
+  fontSize: 13,
+  fontWeight: 600,
+  color: bhColors.textStrong,
+  lineHeight: "18px",
+  marginBottom: 6,
+};
 
 function AuditView() {
   const { client } = useAuth();
@@ -188,11 +220,20 @@ function AuditView() {
 
   return (
     <div className="stack">
-      <h1>{t("nav.audit")}</h1>
+      <PageHeader
+        title={t("nav.audit")}
+        meta={
+          data ? (
+            <span>
+              {t("common.total")}: {total}
+            </span>
+          ) : undefined
+        }
+      />
 
-      <div className="row" data-testid="audit-filters">
-        <label>
-          {t("field.action")}
+      <div data-testid="audit-filters" style={FILTER_PANEL}>
+        <label style={FIELD}>
+          <span style={LABEL}>{t("field.action")}</span>
           <select
             data-testid="audit-action-filter"
             value={values.action}
@@ -214,16 +255,16 @@ function AuditView() {
             ))}
           </select>
         </label>
-        <label>
-          {t("field.entity")}
+        <label style={FIELD}>
+          <span style={LABEL}>{t("field.entity")}</span>
           <input
             type="text"
             value={values.entity_type}
             onChange={(e) => setValues({ entity_type: e.target.value, page: "1" })}
           />
         </label>
-        <label>
-          {t("field.severity")}
+        <label style={FIELD}>
+          <span style={LABEL}>{t("field.severity")}</span>
           <select
             value={values.severity}
             onChange={(e) => setValues({ severity: e.target.value, page: "1" })}
@@ -236,16 +277,16 @@ function AuditView() {
             ))}
           </select>
         </label>
-        <label>
-          {t("field.dateFrom")}
+        <label style={FIELD}>
+          <span style={LABEL}>{t("field.dateFrom")}</span>
           <input
             type="date"
             value={values.occurred_after}
             onChange={(e) => setValues({ occurred_after: e.target.value, page: "1" })}
           />
         </label>
-        <label>
-          {t("field.dateTo")}
+        <label style={FIELD}>
+          <span style={LABEL}>{t("field.dateTo")}</span>
           <input
             type="date"
             value={values.occurred_before}
@@ -253,19 +294,36 @@ function AuditView() {
           />
         </label>
         {activeFilters > 0 && (
-          <button type="button" onClick={reset} data-testid="audit-reset">
-            {t("common.reset")}
-          </button>
+          <div style={{ alignSelf: "end" }}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="secondary"
+              onClick={reset}
+              data-testid="audit-reset"
+            >
+              {t("common.reset")}
+            </button>
+          </div>
         )}
       </div>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBox message={error} />
 
-      {loading && <div>{t("common.loading")}</div>}
+      {loading && <Loading rows={5} />}
 
       {!loading && !error && rows.length === 0 && (
-        <div className="muted" data-testid="audit-empty">
-          {activeFilters > 0 ? t("common.noResults") : t("common.empty")}
+        <div data-testid="audit-empty" role="status">
+          <UiEmptyState
+            variant={activeFilters > 0 ? "noResults" : "empty"}
+            icon={activeFilters > 0 ? <IconSearch size={22} /> : <IconInbox size={22} />}
+            title={activeFilters > 0 ? t("common.noResults") : t("common.empty")}
+            style={{
+              border: `1px dashed ${bhColors.borderStrong}`,
+              borderRadius: bhRadius.lg,
+              background: bhColors.surface,
+            }}
+          />
         </div>
       )}
 
@@ -295,7 +353,9 @@ function AuditView() {
                     {/* `title` рамзи КАНОНИКИРО нигоҳ медорад: тарҷума матни
                         техникиро иваз мекунад, вале оператори тафтишот бояд
                         ҳамоно тавонад коди дақиқро нусхабардорӣ кунад. */}
-                    <td title={a.action}>{auditActionLabel(locale, a.action)}</td>
+                    <td title={a.action} style={{ fontWeight: 500 }}>
+                      {auditActionLabel(locale, a.action)}
+                    </td>
                     <td title={a.entity_id || undefined}>
                       {a.entity_label || a.entity_type}
                     </td>
@@ -306,27 +366,41 @@ function AuditView() {
             </table>
           </div>
 
-          <div className="row" data-testid="audit-pagination">
-            <span className="muted">
+          <div
+            className="row"
+            data-testid="audit-pagination"
+            style={{ justifyContent: "space-between", gap: "8px 16px" }}
+          >
+            <span className="muted" style={{ fontSize: 12 }}>
               {t("common.total")}: {total}
             </span>
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setValue("page", String(page - 1))}
-            >
-              {t("common.previous")}
-            </button>
-            <span>
-              {t("common.page")} {page} {t("common.of")} {lastPage}
-            </span>
-            <button
-              type="button"
-              disabled={page >= lastPage}
-              onClick={() => setValue("page", String(page + 1))}
-            >
-              {t("common.next")}
-            </button>
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="sm"
+                disabled={page <= 1}
+                onClick={() => setValue("page", String(page - 1))}
+              >
+                <IconChevronLeft size={14} />
+                {t("common.previous")}
+              </button>
+              <span style={{ fontSize: 12, color: bhColors.textMuted, padding: "0 4px" }}>
+                {t("common.page")} {page} {t("common.of")} {lastPage}
+              </span>
+              <button
+                type="button"
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="sm"
+                disabled={page >= lastPage}
+                onClick={() => setValue("page", String(page + 1))}
+              >
+                {t("common.next")}
+                <IconChevronRight size={14} />
+              </button>
+            </div>
           </div>
         </>
       )}

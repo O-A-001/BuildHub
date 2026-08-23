@@ -25,6 +25,7 @@ import {
   type FinanceCostCodeRow,
   type ProjectBudget,
 } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   FINANCE_NAMESPACES,
@@ -538,7 +539,9 @@ export function BudgetLinesView({ projectId }: BudgetLinesViewProps) {
           <span className="row" style={{ gap: 6 }}>
             <button
               type="button"
-              className="bhf-focusable"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
               onClick={() => {
                 setEditing(row);
                 setFormState(lineToForm(row));
@@ -548,8 +551,10 @@ export function BudgetLinesView({ projectId }: BudgetLinesViewProps) {
             </button>
             <button
               type="button"
-              className="bhf-focusable"
-              style={{ borderColor: financeColors.danger, color: financeColors.danger }}
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
+              style={{ color: financeColors.danger }}
               onClick={() => setRemoving(row)}
             >
               {t("finance.common.action.delete")}
@@ -629,12 +634,14 @@ export function BudgetLinesView({ projectId }: BudgetLinesViewProps) {
               canManage && editable ? (
                 <button
                   type="button"
-                  className="bhf-focusable"
+                  className="bh-btn"
+                  data-variant="primary"
                   onClick={() => {
                     setFormState(EMPTY_LINE);
                     setCreating(true);
                   }}
                 >
+                  <IconAdd size={16} />
                   {t("finance.budgetLines.createTitle")}
                 </button>
               ) : null

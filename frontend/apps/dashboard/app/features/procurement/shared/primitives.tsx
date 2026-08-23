@@ -1,13 +1,31 @@
 "use client";
 
-// Кирпичҳои ХУРДи муштараки таъминот: боркунӣ/холӣ/хато ва майдони дастрас.
+// Кирпичҳои ХУРДи муштараки таъминот: боркунӣ/холӣ/хато, майдони дастрас,
+// ҷуфти «тамға + қимат»-и тафсилот, бахши панелӣ ва нишондиҳандаи KPI.
 // Ҳеҷ дархост, ҳеҷ иҷозат, ҳеҷ ҳолати домен — танҳо render (ҳамон сарҳади
 // Phase 5).
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  BH_TONES,
+  IconError,
+  IconInbox,
+  IconLock,
+  IconRefresh,
+  IconSearch,
+  bhFont,
+  controlStyle as bhControlStyle,
+  numericStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { panelStyle, procurementColors, srOnly, useProcurementSharedStyles } from "./styles";
+import {
+  panelStyle,
+  procurementColors,
+  srOnly,
+  useProcurementSharedStyles,
+  type ProcurementTone,
+} from "./styles";
 
 // --- ҳолати боркунӣ ----------------------------------------------------------
 
@@ -53,7 +71,9 @@ export function ProcurementLoadingState({
     return (
       <span className="row" role="status" aria-live="polite" style={{ gap: 8, ...style }}>
         <ProcurementSkeleton width={80} />
-        <span className="muted">{text}</span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          {text}
+        </span>
       </span>
     );
   }
@@ -97,6 +117,7 @@ export function ProcurementEmptyState({
   style,
 }: ProcurementEmptyStateProps) {
   const { t } = useLocale();
+  useProcurementSharedStyles();
 
   const resolvedTitle =
     title ??
@@ -122,21 +143,28 @@ export function ProcurementEmptyState({
         ...style,
       }}
     >
+      {compact ? null : (
+        <span className="bhp-empty-mark" aria-hidden="true">
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
       <p
         style={{
           margin: 0,
-          fontSize: compact ? 14 : 16,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
           fontWeight: 600,
           color: procurementColors.text,
         }}
       >
         {resolvedTitle}
       </p>
-      <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-        {resolvedHint}
-      </p>
+      {resolvedHint === "" ? null : (
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
+          {resolvedHint}
+        </p>
+      )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -180,6 +208,7 @@ export interface ProcurementErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панели хато — хати 3px-и сурх дар чап; `request_id` дар `<code>` мемонад. */
 export function ProcurementErrorState({
   variant = "error",
   title,
@@ -195,21 +224,46 @@ export function ProcurementErrorState({
   style,
 }: ProcurementErrorStateProps) {
   const { t } = useLocale();
+  useProcurementSharedStyles();
 
   const keys = ERROR_VARIANT_KEYS[variant];
+  const stripe = variant === "businessRule" ? BH_TONES.warning.dot : procurementColors.danger;
 
   return (
     <div
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 6,
+        padding: compact ? "10px 14px" : "16px 18px",
+        border: `1px solid ${procurementColors.border}`,
+        borderLeft: `3px solid ${stripe}`,
+        borderRadius: 8,
+        background: procurementColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: procurementColors.danger }}>
-        {title ?? t(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontWeight: 600,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
+          color: procurementColors.text,
+        }}
+      >
+        <span style={{ color: stripe, display: "inline-flex", flex: "0 0 auto" }}>
+          {variant === "forbidden" ? <IconLock size={16} /> : <IconError size={16} />}
+        </span>
+        <span>{title ?? t(keys.title)}</span>
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      {message ? (
+        <p style={{ margin: 0, fontSize: 14 }}>{message}</p>
+      ) : null}
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -230,9 +284,16 @@ export function ProcurementErrorState({
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhp-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn bhp-focusable"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
+              <IconRefresh size={14} />
               {retryLabel ?? t("procurement.common.retry")}
             </button>
           ) : null}
@@ -280,13 +341,21 @@ export function ProcurementField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          lineHeight: "18px",
+          color: procurementColors.textStrong,
+        }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: procurementColors.danger }}>
+            <span aria-hidden="true" style={{ color: procurementColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("procurement.common.required")}</span>
@@ -317,10 +386,147 @@ export function ProcurementField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function controlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? procurementColors.danger : procurementColors.borderStrong,
-  };
+  return bhControlStyle(invalid);
+}
+
+// --- тафсилот: ҷуфти «тамға + қимат» ------------------------------------------
+
+export interface ProcurementDetailFieldProps {
+  label: string;
+  value: ReactNode;
+  /** Рақам/маблағ — tabular, то сутунҳо ҳамсаф шаванд. */
+  numeric?: boolean;
+  style?: CSSProperties;
+}
+
+/**
+ * Ҷуфти «тамға + қимат» дар панели тафсилот — тамғаи 11px-и болохат,
+ * қимати 14px. Пештар дар ду саҳифа `function Field()`-и маҳаллӣ буд.
+ */
+export function ProcurementDetailField({
+  label,
+  value,
+  numeric = false,
+  style,
+}: ProcurementDetailFieldProps) {
+  useProcurementSharedStyles();
+  return (
+    <div className="stack" style={{ gap: 2, minWidth: 0, ...style }}>
+      <span className="bhp-detail-label">{label}</span>
+      <span className="bhp-detail-value" style={numeric ? numericStyle : undefined}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+// --- бахши панелӣ ------------------------------------------------------------
+
+export interface ProcurementSectionProps {
+  title: string;
+  children: ReactNode;
+  /** Амалҳо дар рости сарлавҳа (истинод, тугмаи дуюмдараҷа). */
+  actions?: ReactNode;
+  /** Матни кӯтоҳ зери сарлавҳа. */
+  subtitle?: string;
+  id?: string;
+  "aria-label"?: string;
+  style?: CSSProperties;
+}
+
+/** Панели бахш — ҳошияи 1px, радиуси 8, сарлавҳаи 15px/600 (h2). */
+export function ProcurementSection({
+  title,
+  children,
+  actions,
+  subtitle,
+  id,
+  style,
+  ...rest
+}: ProcurementSectionProps) {
+  useProcurementSharedStyles();
+  return (
+    <section id={id} className="stack" style={{ ...panelStyle, gap: 12, ...style }} {...rest}>
+      <div
+        className="row"
+        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}
+      >
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, lineHeight: 1.4 }}>{title}</h2>
+          {subtitle ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="row" style={{ gap: 8, flex: "0 0 auto" }}>
+            {actions}
+          </div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// --- нишондиҳандаи KPI ---------------------------------------------------------
+
+export interface ProcurementKpiProps {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: ProcurementTone;
+  style?: CSSProperties;
+}
+
+/** Корти рақам — хати 3px дар чап, тамғаи 12px болохат, қимати 28px tabular. */
+export function ProcurementKpi({ label, value, hint, tone, style }: ProcurementKpiProps) {
+  useProcurementSharedStyles();
+  const stripe = tone ? BH_TONES[tone].dot : procurementColors.accent;
+  return (
+    <div
+      className="stack"
+      style={{
+        ...panelStyle,
+        padding: "16px 18px",
+        gap: 6,
+        minWidth: 0,
+        borderLeft: `3px solid ${stripe}`,
+        ...style,
+      }}
+    >
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: procurementColors.textMuted,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          ...numericStyle,
+          fontSize: bhFont.size.kpi,
+          lineHeight: 1.1,
+          fontWeight: 700,
+          letterSpacing: "-0.02em",
+          color: procurementColors.text,
+          overflowWrap: "anywhere",
+          whiteSpace: "normal",
+        }}
+      >
+        {value}
+      </span>
+      {hint ? (
+        <span style={{ fontSize: 12, color: procurementColors.textMuted }}>{hint}</span>
+      ) : null}
+    </div>
+  );
 }
 
 /** Оё компонент дар БРАУЗЕР зинда шуд (баъди hydration)? */

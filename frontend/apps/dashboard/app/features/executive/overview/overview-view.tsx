@@ -242,7 +242,7 @@ export function ExecutiveOverviewView() {
       {/* --- кортҳои саломатии лоиҳа (§91) --- */}
       <section className="stack" style={{ gap: 10 }} aria-labelledby="bhx-project-health">
         <div className="stack" style={{ gap: 2 }}>
-          <h2 id="bhx-project-health" style={{ margin: 0, fontSize: 16 }}>
+          <h2 id="bhx-project-health" className="bhx-section-title">
             {t("executive.dashboard.projectHealth")}
           </h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>

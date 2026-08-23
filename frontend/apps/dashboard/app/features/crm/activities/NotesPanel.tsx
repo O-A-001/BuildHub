@@ -148,7 +148,7 @@ export function NotesPanel({ timeZone, contact, lead, opportunity }: NotesPanelP
               key={note.id}
               style={{
                 border: `1px solid ${crmColors.border}`,
-                borderRadius: 10,
+                borderRadius: 8,
                 padding: 12,
                 background: crmColors.surface,
               }}

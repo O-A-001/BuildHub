@@ -226,7 +226,7 @@ export function BudgetVersionsView({ projectId }: BudgetVersionsViewProps) {
           />
 
           <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.budgets.compareTitle")}</h2>
+            <h2 style={{ margin: 0 }}>{t("finance.budgets.compareTitle")}</h2>
             <p className="muted" style={{ margin: 0 }}>
               {t("finance.budgets.compareHint")}
             </p>

@@ -25,6 +25,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApiClientError } from "@buildhub/api-client";
 import type { CustomerHandoverDetail } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { PortalBadge } from "../../../components/PortalBadge";
 import {
@@ -119,7 +120,8 @@ export default function HandoverDetailPage() {
         <p className="error" role="alert">
           {t(errorKey)}
         </p>
-        <Link className="row-link" href="/handover">
+        <Link className="row-link row-link--back" href="/handover">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </section>
@@ -128,7 +130,7 @@ export default function HandoverDetailPage() {
 
   if (item === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );
@@ -141,6 +143,10 @@ export default function HandoverDetailPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/handover">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{t("customerPortal.handover.detail.title")}</h1>
         <p className="muted">
           {`${t("customerPortal.properties.field.unit")} ${textOrNone(t, item.unit_number)}`}
@@ -366,10 +372,6 @@ export default function HandoverDetailPage() {
           </button>
         )}
       </section>
-
-      <Link className="row-link" href="/handover">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

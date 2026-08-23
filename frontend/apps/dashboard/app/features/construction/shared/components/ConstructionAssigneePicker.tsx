@@ -262,11 +262,12 @@ export function ConstructionAssigneePicker({
             disabled={disabled || loading}
             style={{
               margin: 0,
-              border: `1px solid ${invalid ? constructionColors.danger : constructionColors.border}`,
-              borderRadius: 8,
+              border: `1px solid ${invalid ? constructionColors.danger : constructionColors.borderStrong}`,
+              borderRadius: 6,
               padding: 10,
               maxHeight: 220,
               overflowY: "auto",
+              background: constructionColors.surface,
             }}
           >
             <legend style={srOnly}>{fieldLabel}</legend>

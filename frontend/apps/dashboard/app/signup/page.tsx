@@ -43,8 +43,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
-import { LOCALES } from "@buildhub/i18n";
 import type { Plan, SignupBody } from "@buildhub/types";
+import { Button, controlStyle } from "@buildhub/ui";
+import { AuthFrame, AuthNotice } from "../components/AuthFrame";
+import { LocaleSwitcher } from "../LocaleSwitcher";
 import { useLocale } from "../locale";
 import { useQueryState } from "../components/unit/useQueryState";
 import { EmailVerificationPanel } from "../features/saas/emailVerification";
@@ -54,12 +56,10 @@ import {
   SaasErrorState,
   SaasField,
   SaasLoadingState,
-  SaasPageHeader,
   countText,
   limitNameKey,
   moneyText,
   newIdempotencyKey,
-  saasControlStyle,
   useSaasError,
   useSaasSharedStyles,
 } from "../features/saas/shared";
@@ -170,7 +170,15 @@ const EMPTY_FORM: FormState = {
 export default function SignupPage() {
   const { t } = useLocale();
   return (
-    <Suspense fallback={<div className="center">{t("saas.common.loading")}</div>}>
+    <Suspense
+      fallback={
+        <AuthFrame title={t("saas.signup.title")} maxWidth={720} align="start">
+          <p role="status" className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {t("saas.common.loading")}
+          </p>
+        </AuthFrame>
+      }
+    >
       <SignupWizard />
     </Suspense>
   );
@@ -178,7 +186,7 @@ export default function SignupPage() {
 
 function SignupWizard() {
   const { client, selectCompany } = useAuth();
-  const { t, locale, setLocale } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const errors = useSaasError();
   useSaasSharedStyles();
@@ -352,472 +360,455 @@ function SignupWizard() {
       : errors.message(submitError);
 
   return (
-    <div className="center" style={{ alignItems: "flex-start", paddingTop: 32 }}>
-      <div className="stack" style={{ width: "min(720px, 100%)", gap: 16 }}>
-        <SaasPageHeader
-          title={t("saas.signup.title")}
-          subtitle={t("saas.signup.subtitle")}
-          meta={
-            <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <span className="muted">
-                {t("saas.onboarding.step")} {countText(locale, stepIndex + 1)} {t("saas.onboarding.of")}{" "}
-                {countText(locale, STEPS.length)} · {t(`saas.signup.step.${step}`)}
-              </span>
-              <span className="row" role="group" aria-label={t("saas.signup.field.language")}>
-                {LOCALES.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    className="muted"
-                    aria-pressed={code === locale}
-                    onClick={() => setLocale(code)}
-                  >
-                    {t(`locale.${code}`)}
-                  </button>
-                ))}
-              </span>
-            </span>
-          }
-        />
-
-        {/* Навори пешрафт: матн ҳамеша дар DOM аст, ранг танҳо такрори он. */}
-        <ol
-          className="row"
-          style={{ listStyle: "none", margin: 0, padding: 0, gap: 8, flexWrap: "wrap" }}
-        >
-          {STEPS.map((code, index) => (
+    <AuthFrame
+      title={t("saas.signup.title")}
+      subtitle={t("saas.signup.subtitle")}
+      eyebrow={
+        <>
+          {t("saas.onboarding.step")} {countText(locale, stepIndex + 1)} {t("saas.onboarding.of")}{" "}
+          {countText(locale, STEPS.length)} · {t(`saas.signup.step.${step}`)}
+        </>
+      }
+      maxWidth={720}
+      align="start"
+      /* Ҳамон интихобкунандаи ягонаи экранҳои то-вуруд, на нусхаи сетугмаи
+         дастӣ: рӯйхати `LOCALES` як ҷо мемонад. */
+      locale={
+        <LocaleSwitcher className="bh-locale" buttonClassName="" testId="signup-locale-switcher" />
+      }
+      footer={
+        <span>
+          {t("saas.signup.haveAccount")} <Link href="/login">{t("saas.signup.login")}</Link>
+        </span>
+      }
+    >
+      {/* Навори пешрафт: рақам ва матн ҳамеша дар DOM ҳастанд, ранг танҳо
+          такрори онҳост. `data-step`/`data-active`/`aria-current` — қарордоди
+          e2e (phase11-qa). */}
+      <ol className="bh-auth-steps">
+        {STEPS.map((code, index) => {
+          const active = code === step;
+          const done = index < stepIndex;
+          return (
             <li key={code}>
               <span
+                className="bh-auth-step"
                 data-step={code}
-                data-active={code === step ? "true" : "false"}
-                aria-current={code === step ? "step" : undefined}
-                className="muted"
-                style={{ fontWeight: code === step ? 700 : 400 }}
+                data-active={active ? "true" : "false"}
+                data-done={done ? "true" : "false"}
+                aria-current={active ? "step" : undefined}
               >
-                {countText(locale, index + 1)}. {t(`saas.signup.step.${code}`)}
+                <span className="bh-auth-step-num">{countText(locale, index + 1)}</span>
+                <span className="bh-auth-step-label">{t(`saas.signup.step.${code}`)}</span>
               </span>
+              {index < STEPS.length - 1 ? (
+                <span
+                  className="bh-auth-step-line"
+                  data-done={done ? "true" : "false"}
+                  aria-hidden="true"
+                />
+              ) : null}
             </li>
-          ))}
-        </ol>
+          );
+        })}
+      </ol>
 
-        <form
-          className="stack"
-          style={{ gap: 12 }}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (step === "verify") return;
-            if (step === "confirm") void onSubmit();
-            else onNext();
-          }}
-        >
-          {step === "account" ? (
-            <>
-              <SaasField
-                label={t("saas.signup.field.firstName")}
-                htmlFor="signup-first-name"
-                required
-                error={fieldErrors["account.first_name"]}
-              >
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-first-name"
-                    value={form.first_name}
-                    autoComplete="given-name"
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("first_name", event.target.value)}
-                  />
-                )}
-              </SaasField>
-
-              <SaasField
-                label={t("saas.signup.field.lastName")}
-                htmlFor="signup-last-name"
-                error={fieldErrors["account.last_name"]}
-              >
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-last-name"
-                    value={form.last_name}
-                    autoComplete="family-name"
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("last_name", event.target.value)}
-                  />
-                )}
-              </SaasField>
-
-              <SaasField
-                label={t("saas.signup.field.email")}
-                htmlFor="signup-email"
-                required
-                error={
-                  submitCode === "signup_email_taken"
-                    ? t("saas.signup.error.signup_email_taken")
-                    : fieldErrors["account.email"]
-                }
-              >
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-email"
-                    type="email"
-                    value={form.email}
-                    autoComplete="email"
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("email", event.target.value)}
-                  />
-                )}
-              </SaasField>
-
-              <SaasField
-                label={t("saas.signup.field.password")}
-                htmlFor="signup-password"
-                required
-                hint={t("saas.signup.hint.password")}
-                error={fieldErrors["account.password"]}
-              >
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-password"
-                    type="password"
-                    value={form.password}
-                    autoComplete="new-password"
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("password", event.target.value)}
-                  />
-                )}
-              </SaasField>
-            </>
-          ) : null}
-
-          {step === "company" ? (
-            <>
-              <SaasField
-                label={t("saas.signup.field.companyName")}
-                htmlFor="signup-company-name"
-                required
-                error={fieldErrors["company.name"]}
-              >
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-company-name"
-                    value={form.company_name}
-                    aria-describedby={describedBy}
-                    aria-invalid={invalid}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("company_name", event.target.value)}
-                  />
-                )}
-              </SaasField>
-
-              <SaasField label={t("saas.signup.field.legalName")} htmlFor="signup-legal-name">
-                {({ describedBy, invalid }) => (
-                  <input
-                    id="signup-legal-name"
-                    value={form.legal_name}
-                    aria-describedby={describedBy}
-                    style={saasControlStyle(invalid)}
-                    onChange={(event) => setField("legal_name", event.target.value)}
-                  />
-                )}
-              </SaasField>
-
-              <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-                <SaasField
-                  label={t("saas.signup.field.country")}
-                  htmlFor="signup-country"
-                  style={{ flex: "1 1 200px" }}
-                >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id="signup-country"
-                      value={form.country}
-                      autoComplete="country-name"
-                      aria-describedby={describedBy}
-                      style={saasControlStyle(invalid)}
-                      onChange={(event) => setField("country", event.target.value)}
-                    />
-                  )}
-                </SaasField>
-
-                <SaasField
-                  label={t("saas.signup.field.city")}
-                  htmlFor="signup-city"
-                  style={{ flex: "1 1 200px" }}
-                >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id="signup-city"
-                      value={form.city}
-                      autoComplete="address-level2"
-                      aria-describedby={describedBy}
-                      style={saasControlStyle(invalid)}
-                      onChange={(event) => setField("city", event.target.value)}
-                    />
-                  )}
-                </SaasField>
-              </div>
-
-              <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-                <SaasField
-                  label={t("saas.signup.field.timezone")}
-                  htmlFor="signup-timezone"
-                  style={{ flex: "1 1 200px" }}
-                >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id="signup-timezone"
-                      value={form.timezone}
-                      aria-describedby={describedBy}
-                      style={saasControlStyle(invalid)}
-                      onChange={(event) => setField("timezone", event.target.value)}
-                    />
-                  )}
-                </SaasField>
-
-                <SaasField
-                  label={t("saas.signup.field.currency")}
-                  htmlFor="signup-currency"
-                  style={{ flex: "1 1 120px" }}
-                >
-                  {({ describedBy, invalid }) => (
-                    <input
-                      id="signup-currency"
-                      value={form.currency}
-                      maxLength={3}
-                      aria-describedby={describedBy}
-                      style={saasControlStyle(invalid)}
-                      onChange={(event) => setField("currency", event.target.value)}
-                    />
-                  )}
-                </SaasField>
-
-                <SaasField
-                  label={t("saas.signup.field.language")}
-                  htmlFor="signup-language"
-                  style={{ flex: "1 1 160px" }}
-                >
-                  {({ describedBy, invalid }) => (
-                    <select
-                      id="signup-language"
-                      value={form.preferred_language}
-                      aria-describedby={describedBy}
-                      style={saasControlStyle(invalid)}
-                      onChange={(event) =>
-                        setField("preferred_language", event.target.value as "tg" | "ru")
-                      }
-                    >
-                      {/* Танҳо ду забон: `User.Language.choices`-и backend. */}
-                      <option value="tg">{t("locale.tg")}</option>
-                      <option value="ru">{t("locale.ru")}</option>
-                    </select>
-                  )}
-                </SaasField>
-              </div>
-            </>
-          ) : null}
-
-          {step === "workspace" ? (
+      <form
+        className="stack"
+        style={{ gap: 12 }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (step === "verify") return;
+          if (step === "confirm") void onSubmit();
+          else onNext();
+        }}
+      >
+        {step === "account" ? (
+          <>
             <SaasField
-              label={t("saas.signup.field.slug")}
-              htmlFor="signup-slug"
+              label={t("saas.signup.field.firstName")}
+              htmlFor="signup-first-name"
               required
-              hint={t("saas.signup.hint.slug")}
+              error={fieldErrors["account.first_name"]}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="signup-first-name"
+                  value={form.first_name}
+                  autoComplete="given-name"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("first_name", event.target.value)}
+                />
+              )}
+            </SaasField>
+
+            <SaasField
+              label={t("saas.signup.field.lastName")}
+              htmlFor="signup-last-name"
+              error={fieldErrors["account.last_name"]}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="signup-last-name"
+                  value={form.last_name}
+                  autoComplete="family-name"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("last_name", event.target.value)}
+                />
+              )}
+            </SaasField>
+
+            <SaasField
+              label={t("saas.signup.field.email")}
+              htmlFor="signup-email"
+              required
               error={
-                submitCode === "signup_slug_taken"
-                  ? t("saas.signup.error.signup_slug_taken")
-                  : fieldErrors["workspace.slug"]
+                submitCode === "signup_email_taken"
+                  ? t("saas.signup.error.signup_email_taken")
+                  : fieldErrors["account.email"]
               }
             >
               {({ describedBy, invalid }) => (
                 <input
-                  id="signup-slug"
-                  value={form.slug}
-                  maxLength={63}
+                  id="signup-email"
+                  type="email"
+                  value={form.email}
+                  autoComplete="email"
                   aria-describedby={describedBy}
                   aria-invalid={invalid}
-                  style={saasControlStyle(invalid)}
-                  onChange={(event) => setField("slug", event.target.value)}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("email", event.target.value)}
                 />
               )}
             </SaasField>
-          ) : null}
 
-          {step === "plan" ? (
-            <div className="stack" style={{ gap: 12 }}>
-              <p className="muted" style={{ margin: 0 }}>
-                {t("saas.signup.hint.plan")}
-              </p>
-
-              {plansError !== null ? (
-                <SaasErrorState
-                  message={errors.message(plansError)}
-                  hint={t("saas.signup.error.plansUnavailable")}
-                  requestId={errors.requestId(plansError)}
-                  onRetry={loadPlans}
-                  compact
+            <SaasField
+              label={t("saas.signup.field.password")}
+              htmlFor="signup-password"
+              required
+              hint={t("saas.signup.hint.password")}
+              error={fieldErrors["account.password"]}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="signup-password"
+                  type="password"
+                  value={form.password}
+                  autoComplete="new-password"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("password", event.target.value)}
                 />
-              ) : plans === null ? (
-                <SaasLoadingState variant="panel" rows={3} />
-              ) : plans.length === 0 ? (
-                <SaasErrorState
-                  variant="notFound"
-                  message={t("saas.signup.error.plansEmpty")}
-                  onRetry={loadPlans}
-                  compact
-                />
-              ) : (
-                <div
-                  className="stack"
-                  role="radiogroup"
-                  aria-label={t("saas.signup.step.plan")}
-                  style={{ gap: 12 }}
-                >
-                  {plans.map((plan) => (
-                    <PlanCard
-                      key={plan.code}
-                      code={plan.code}
-                      serverName={plan.name}
-                      description={plan.description}
-                      price={plan.monthly_price}
-                      currency={plan.currency}
-                      period={plan.billing_period}
-                      features={featureCodesOf(plan)}
-                      current={plan.code === form.plan_code}
-                      actionLabel={t("saas.plan.choose")}
-                      onAction={() => setField("plan_code", plan.code)}
-                      footer={
-                        plan.trial_days > 0 ? (
-                          <span className="muted" style={{ fontSize: 12 }}>
-                            {t("saas.plan.trialDays")}: {countText(locale, plan.trial_days)}
-                          </span>
-                        ) : null
-                      }
-                    />
-                  ))}
-                </div>
               )}
+            </SaasField>
+          </>
+        ) : null}
+
+        {step === "company" ? (
+          <>
+            <SaasField
+              label={t("saas.signup.field.companyName")}
+              htmlFor="signup-company-name"
+              required
+              error={fieldErrors["company.name"]}
+            >
+              {({ describedBy, invalid }) => (
+                <input
+                  id="signup-company-name"
+                  value={form.company_name}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("company_name", event.target.value)}
+                />
+              )}
+            </SaasField>
+
+            <SaasField label={t("saas.signup.field.legalName")} htmlFor="signup-legal-name">
+              {({ describedBy, invalid }) => (
+                <input
+                  id="signup-legal-name"
+                  value={form.legal_name}
+                  aria-describedby={describedBy}
+                  style={controlStyle(invalid)}
+                  onChange={(event) => setField("legal_name", event.target.value)}
+                />
+              )}
+            </SaasField>
+
+            <div className="bh-auth-fields">
+              <SaasField label={t("saas.signup.field.country")} htmlFor="signup-country">
+                {({ describedBy, invalid }) => (
+                  <input
+                    id="signup-country"
+                    value={form.country}
+                    autoComplete="country-name"
+                    aria-describedby={describedBy}
+                    style={controlStyle(invalid)}
+                    onChange={(event) => setField("country", event.target.value)}
+                  />
+                )}
+              </SaasField>
+
+              <SaasField label={t("saas.signup.field.city")} htmlFor="signup-city">
+                {({ describedBy, invalid }) => (
+                  <input
+                    id="signup-city"
+                    value={form.city}
+                    autoComplete="address-level2"
+                    aria-describedby={describedBy}
+                    style={controlStyle(invalid)}
+                    onChange={(event) => setField("city", event.target.value)}
+                  />
+                )}
+              </SaasField>
             </div>
-          ) : null}
 
-          {step === "confirm" ? (
-            <section className="stack" style={{ gap: 12 }} aria-label={t("saas.signup.summary.title")}>
-              <h2 style={{ margin: 0, fontSize: 16 }}>{t("saas.signup.summary.title")}</h2>
+            <div className="bh-auth-fields">
+              <SaasField label={t("saas.signup.field.timezone")} htmlFor="signup-timezone">
+                {({ describedBy, invalid }) => (
+                  <input
+                    id="signup-timezone"
+                    value={form.timezone}
+                    aria-describedby={describedBy}
+                    style={controlStyle(invalid)}
+                    onChange={(event) => setField("timezone", event.target.value)}
+                  />
+                )}
+              </SaasField>
 
-              <dl className="stack" style={{ gap: 6, margin: 0 }}>
-                <SummaryRow label={t("saas.signup.summary.company")} value={form.company_name} />
-                <SummaryRow label={t("saas.signup.summary.workspace")} value={form.slug} />
-                <SummaryRow
-                  label={t("saas.signup.summary.owner")}
-                  value={`${form.first_name} ${form.last_name}`.trim() || form.email}
-                />
-                <SummaryRow
-                  label={t("saas.signup.summary.plan")}
-                  value={selectedPlan === null ? EMPTY_TEXT : selectedPlan.name}
-                />
-                <SummaryRow
-                  label={t("saas.signup.summary.price")}
-                  value={
-                    selectedPlan === null
-                      ? EMPTY_TEXT
-                      : `${moneyText(locale, selectedPlan.monthly_price, selectedPlan.currency)} · ${t(
-                          `saas.billingPeriod.${selectedPlan.billing_period}`
-                        )}`
-                  }
-                />
-                <SummaryRow
-                  label={t("saas.signup.summary.trial")}
-                  value={
-                    selectedPlan === null || selectedPlan.trial_days === 0
-                      ? EMPTY_TEXT
-                      : `${countText(locale, selectedPlan.trial_days)} ${t("saas.unit.day")}`
-                  }
-                />
-              </dl>
+              <SaasField label={t("saas.signup.field.currency")} htmlFor="signup-currency">
+                {({ describedBy, invalid }) => (
+                  <input
+                    id="signup-currency"
+                    value={form.currency}
+                    maxLength={3}
+                    aria-describedby={describedBy}
+                    style={controlStyle(invalid)}
+                    onChange={(event) => setField("currency", event.target.value)}
+                  />
+                )}
+              </SaasField>
 
-              <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-                {t("saas.signup.summary.priceHint")}
-              </p>
+              <SaasField label={t("saas.signup.field.language")} htmlFor="signup-language">
+                {({ describedBy, invalid }) => (
+                  <select
+                    id="signup-language"
+                    value={form.preferred_language}
+                    aria-describedby={describedBy}
+                    style={controlStyle(invalid)}
+                    onChange={(event) =>
+                      setField("preferred_language", event.target.value as "tg" | "ru")
+                    }
+                  >
+                    {/* Танҳо ду забон: `User.Language.choices`-и backend. */}
+                    <option value="tg">{t("locale.tg")}</option>
+                    <option value="ru">{t("locale.ru")}</option>
+                  </select>
+                )}
+              </SaasField>
+            </div>
+          </>
+        ) : null}
 
-              {selectedPlan === null ? null : (
-                <section className="stack" style={{ gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 14 }}>{t("saas.signup.summary.limits")}</h3>
+        {step === "workspace" ? (
+          <SaasField
+            label={t("saas.signup.field.slug")}
+            htmlFor="signup-slug"
+            required
+            hint={t("saas.signup.hint.slug")}
+            error={
+              submitCode === "signup_slug_taken"
+                ? t("saas.signup.error.signup_slug_taken")
+                : fieldErrors["workspace.slug"]
+            }
+          >
+            {({ describedBy, invalid }) => (
+              <input
+                id="signup-slug"
+                value={form.slug}
+                maxLength={63}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                style={controlStyle(invalid)}
+                onChange={(event) => setField("slug", event.target.value)}
+              />
+            )}
+          </SaasField>
+        ) : null}
+
+        {step === "plan" ? (
+          <div className="stack" style={{ gap: 12 }}>
+            <p className="muted" style={{ margin: 0 }}>
+              {t("saas.signup.hint.plan")}
+            </p>
+
+            {plansError !== null ? (
+              <SaasErrorState
+                message={errors.message(plansError)}
+                hint={t("saas.signup.error.plansUnavailable")}
+                requestId={errors.requestId(plansError)}
+                onRetry={loadPlans}
+                compact
+              />
+            ) : plans === null ? (
+              <SaasLoadingState variant="panel" rows={3} />
+            ) : plans.length === 0 ? (
+              <SaasErrorState
+                variant="notFound"
+                message={t("saas.signup.error.plansEmpty")}
+                onRetry={loadPlans}
+                compact
+              />
+            ) : (
+              <div
+                className="stack"
+                role="radiogroup"
+                aria-label={t("saas.signup.step.plan")}
+                style={{ gap: 12 }}
+              >
+                {plans.map((plan) => (
+                  <PlanCard
+                    key={plan.code}
+                    code={plan.code}
+                    serverName={plan.name}
+                    description={plan.description}
+                    price={plan.monthly_price}
+                    currency={plan.currency}
+                    period={plan.billing_period}
+                    features={featureCodesOf(plan)}
+                    current={plan.code === form.plan_code}
+                    actionLabel={t("saas.plan.choose")}
+                    onAction={() => setField("plan_code", plan.code)}
+                    footer={
+                      plan.trial_days > 0 ? (
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          {t("saas.plan.trialDays")}: {countText(locale, plan.trial_days)}
+                        </span>
+                      ) : null
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {step === "confirm" ? (
+          <section className="stack" style={{ gap: 12 }} aria-label={t("saas.signup.summary.title")}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>{t("saas.signup.summary.title")}</h2>
+
+            <dl className="bh-auth-dl">
+              <SummaryRow label={t("saas.signup.summary.company")} value={form.company_name} />
+              <SummaryRow label={t("saas.signup.summary.workspace")} value={form.slug} />
+              <SummaryRow
+                label={t("saas.signup.summary.owner")}
+                value={`${form.first_name} ${form.last_name}`.trim() || form.email}
+              />
+              <SummaryRow
+                label={t("saas.signup.summary.plan")}
+                value={selectedPlan === null ? EMPTY_TEXT : selectedPlan.name}
+              />
+              <SummaryRow
+                label={t("saas.signup.summary.price")}
+                value={
+                  selectedPlan === null
+                    ? EMPTY_TEXT
+                    : `${moneyText(locale, selectedPlan.monthly_price, selectedPlan.currency)} · ${t(
+                        `saas.billingPeriod.${selectedPlan.billing_period}`
+                      )}`
+                }
+              />
+              <SummaryRow
+                label={t("saas.signup.summary.trial")}
+                value={
+                  selectedPlan === null || selectedPlan.trial_days === 0
+                    ? EMPTY_TEXT
+                    : `${countText(locale, selectedPlan.trial_days)} ${t("saas.unit.day")}`
+                }
+              />
+            </dl>
+
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+              {t("saas.signup.summary.priceHint")}
+            </p>
+
+            {selectedPlan === null ? null : (
+              <section className="stack" style={{ gap: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 14 }}>{t("saas.signup.summary.limits")}</h3>
+                <div className="bh-auth-dl">
                   {Object.entries(selectedPlan.limits).map(([code, limit]) => (
-                    <p key={code} className="row" style={{ justifyContent: "space-between", margin: 0 }}>
-                      <span className="muted">{labelForLimit(t, code)}</span>
-                      <span data-limit={code} style={{ fontWeight: 600 }}>
+                    <p key={code} className="bh-auth-dl-row">
+                      <span className="bh-auth-dl-key">{labelForLimit(t, code)}</span>
+                      <span data-limit={code} className="bh-auth-dl-val">
                         {/* `null` = бемаҳдудият; `0` = тамоман манъ — ду матни ҶУДО. */}
                         {limit === null ? t("saas.unit.unlimited") : countText(locale, limit)}
                       </span>
                     </p>
                   ))}
-                </section>
-              )}
-            </section>
-          ) : null}
-
-          {step === "verify" ? (
-            <section className="stack" style={{ gap: 12 }} data-step-body="verify">
-              <h2 style={{ margin: 0, fontSize: 16 }}>{t("saas.signup.verify.title")}</h2>
-              <EmailVerificationPanel
-                api={client.saas.signup}
-                // Почта ҚАСДАН таҳриршаванда НЕСТ: ҳисоб маҳз бо ҳамин суроға
-                // сохта шуд ва таҳрири он корбарро ба тасдиқи ҳисоби БЕГОНА
-                // мебурд.
-                email={form.email.trim()}
-                onLater={() => router.replace("/onboarding")}
-              />
-            </section>
-          ) : null}
-
-          {localError !== null ? (
-            <p role="alert" className="error" style={{ margin: 0 }}>
-              {localError}
-            </p>
-          ) : null}
-
-          {submitError !== null ? (
-            <SaasErrorState
-              variant={errors.isBusinessRule(submitError) ? "businessRule" : "error"}
-              message={submitMessage}
-              requestId={errors.requestId(submitError)}
-              compact
-            />
-          ) : null}
-
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            {/* Дар қадами тасдиқ ҳеҷ «Бозгашт» нест: ширкат аллакай СОХТА
-                шудааст ва бозгашт ба формаи бақайдгирӣ бемаъно (ва хатарнок —
-                кӯшиши дуюм `signup_email_taken` мегирифт). */}
-            {stepIndex > 0 && step !== "verify" ? (
-              <button type="button" onClick={onBack} disabled={busy}>
-                {t("saas.signup.action.back")}
-              </button>
-            ) : null}
-
-            {step === "verify" ? null : step === "confirm" ? (
-              <button type="submit" disabled={busy || selectedPlan === null}>
-                {busy ? t("saas.signup.action.submitting") : t("saas.signup.action.submit")}
-              </button>
-            ) : (
-              <button type="submit" disabled={busy}>
-                {t("saas.signup.action.next")}
-              </button>
+                </div>
+              </section>
             )}
-          </div>
-        </form>
+          </section>
+        ) : null}
 
-        <p className="muted" style={{ margin: 0 }}>
-          {t("saas.signup.haveAccount")} <Link href="/login">{t("saas.signup.login")}</Link>
-        </p>
-      </div>
-    </div>
+        {step === "verify" ? (
+          <section className="stack" style={{ gap: 12 }} data-step-body="verify">
+            <h2 style={{ margin: 0, fontSize: 16 }}>{t("saas.signup.verify.title")}</h2>
+            <EmailVerificationPanel
+              api={client.saas.signup}
+              // Почта ҚАСДАН таҳриршаванда НЕСТ: ҳисоб маҳз бо ҳамин суроға
+              // сохта шуд ва таҳрири он корбарро ба тасдиқи ҳисоби БЕГОНА
+              // мебурд.
+              email={form.email.trim()}
+              onLater={() => router.replace("/onboarding")}
+            />
+          </section>
+        ) : null}
+
+        {localError !== null ? (
+          <AuthNotice tone="danger" role="alert" className="error">
+            {localError}
+          </AuthNotice>
+        ) : null}
+
+        {submitError !== null ? (
+          <SaasErrorState
+            variant={errors.isBusinessRule(submitError) ? "businessRule" : "error"}
+            message={submitMessage}
+            requestId={errors.requestId(submitError)}
+            compact
+          />
+        ) : null}
+
+        <div className="bh-auth-actions" data-justify="end">
+          {/* Дар қадами тасдиқ ҳеҷ «Бозгашт» нест: ширкат аллакай СОХТА
+              шудааст ва бозгашт ба формаи бақайдгирӣ бемаъно (ва хатарнок —
+              кӯшиши дуюм `signup_email_taken` мегирифт). */}
+          {stepIndex > 0 && step !== "verify" ? (
+            <Button type="button" variant="secondary" onClick={onBack} disabled={busy}>
+              {t("saas.signup.action.back")}
+            </Button>
+          ) : null}
+
+          {/* ЯК тугмаи асосӣ дар ҳар қадам: «Минбаъд» ё «Сохтани ширкат». */}
+          {step === "verify" ? null : step === "confirm" ? (
+            <Button type="submit" disabled={busy || selectedPlan === null}>
+              {busy ? t("saas.signup.action.submitting") : t("saas.signup.action.submit")}
+            </Button>
+          ) : (
+            <Button type="submit" disabled={busy}>
+              {t("saas.signup.action.next")}
+            </Button>
+          )}
+        </div>
+      </form>
+    </AuthFrame>
   );
 }
 
@@ -865,11 +856,9 @@ function labelForLimit(t: (key: string) => string, code: string): string {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-      <dt className="muted" style={{ margin: 0 }}>
-        {label}
-      </dt>
-      <dd style={{ margin: 0, fontWeight: 600 }}>{value === "" ? EMPTY_TEXT : value}</dd>
+    <div className="bh-auth-dl-row">
+      <dt>{label}</dt>
+      <dd>{value === "" ? EMPTY_TEXT : value}</dd>
     </div>
   );
 }

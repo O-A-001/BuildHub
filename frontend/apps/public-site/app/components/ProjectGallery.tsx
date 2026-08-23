@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { IconClose } from "./icons";
+
 interface GalleryImage {
   url: string;
   caption: string;
@@ -81,7 +83,7 @@ export function ProjectGallery({
             onClick={() => setActive(null)}
             aria-label="Close"
           >
-            ×
+            <IconClose size={22} />
           </button>
           <figure>
             <img src={activeImage.url} alt={activeImage.alt} />

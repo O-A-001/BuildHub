@@ -47,7 +47,9 @@ import { platformErrorKey } from "../../errors";
 import { useCompanyDirectory } from "../../features/companyDirectory";
 import {
   PlatformEmptyView,
+  PlatformPageHeader,
   PlatformPager,
+  PlatformStatusPlate,
   PlatformTechnicalId,
 } from "../../features/pageStates";
 import {
@@ -190,8 +192,7 @@ function AuditTable(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.audit.title")}</h1>
-      <p className="muted">{t("platform.audit.subtitle")}</p>
+      <PlatformPageHeader title={t("platform.audit.title")} subtitle={t("platform.audit.subtitle")} />
 
       <div className="filters">
         <div className="field">
@@ -328,7 +329,9 @@ function AuditTable(): React.ReactElement {
                     {auditActionLabel(locale, row.action)}
                   </td>
                   <td data-label={t("platform.audit.column.severity")}>
-                    {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                    <PlatformStatusPlate code={row.severity}>
+                      {platformStatusLabel(locale, "auditSeverity", row.severity)}
+                    </PlatformStatusPlate>
                   </td>
                   <td data-label={t("platform.audit.column.source")}>
                     {platformStatusLabel(locale, "auditSource", row.source)}

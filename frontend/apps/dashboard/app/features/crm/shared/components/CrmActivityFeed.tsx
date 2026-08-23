@@ -23,7 +23,7 @@ import { CrmEmptyState } from "./CrmEmptyState";
 import { CrmErrorState } from "./CrmErrorState";
 import { CrmLoadingState } from "./CrmLoadingState";
 import { CrmStatusBadge } from "./CrmStatusBadge";
-import { crmColors, type BadgeTone } from "./styles";
+import { BADGE_TONES, crmColors, useCrmSharedStyles, type BadgeTone } from "./styles";
 
 export interface CrmActivityFeedMeta {
   key: string;
@@ -93,6 +93,7 @@ export function CrmActivityFeed({
   style,
 }: CrmActivityFeedProps) {
   const { t } = useLocale();
+  useCrmSharedStyles();
 
   if (error !== null) return <CrmErrorState message={error} onRetry={onRetry} />;
   if (loading && items.length === 0) return <CrmLoadingState rows={3} />;
@@ -110,11 +111,13 @@ export function CrmActivityFeed({
         {items.map((item) => (
           <li
             key={item.id}
+            data-overdue={item.overdue ? "true" : undefined}
             style={{
-              border: `1px solid ${item.overdue ? "#fecaca" : crmColors.border}`,
-              borderRadius: 10,
+              border: `1px solid ${item.overdue ? BADGE_TONES.danger.border : crmColors.border}`,
+              borderLeft: `3px solid ${item.overdue ? crmColors.danger : crmColors.border}`,
+              borderRadius: 8,
               background: crmColors.surface,
-              padding: 12,
+              padding: "12px 14px",
               display: "grid",
               gap: 6,
             }}
@@ -201,9 +204,12 @@ export function CrmActivityFeed({
         <div className="row">
           <button
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
+            data-size="sm"
             onClick={onLoadMore}
             disabled={loadingMore}
+            aria-busy={loadingMore || undefined}
           >
             {loadingMore ? t("crm.common.loadingMore") : t("crm.common.more")}
           </button>

@@ -22,19 +22,19 @@ import { useLocale } from "../../../locale";
 import {
   EQUIPMENT_NAMESPACES,
   EQUIPMENT_PERMISSIONS,
+  EquipmentDetailField,
   EquipmentEmptyState,
   EquipmentErrorState,
   EquipmentGuard,
   EquipmentLoadingState,
   EquipmentPageHeader,
+  EquipmentSection,
   EquipmentStatusBadge,
   EquipmentTable,
   ItemActionDialogs,
   UsageLogForm,
   dateTimeText,
-  equipmentColors,
   equipmentRoutes,
-  panelStyle,
   useEquipmentError,
   useEquipmentItem,
   useItemAssignments,
@@ -78,8 +78,7 @@ function DetailSection<TRow>({
   const rows = query.data?.results ?? [];
 
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 12 }} aria-label={title}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
+    <EquipmentSection title={title} aria-label={title}>
       {header}
       {query.error !== null ? (
         <EquipmentErrorState
@@ -101,7 +100,7 @@ function DetailSection<TRow>({
           loading={query.loading}
         />
       )}
-    </section>
+    </EquipmentSection>
   );
 }
 
@@ -320,24 +319,13 @@ function EquipmentDetailContent() {
       />
 
       {/* --- мета --- */}
-      <section aria-label={t("equipment.items.title")} className="bhe-grid">
-        {metaEntries.map((entry) => (
-          <div
-            key={entry.label}
-            style={{
-              border: `1px solid ${equipmentColors.border}`,
-              borderRadius: 10,
-              padding: "10px 14px",
-              background: equipmentColors.surface,
-            }}
-          >
-            <p style={{ margin: 0, fontSize: 12, color: equipmentColors.textMuted }}>
-              {entry.label}
-            </p>
-            <p style={{ margin: 0, fontWeight: 600, overflowWrap: "anywhere" }}>{entry.value}</p>
-          </div>
-        ))}
-      </section>
+      <EquipmentSection title={t("common.details")} aria-label={t("equipment.items.title")}>
+        <div className="bhe-detail-grid">
+          {metaEntries.map((entry) => (
+            <EquipmentDetailField key={entry.label} label={entry.label} value={entry.value} />
+          ))}
+        </div>
+      </EquipmentSection>
 
       <DetailSection
         title={t("equipment.assignments.title")}

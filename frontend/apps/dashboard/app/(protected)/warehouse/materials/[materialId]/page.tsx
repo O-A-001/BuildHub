@@ -19,12 +19,13 @@ import {
   WarehouseGuard,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   WarehouseVersionConflictDialog,
+  panelStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
 import {
@@ -41,12 +42,14 @@ import {
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
-/** Ҷуфти «нишона: қимат» дар рӯйхати хусусиятҳо. */
+/** Ҷуфти «нишона: қимат» дар рӯйхати хусусиятҳо (`<dl>` семантикӣ мемонад). */
 function Property({ label, value }: { label: string; value: string }) {
   return (
-    <div className="stack" style={{ gap: 2 }}>
-      <dt style={{ fontSize: 12, color: warehouseColors.textMuted, fontWeight: 600 }}>{label}</dt>
-      <dd style={{ margin: 0, fontSize: 14 }}>{value}</dd>
+    <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+      <dt className="bhw-detail-label">{label}</dt>
+      <dd className="bhw-detail-value" style={{ margin: 0 }}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -137,16 +140,8 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
           canManage && material.status !== "archived" ? (
             <button
               type="button"
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                border: `1px solid ${warehouseColors.danger}`,
-                background: warehouseColors.surface,
-                color: warehouseColors.danger,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="danger"
               onClick={() => {
                 archive.reset();
                 setArchiveOpen(true);
@@ -170,17 +165,7 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
         />
       ) : null}
 
-      <dl
-        style={{
-          display: "grid",
-          gap: 14,
-          gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-          margin: 0,
-          border: `1px solid ${warehouseColors.border}`,
-          borderRadius: 12,
-          padding: 20,
-        }}
-      >
+      <dl className="bhw-detail-grid" style={{ ...panelStyle, margin: 0 }}>
         <Property
           label={t("warehouse.catalog.field.materialType")}
           value={t(`${WAREHOUSE_NAMESPACES.materialType}.${material.material_type}`)}
@@ -233,7 +218,7 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
       ) : null}
 
       <section aria-label={t("warehouse.catalog.field.specifications")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 15 }}>
           {t("warehouse.catalog.field.specifications")}
         </h2>
         {specificationEntries.length === 0 ? (
@@ -258,8 +243,7 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
         )}
       </section>
 
-      <section aria-label={t("warehouse.catalog.barcodesTitle")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.catalog.barcodesTitle")}</h2>
+      <WarehouseSection title={t("warehouse.catalog.barcodesTitle")} aria-label={t("warehouse.catalog.barcodesTitle")}>
         {barcodes.error !== null && barcodes.error !== undefined ? (
           <WarehouseErrorState
             message={errors.message(barcodes.error)}
@@ -279,7 +263,7 @@ function MaterialDetailContent({ materialId }: { materialId: string }) {
             rowKey={(row) => row.id}
           />
         )}
-      </section>
+      </WarehouseSection>
 
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         <Link href={warehouseRoutes.stock} className="bhw-focusable">

@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconCheck, IconSuccess } from "@buildhub/ui";
 import type { StockMovement, StockMovementLineWriteBody } from "@buildhub/types";
 import { useLocale } from "../../../locale";
 import {
@@ -20,6 +21,7 @@ import {
   WarehouseField,
   controlStyle,
   useWarehouseError,
+  panelStyle,
   useWarehouseMutation,
   warehouseColors,
 } from "../shared";
@@ -101,9 +103,14 @@ export function TransferWizard({ onCreated }: TransferWizardProps) {
       <section
         aria-label={t("warehouse.stock.transferTitle")}
         className="stack"
-        style={{ gap: 10, border: `1px solid ${warehouseColors.border}`, borderRadius: 12, padding: 20 }}
+        style={{ ...panelStyle, gap: 10 }}
       >
-        <p style={{ margin: 0, fontWeight: 700 }}>{t("warehouse.stock.transferTitle")}</p>
+        <p
+          style={{ margin: 0, fontWeight: 600, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}
+        >
+          <IconSuccess size={18} style={{ color: warehouseColors.positive }} />
+          <span>{t("warehouse.stock.transferTitle")}</span>
+        </p>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {created.map((movement) => (
             <li key={movement.id}>
@@ -138,9 +145,18 @@ export function TransferWizard({ onCreated }: TransferWizardProps) {
     <section
       aria-label={t("warehouse.stock.transferTitle")}
       className="stack"
-      style={{ gap: 14, border: `1px solid ${warehouseColors.border}`, borderRadius: 12, padding: 20 }}
+      style={{ ...panelStyle, gap: 14 }}
     >
-      {/* Индикатори қадам — матн, на танҳо ранг. */}
+      {/* Индикатори қадам — матн, на танҳо ранг; плейтҳо ороишианд. */}
+      <ol className="bhw-steps" aria-hidden="true">
+        <li className="bhw-step" aria-current={step === 1 ? "step" : undefined} data-done={step > 1 ? "true" : undefined}>
+          {step > 1 ? <IconCheck size={14} /> : null}
+          <span>{t("warehouse.stock.transfer.source")}</span>
+        </li>
+        <li className="bhw-step" aria-current={step === 2 ? "step" : undefined}>
+          <span>{t("warehouse.common.lines")}</span>
+        </li>
+      </ol>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {`${t("warehouse.common.page")} ${step} ${t("warehouse.common.of")} 2`}
       </p>
@@ -203,17 +219,9 @@ export function TransferWizard({ onCreated }: TransferWizardProps) {
           <div className="row" style={{ gap: 8 }}>
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn bhw-focusable"
               disabled={!stepOneValid}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                border: `1px solid ${warehouseColors.accent}`,
-                cursor: "pointer",
-              }}
+              data-variant="primary"
               onClick={() => setStep(2)}
             >
               {t("warehouse.common.next")}
@@ -352,17 +360,9 @@ export function TransferWizard({ onCreated }: TransferWizardProps) {
             </button>
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn bhw-focusable"
               disabled={create.loading || readyLines.length === 0}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                border: `1px solid ${warehouseColors.accent}`,
-                cursor: "pointer",
-              }}
+              data-variant="primary"
               onClick={submit}
             >
               {create.loading

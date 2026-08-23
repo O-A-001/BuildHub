@@ -309,7 +309,8 @@ describe("CrmLoadingState", () => {
   it("варианти `panel` чорчӯбаи панелро мегирад", () => {
     renderWithLocale(<CrmLoadingState variant="panel" />);
     const status = screen.getByRole("status");
-    expect(status.style.borderRadius).toBe("12px");
+    // Панел дар системаи дизайн радиуси 8 дорад (`panelStyle`-и `@buildhub/ui`).
+    expect(status.style.borderRadius).toBe("8px");
     expect(status.style.padding).toBe("20px");
   });
 

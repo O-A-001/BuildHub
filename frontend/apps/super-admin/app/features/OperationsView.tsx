@@ -49,12 +49,13 @@ import {
   type PlatformTaskFailureRow,
   type PlatformWebhookDeliveryRow,
 } from "@buildhub/types";
+import { IconCheck, IconRefresh } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { orDash, shortId } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { PlatformDialog } from "./PlatformDialog";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import { PlatformErrorView, PlatformPageHeader, PlatformPager } from "./pageStates";
 import { usePlatformMutation } from "./platformMutation";
 import { PLATFORM_PAGE_SIZE, useUrlFilters } from "./urlFilters";
 
@@ -299,8 +300,10 @@ export function OperationsView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.operations.title")}</h1>
-      <p className="muted">{t("platform.operations.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.operations.title")}
+        subtitle={t("platform.operations.subtitle")}
+      />
       <p className="notice">{t("platform.operations.notice")}</p>
 
       <div className="filters">
@@ -320,6 +323,7 @@ export function OperationsView(): React.ReactElement {
           <span className="muted">{t("platform.operations.windowHint")}</span>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}>
+          <IconRefresh size={16} />
           {t("platform.operations.refresh")}
         </button>
         <button type="button" onClick={reset}>
@@ -563,7 +567,9 @@ export function OperationsView(): React.ReactElement {
                           )}
                         >
                           {orDash(row.object_label)}
-                          <span className="badge">{row.object_type}</span>
+                          <span className="badge" data-tone="neutral">
+                            {row.object_type}
+                          </span>
                         </td>
                         <td
                           data-label={t(
@@ -989,9 +995,11 @@ export function OperationsView(): React.ReactElement {
               <>
                 <button
                   type="button"
+                  className="primary"
                   onClick={() => void submitResolve()}
                   disabled={mutation.busy}
                 >
+                  <IconCheck size={16} />
                   {mutation.busy
                     ? t("platform.billing.saving")
                     : t("platform.billing.action.submit")}
@@ -1164,6 +1172,7 @@ export function OperationsView(): React.ReactElement {
           onClick={() => void loadHealth()}
           disabled={healthLoading}
         >
+          <IconRefresh size={16} />
           {t("platform.operations.health.recheck")}
         </button>
 

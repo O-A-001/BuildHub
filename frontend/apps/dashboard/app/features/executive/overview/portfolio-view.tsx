@@ -109,7 +109,7 @@ export function ExecutivePortfolioListView() {
             void create.mutate({ name, code });
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.portfolio.create")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.portfolio.create")}</h2>
           <div className="bhx-grid-3">
             <label className="stack" style={{ gap: 4 }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>
@@ -136,7 +136,7 @@ export function ExecutivePortfolioListView() {
             </label>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <button type="submit" className="bhx-focusable" disabled={create.loading}>
+            <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
               {t("executive.common.action.save")}
             </button>
             {create.error === null ? null : (

@@ -3,7 +3,8 @@
 // Ҷадвали шоҳмотии бино.
 //
 // ДАСТРАСӢ: ҳолати ҳар объект бо МАТН ва ранг нишон дода мешавад — ҳеҷ гоҳ
-// танҳо бо ранг (WCAG 1.4.1). Афсона низ матни ҳолатро дорад.
+// танҳо бо ранг (WCAG 1.4.1). Афсона низ матни ҳолатро дорад. Ранги катакҳо
+// аз `.st-*`-и `globals.css` меояд (қулфи контраст `contrast.test.ts`).
 //
 // ҚОИДА: рӯйхати амалҳои иҷозатдодашуда ҳеҷ гоҳ дар frontend ҳисоб намешавад —
 // он аз `GET /units/{id}/allowed-actions/` гирифта мешавад.
@@ -22,11 +23,12 @@ import type {
   Entrance,
   Unit,
 } from "@buildhub/types";
+import { Button, Card, IconClose, IconRefresh, bhColors, bhRadius } from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../../components/coreStyles";
 import { useT } from "../../../../components/i18nExtra";
 import { useQueryState } from "../../../../components/useQueryState";
 import { apiMessage } from "../../../projects/_shared/errors";
 import { EmptyState, ErrorBox, Loading, PageHeader } from "../../../projects/_shared/state";
-import { unitStatusPalette } from "../../../projects/_shared/status";
 
 const DEFAULTS = { block: "", entrance: "" } as const;
 
@@ -44,6 +46,8 @@ function ChessboardView() {
   const { client, hasPermission } = useAuth();
   const { t, locale } = useT();
   const { values, setValues } = useQueryState(DEFAULTS);
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [building, setBuilding] = useState<Building | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -148,186 +152,201 @@ function ChessboardView() {
           { href: "/projects", label: t("nav.projects") },
           { href: `/buildings/${buildingId}`, label: building?.name ?? buildingId },
         ]}
-      />
-
-      <div className="row">
-        {canViewBlocks && (
-          <label className="row" style={{ gap: 6 }}>
-            <span className="muted">{t("field.block")}</span>
-            <select
-              value={values.block}
-              onChange={(event) => setValues({ block: event.target.value })}
-              style={{ maxWidth: 200 }}
-            >
-              <option value="">{t("common.all")}</option>
-              {blocks.map((block) => (
-                <option key={block.id} value={block.id}>
-                  {block.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {canViewEntrances && (
-          <label className="row" style={{ gap: 6 }}>
-            <span className="muted">{t("field.entrance")}</span>
-            <select
-              value={values.entrance}
-              onChange={(event) => setValues({ entrance: event.target.value })}
-              style={{ maxWidth: 200 }}
-            >
-              <option value="">{t("common.all")}</option>
-              {entrances.map((entrance) => (
-                <option key={entrance.id} value={entrance.id}>
-                  {entrance.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button type="button" onClick={() => void load()} disabled={loading}>
+        meta={
+          board ? (
+            <span>
+              {t("inventory.units")}: {formatDecimal(locale, String(board.unit_count), 0)}
+            </span>
+          ) : undefined
+        }
+      >
+        <Button
+          variant="secondary"
+          icon={<IconRefresh size={16} />}
+          onClick={() => void load()}
+          disabled={loading}
+        >
           {t("common.refresh")}
-        </button>
-      </div>
+        </Button>
+      </PageHeader>
+
+      {(canViewBlocks || canViewEntrances) && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            gap: 10,
+            padding: 12,
+            border: `1px solid ${bhColors.border}`,
+            borderRadius: bhRadius.lg,
+            background: bhColors.surfaceMuted,
+          }}
+        >
+          {canViewBlocks && (
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: bhColors.textMuted }}>
+              <span>{t("field.block")}</span>
+              <select
+                value={values.block}
+                onChange={(event) => setValues({ block: event.target.value })}
+                style={{ width: "auto", minWidth: 180 }}
+              >
+                <option value="">{t("common.all")}</option>
+                {blocks.map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {canViewEntrances && (
+            <label style={{ display: "grid", gap: 4, fontSize: 12, color: bhColors.textMuted }}>
+              <span>{t("field.entrance")}</span>
+              <select
+                value={values.entrance}
+                onChange={(event) => setValues({ entrance: event.target.value })}
+                style={{ width: "auto", minWidth: 180 }}
+              >
+                <option value="">{t("common.all")}</option>
+                {entrances.map((entrance) => (
+                  <option key={entrance.id} value={entrance.id}>
+                    {entrance.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       <ErrorBox message={error} onRetry={() => void load()} />
 
       {loading ? (
-        <Loading />
+        <Loading rows={5} />
       ) : !board || board.unit_count === 0 ? (
         <EmptyState />
       ) : (
-        <>
-          <div className="stack" style={{ gap: 6 }}>
-            <h2 style={{ margin: 0, fontSize: 14 }}>{t("chessboard.legend")}</h2>
-            <ul className="legend" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        <Card
+          title={t("chessboard.legend")}
+          actions={
+            <ul className="bhinv-legend">
               {Object.entries(board.status_counts).map(([status, count]) => (
-                <li key={status} className="row" style={{ gap: 4 }}>
-                  <span
-                    className="dot"
-                    aria-hidden="true"
-                    style={{ background: unitStatusPalette(status).bg }}
-                  />
+                <li key={status} className="bhinv-legend-item">
+                  <span className={`bhinv-plate st-${status}`} aria-hidden="true" />
                   <span>
                     {statusLabel(locale, status)}: {formatDecimal(locale, String(count), 0)}
                   </span>
                 </li>
               ))}
             </ul>
-          </div>
-
-          <p className="muted">
-            {t("inventory.units")}: {formatDecimal(locale, String(board.unit_count), 0)}
-          </p>
-
-          <div>
+          }
+        >
+          <div className="bhinv-board">
             {board.floors.map((floor) => (
-              <div key={String(floor.floor_number)} className="floor-row">
-                <div className="floor-label">
+              <div key={String(floor.floor_number)} className="bhinv-floor">
+                <div className="bhinv-floor-label">
                   {floor.floor_number === null
                     ? "—"
                     : formatDecimal(locale, String(floor.floor_number), 0)}
                 </div>
-                <div className="cells">
-                  {floor.units.map((cell) => {
-                    const palette = unitStatusPalette(cell.status);
-                    return (
-                      <button
-                        key={cell.id}
-                        type="button"
-                        onClick={() => void openUnit(cell)}
-                        aria-label={`${t("chessboard.openUnit")}: ${cell.number} — ${statusLabel(
-                          locale,
-                          cell.status
-                        )}`}
-                        aria-pressed={selectedId === cell.id}
-                        style={{
-                          minWidth: 84,
-                          padding: "6px 8px",
-                          borderRadius: 8,
-                          border:
-                            selectedId === cell.id ? "2px solid #0f172a" : "1px solid #e5e7eb",
-                          background: palette.bg,
-                          color: palette.fg,
-                          fontSize: 12,
-                          textAlign: "center",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <span style={{ display: "block", fontWeight: 700 }}>{cell.number}</span>
+                <div className="bhinv-cells">
+                  {floor.units.map((cell) => (
+                    <button
+                      key={cell.id}
+                      type="button"
+                      className="bhinv-cellbtn"
+                      onClick={() => void openUnit(cell)}
+                      aria-label={`${t("chessboard.openUnit")}: ${cell.number} — ${statusLabel(
+                        locale,
+                        cell.status
+                      )}`}
+                      aria-pressed={selectedId === cell.id}
+                    >
+                      <span className={`cell st-${cell.status}`}>
+                        <span className="num">{cell.number}</span>
                         {/* Матни ҳолат ҳатмист — ранг танҳо кӯмаки дуюмдараҷа аст. */}
-                        <span style={{ display: "block" }}>{statusLabel(locale, cell.status)}</span>
-                        <span style={{ display: "block" }}>
-                          {formatDecimal(locale, cell.total_area, 2)}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        <span className="meta">{statusLabel(locale, cell.status)}</span>
+                        <span className="meta">{formatDecimal(locale, cell.total_area, 2)}</span>
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </div>
             ))}
           </div>
-        </>
+        </Card>
       )}
 
       {selectedId && (
-        <aside className="card" aria-live="polite">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
-            <button type="button" onClick={() => setSelectedId(null)}>
-              {t("common.close")}
-            </button>
-          </div>
-          <ErrorBox message={unitError} />
-          {unitLoading && <Loading />}
-          {unit && (
-            <div className="table-wrap">
-              <table>
-                <tbody>
-                  <tr>
-                    <th scope="row">{t("field.number")}</th>
-                    <td>{unit.number}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("field.status")}</th>
-                    <td>{statusLabel(locale, unit.status)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("field.rooms")}</th>
-                    <td>{formatDecimal(locale, String(unit.rooms), 0)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("field.floorNumber")}</th>
-                    <td>
-                      {unit.floor_number === null
-                        ? "—"
-                        : formatDecimal(locale, String(unit.floor_number), 0)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("field.totalArea")}</th>
-                    <td>{formatDecimal(locale, unit.total_area, 2)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{t("field.currentPrice")}</th>
-                    <td>{formatMoney(locale, unit.current_price, unit.currency)}</td>
-                  </tr>
-                  {allowed && (
-                    <tr>
-                      <th scope="row">{t("common.actions")}</th>
-                      <td>
-                        {/* Танҳо аз backend — рӯйхати сахткодшуда мамнӯъ. */}
-                        {allowed.actions.map((action) => t(`action.${action}`)).join(", ") || "—"}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+        <aside aria-live="polite">
+          <Card
+            title={t("common.details")}
+            actions={
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<IconClose size={14} />}
+                onClick={() => setSelectedId(null)}
+              >
+                {t("common.close")}
+              </Button>
+            }
+          >
+            <div className="stack">
+              <ErrorBox message={unitError} />
+              {unitLoading && <Loading />}
+              {unit && (
+                <div className="table-wrap">
+                  <table>
+                    <tbody>
+                      <tr>
+                        <th scope="row">{t("field.number")}</th>
+                        <td>{unit.number}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t("field.status")}</th>
+                        <td>{statusLabel(locale, unit.status)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t("field.rooms")}</th>
+                        <td>{formatDecimal(locale, String(unit.rooms), 0)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t("field.floorNumber")}</th>
+                        <td>
+                          {unit.floor_number === null
+                            ? "—"
+                            : formatDecimal(locale, String(unit.floor_number), 0)}
+                        </td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t("field.totalArea")}</th>
+                        <td>{formatDecimal(locale, unit.total_area, 2)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t("field.currentPrice")}</th>
+                        <td>{formatMoney(locale, unit.current_price, unit.currency)}</td>
+                      </tr>
+                      {allowed && (
+                        <tr>
+                          <th scope="row">{t("common.actions")}</th>
+                          <td>
+                            {/* Танҳо аз backend — рӯйхати сахткодшуда мамнӯъ. */}
+                            {allowed.actions.map((action) => t(`action.${action}`)).join(", ") ||
+                              "—"}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p style={{ margin: 0 }}>
+                <Link href={`/inventory?building=${buildingId}`}>{t("nav.inventory")}</Link>
+              </p>
             </div>
-          )}
-          <p style={{ marginBottom: 0 }}>
-            <Link href={`/inventory?building=${buildingId}`}>{t("nav.inventory")}</Link>
-          </p>
+          </Card>
         </aside>
       )}
     </div>

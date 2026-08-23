@@ -159,7 +159,7 @@ export function ExecutiveSettingsView() {
           </label>
 
           <div className="row" style={{ gap: 8 }}>
-            <button type="submit" className="bhx-focusable" disabled={save.loading}>
+            <button type="submit" className="bh-btn" data-variant="primary" disabled={save.loading}>
               {t("executive.common.action.save")}
             </button>
             {save.error === null ? null : (
@@ -178,7 +178,7 @@ export function ExecutiveSettingsView() {
 
       <section className="stack" style={{ gap: 10 }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.settings.savedViewsTitle")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.settings.savedViewsTitle")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {t("executive.settings.savedViewsHint")}
           </p>

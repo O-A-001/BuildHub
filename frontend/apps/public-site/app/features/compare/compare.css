@@ -11,22 +11,24 @@
 .cmp-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding-bottom: 3rem;
+  gap: 1.25rem;
+  padding-bottom: var(--pub-section-y);
 }
 
 .cmp-page-heading {
-  padding: 2rem 0 0.5rem;
+  padding: var(--pub-stack-y) 0 0.5rem;
+  max-width: 760px;
 }
 
 .cmp-page-heading h1 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.5rem;
   font-family: var(--pub-font-heading, inherit);
 }
 
 .cmp-page-heading p {
   margin: 0;
-  opacity: 0.8;
+  font-size: var(--pub-text-lead);
+  color: var(--pub-ink-muted);
 }
 
 .cmp-notices:empty {
@@ -35,10 +37,12 @@
 
 .cmp-notice {
   margin: 0 0 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--pub-color-accent, #f59e0b) 14%, transparent);
-  font-size: 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--pub-color-accent, #f59e0b);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-accent-tint);
+  color: var(--pub-color-text, #0f172a);
+  font-size: var(--pub-text-small);
 }
 
 .cmp-toolbar {
@@ -51,13 +55,15 @@
 .cmp-count {
   margin: 0;
   margin-inline-end: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .cmp-hint,
 .cmp-scroll-hint {
   margin: 0;
-  font-size: 0.9rem;
-  opacity: 0.8;
+  font-size: var(--pub-text-small);
+  color: var(--pub-ink-muted);
 }
 
 /* --- лифофаи скролл --- */
@@ -66,9 +72,9 @@
   max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 14%, transparent);
-  border-radius: 0.75rem;
-  background: var(--pub-color-surface, #f8fafc);
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  background: var(--pub-color-background, #ffffff);
 }
 
 .cmp-table {
@@ -81,11 +87,12 @@
 
 .cmp-table th,
 .cmp-table td {
-  padding: 0.6rem 0.75rem;
+  padding: 0.75rem 1rem;
   text-align: start;
   vertical-align: top;
-  border-bottom: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 10%, transparent);
-  font-size: 0.95rem;
+  border-bottom: 1px solid var(--pub-line);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
 .cmp-head,
@@ -107,42 +114,48 @@
   inset-inline-start: 0;
   z-index: 1;
   background: var(--pub-color-surface, #f8fafc);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pub-ink-muted);
   white-space: nowrap;
 }
 
 .cmp-head {
   min-width: 10rem;
+  font-size: var(--pub-text-body);
+  font-weight: 700;
 }
 
 .cmp-head-title {
   display: block;
-  padding-inline-end: 1.5rem;
+  padding-inline-end: 1.75rem;
 }
 
 .cmp-remove {
   position: absolute;
-  top: 0.35rem;
-  inset-inline-end: 0.35rem;
-  width: 1.75rem;
-  height: 1.75rem;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
-  border-radius: 999px;
-  background: transparent;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-sm);
+  background: var(--pub-color-background, #ffffff);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
 .cmp-remove:hover {
-  background: color-mix(in srgb, var(--pub-color-text, #0f172a) 10%, transparent);
+  background: var(--pub-hover);
 }
 
 .cmp-cell-empty {
-  opacity: 0.6;
+  color: var(--pub-ink-muted);
 }
 
 .cmp-cell-list {
@@ -155,7 +168,12 @@
 .cmp-share {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
+}
+
+.cmp-share-label {
+  font-size: var(--pub-text-caption);
+  font-weight: 600;
 }
 
 .cmp-share-row {
@@ -168,9 +186,10 @@
   flex: 1 1 18rem;
   min-width: 0;
   max-width: 100%;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
-  border-radius: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
   background: var(--pub-color-background, #ffffff);
   color: inherit;
   font: inherit;
@@ -178,16 +197,32 @@
 
 .cmp-empty,
 .cmp-error {
-  padding: 1.5rem;
-  border: 1px dashed color-mix(in srgb, var(--pub-color-text, #0f172a) 25%, transparent);
-  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--pub-line-strong);
+  border-radius: var(--pub-radius-lg);
   text-align: center;
+}
+
+.cmp-error {
+  border-style: solid;
+  border-color: var(--pub-line);
+  border-left: 3px solid var(--pub-status-danger);
 }
 
 .cmp-empty h2,
 .cmp-error h2 {
-  margin: 0 0 0.5rem;
+  margin: 0;
+  font-size: var(--pub-text-h3);
   font-family: var(--pub-font-heading, inherit);
+}
+
+.cmp-empty p,
+.cmp-error p {
+  margin: 0;
+  color: var(--pub-ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

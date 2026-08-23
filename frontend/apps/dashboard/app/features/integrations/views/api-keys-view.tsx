@@ -18,6 +18,7 @@
 import { useCallback, useId, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { ApiKey, IntegrationScopeDefinition } from "@buildhub/types";
+import { Button, IconAdd, IconDelete } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { integrationNavTrail } from "../navigation";
 import {
@@ -221,24 +222,27 @@ export function IntegrationApiKeysView() {
       render: (row) =>
         row.status === "active" ? (
           <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               className="bhin-focusable"
               data-action="rotate"
               data-key={row.id}
               onClick={() => setRotateTarget(row)}
             >
               {t("integrations.apiKeys.rotate")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               className="bhin-focusable"
+              icon={<IconDelete size={14} />}
               data-action="revoke"
               data-key={row.id}
               onClick={() => setRevokeTarget(row)}
             >
               {t("integrations.apiKeys.revoke")}
-            </button>
+            </Button>
           </span>
         ) : (
           <span className="muted">{EMPTY_TEXT}</span>
@@ -258,9 +262,10 @@ export function IntegrationApiKeysView() {
           href: item.href ?? undefined,
         }))}
         actions={
-          <button
-            type="button"
+          <Button
+            variant="primary"
             className="bhin-focusable"
+            icon={<IconAdd size={16} />}
             data-action="create-key"
             onClick={() => {
               resetForm();
@@ -269,7 +274,7 @@ export function IntegrationApiKeysView() {
             }}
           >
             {t("integrations.apiKeys.create")}
-          </button>
+          </Button>
         }
       />
 

@@ -394,19 +394,19 @@ function DashboardContent() {
         subtitle={t("workforce.common.moduleSubtitle")}
         actions={
           <>
-            <Link className="bhwi-focusable" href={workforceRoutes.safety}>
+            <Link className="bh-btn" data-variant="secondary" href={workforceRoutes.safety}>
               {t("workforce.common.nav.safety")}
             </Link>
-            <Link className="bhwi-focusable" href={workforceRoutes.access}>
+            <Link className="bh-btn" data-variant="secondary" href={workforceRoutes.access}>
               {t("workforce.siteAccess.title")}
             </Link>
-            <Link className="bhwi-focusable" href={workforceRoutes.analytics}>
+            <Link className="bh-btn" data-variant="secondary" href={workforceRoutes.analytics}>
               {t("workforce.common.nav.analytics")}
             </Link>
-            <Link className="bhwi-focusable" href={workforceRoutes.reports}>
+            <Link className="bh-btn" data-variant="secondary" href={workforceRoutes.reports}>
               {t("workforce.common.nav.reports")}
             </Link>
-            <Link className="bhwi-focusable" href={workforceRoutes.settings}>
+            <Link className="bh-btn" data-variant="secondary" href={workforceRoutes.settings}>
               {t("nav.settings")}
             </Link>
           </>

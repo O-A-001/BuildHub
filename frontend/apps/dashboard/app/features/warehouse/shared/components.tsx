@@ -6,6 +6,10 @@
 // ҲЕҶ иҷозат намесанҷанд (ба ҷуз `WarehouseGuard`, ки маҳз барои ҳамин аст) ва
 // ҳолати доменро нигоҳ намедоранд — ҳамон сарҳади Phase 5, ки ба як компонент
 // имкон медиҳад дар ҳамаи бахшҳои анбор бе тағйир кор кунад.
+//
+// Намуд — «рақам аввал»: миқдорҳо tabular ва дар рост, плейтҳои навъи ҳаракат,
+// сатҳи захира ҳамчун хати борик дар трекки фурӯрафта. Ранг ҳеҷ гоҳ ягона
+// ҳомили маъно нест (§28).
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -17,6 +21,21 @@ import type {
   SyntheticEvent,
 } from "react";
 import { useAuth } from "@buildhub/auth";
+import {
+  BH_TONES,
+  IconBack,
+  IconChevronLeft,
+  IconChevronRight,
+  IconError,
+  IconFilter,
+  IconInbox,
+  IconLock,
+  IconRefresh,
+  IconSearch,
+  IconWarning,
+  bhFont,
+  controlStyle as bhControlStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { isStaleVersionError, warehouseRequestId } from "./errors";
 import {
@@ -106,6 +125,7 @@ export function WarehouseEmptyState({
   style,
 }: WarehouseEmptyStateProps) {
   const { t } = useLocale();
+  useWarehouseSharedStyles();
 
   const resolvedTitle =
     title ?? t(variant === "noResults" ? "warehouse.common.noResults" : "warehouse.common.emptyTitle");
@@ -126,14 +146,28 @@ export function WarehouseEmptyState({
         ...style,
       }}
     >
-      <p style={{ margin: 0, fontSize: compact ? 14 : 16, fontWeight: 600, color: warehouseColors.text }}>
+      {compact ? null : (
+        <span className="bhw-empty-mark" aria-hidden="true">
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
+      <p
+        style={{
+          margin: 0,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
+          fontWeight: 600,
+          color: warehouseColors.text,
+        }}
+      >
         {resolvedTitle}
       </p>
-      <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-        {resolvedHint}
-      </p>
+      {resolvedHint === "" ? null : (
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
+          {resolvedHint}
+        </p>
+      )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -173,6 +207,7 @@ export interface WarehouseErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панели хато — хати 3px-и сурх дар чап; `request_id` дар `<code>` мемонад. */
 export function WarehouseErrorState({
   variant = "error",
   title,
@@ -188,20 +223,43 @@ export function WarehouseErrorState({
   style,
 }: WarehouseErrorStateProps) {
   const { t } = useLocale();
+  useWarehouseSharedStyles();
   const keys = ERROR_VARIANT_KEYS[variant];
+  const stripe = variant === "businessRule" ? BH_TONES.warning.dot : warehouseColors.danger;
 
   return (
     <div
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 6,
+        padding: compact ? "10px 14px" : "16px 18px",
+        border: `1px solid ${warehouseColors.border}`,
+        borderLeft: `3px solid ${stripe}`,
+        borderRadius: 8,
+        background: warehouseColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: warehouseColors.danger }}>
-        {title ?? t(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontWeight: 600,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
+          color: warehouseColors.text,
+        }}
+      >
+        <span style={{ color: stripe, display: "inline-flex", flex: "0 0 auto" }}>
+          {variant === "forbidden" ? <IconLock size={16} /> : <IconError size={16} />}
+        </span>
+        <span>{title ?? t(keys.title)}</span>
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -221,9 +279,16 @@ export function WarehouseErrorState({
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhw-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn bhw-focusable"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
+              <IconRefresh size={14} />
               {retryLabel ?? t("warehouse.common.retry")}
             </button>
           ) : null}
@@ -273,13 +338,16 @@ export function WarehouseField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: warehouseColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: warehouseColors.danger }}>
+            <span aria-hidden="true" style={{ color: warehouseColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("warehouse.common.required")}</span>
@@ -310,10 +378,7 @@ export function WarehouseField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function controlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? warehouseColors.danger : warehouseColors.borderStrong,
-  };
+  return bhControlStyle(invalid);
 }
 
 /** Оё компонент дар браузер зинда шуд (hydration тамом)? */
@@ -325,6 +390,143 @@ export function useHydrated(): boolean {
 
 export function hydratedAttribute(hydrated: boolean): "true" | "false" {
   return hydrated ? "true" : "false";
+}
+
+// =============================================================================
+// Тафсилот, бахш, KPI ва нишондиҳандаҳои миқдор
+// =============================================================================
+
+export interface WarehouseSectionProps {
+  title: string;
+  children: ReactNode;
+  /** Амалҳо дар рости сарлавҳа (истинод, тугмаи дуюмдараҷа). */
+  actions?: ReactNode;
+  subtitle?: string;
+  id?: string;
+  "aria-label"?: string;
+  style?: CSSProperties;
+}
+
+/** Панели бахш — ҳошияи 1px, радиуси 8, сарлавҳаи 15px/600 (h2). */
+export function WarehouseSection({
+  title,
+  children,
+  actions,
+  subtitle,
+  id,
+  style,
+  ...rest
+}: WarehouseSectionProps) {
+  useWarehouseSharedStyles();
+  return (
+    <section id={id} className="stack" style={{ ...panelStyle, gap: 12, ...style }} {...rest}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, lineHeight: 1.4 }}>{title}</h2>
+          {subtitle ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="row" style={{ gap: 8, flex: "0 0 auto" }}>
+            {actions}
+          </div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export interface WarehouseKpiProps {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: WarehouseTone;
+  /** Бо `href` корт истинод мешавад (обзор → бахш). */
+  href?: string;
+  style?: CSSProperties;
+}
+
+/** Корти рақам — хати 3px дар чап, тамғаи 12px болохат, қимати 28px tabular. */
+export function WarehouseKpi({ label, value, hint, tone, href, style }: WarehouseKpiProps) {
+  useWarehouseSharedStyles();
+  const stripe = tone ? BH_TONES[tone].dot : warehouseColors.accent;
+  const body = (
+    <>
+      <span className="bhw-kpi-label">{label}</span>
+      <span className="bhw-kpi-value">{value}</span>
+      {hint ? <span style={{ fontSize: 12, color: warehouseColors.textMuted }}>{hint}</span> : null}
+    </>
+  );
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="bhw-kpi bhw-focusable"
+        style={{ borderLeftColor: stripe, ...style }}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <div className="bhw-kpi" style={{ borderLeftColor: stripe, ...style }}>
+      {body}
+    </div>
+  );
+}
+
+export interface WarehouseQuantityProps {
+  /** Матни тайёр (`formatQuantity(...)`) — ин ҷо ҳеҷ ҳисоб нест. */
+  children: ReactNode;
+  /** Аломати самт — танҳо ранг; матн аллакай `-`/`+` дорад. */
+  sign?: "positive" | "negative";
+  strong?: boolean;
+  style?: CSSProperties;
+}
+
+/** Миқдор — рақамҳои tabular; ранг танҳо такрори аломати матн аст (§28). */
+export function WarehouseQuantity({ children, sign, strong = false, style }: WarehouseQuantityProps) {
+  useWarehouseSharedStyles();
+  return (
+    <span className="bhw-qty" data-sign={sign} style={{ fontWeight: strong ? 600 : undefined, ...style }}>
+      {children}
+    </span>
+  );
+}
+
+export interface WarehouseLevelBarProps {
+  /** Қисмати пур (0…1) — аз рақамҳои АЛЛАКАЙ мавҷуда; ҳеҷ ҳисоби доменӣ. */
+  ratio: number;
+  /** Матн барои screen reader, масалан «100 аз 120». */
+  valueText: string;
+  label: string;
+  tone?: WarehouseTone;
+  style?: CSSProperties;
+}
+
+/** Хати борики сатҳи захира дар трекки фурӯрафта; маъно аз `aria-valuetext`. */
+export function WarehouseLevelBar({ ratio, valueText, label, tone, style }: WarehouseLevelBarProps) {
+  useWarehouseSharedStyles();
+  const clamped = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 0;
+  return (
+    <span
+      className="bhw-level"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped * 100)}
+      aria-valuetext={valueText}
+      data-tone={tone}
+      style={style}
+    >
+      <span style={{ width: `${clamped * 100}%` }} />
+    </span>
+  );
 }
 
 // =============================================================================
@@ -350,7 +552,11 @@ export interface WarehousePageHeaderProps {
   style?: CSSProperties;
 }
 
-/** Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо. */
+/**
+ * Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо.
+ * Зинанизом: breadcrumb (12px) → бозгашт → унвон 24px/600 + плейтҳо → амалҳо
+ * дар рост → мета 12px; хати поёнии 1px.
+ */
 export function WarehousePageHeader({
   title,
   subtitle,
@@ -364,11 +570,12 @@ export function WarehousePageHeader({
   style,
 }: WarehousePageHeaderProps) {
   const { t } = useLocale();
+  useWarehouseSharedStyles();
 
   return (
     <header
       className="stack"
-      style={{ gap: 8, paddingBottom: 12, borderBottom: `1px solid ${warehouseColors.border}`, ...style }}
+      style={{ gap: 10, paddingBottom: 16, borderBottom: `1px solid ${warehouseColors.border}`, ...style }}
     >
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={t("warehouse.common.breadcrumbs")}>
@@ -377,6 +584,7 @@ export function WarehousePageHeader({
               listStyle: "none",
               display: "flex",
               flexWrap: "wrap",
+              alignItems: "center",
               gap: 6,
               margin: 0,
               padding: 0,
@@ -387,15 +595,31 @@ export function WarehousePageHeader({
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
-                    <Link href={item.href} className="bhw-focusable">
+                    <Link
+                      href={item.href}
+                      className="bhw-focusable"
+                      style={{ color: warehouseColors.textMuted }}
+                    >
                       {item.label}
                     </Link>
                   ) : (
-                    <span aria-current={last ? "page" : undefined}>{item.label}</span>
+                    <span
+                      aria-current={last ? "page" : undefined}
+                      style={last ? { color: warehouseColors.textStrong, fontWeight: 500 } : undefined}
+                    >
+                      {item.label}
+                    </span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: warehouseColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -404,35 +628,52 @@ export function WarehousePageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhw-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("warehouse.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhw-focusable"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, color: warehouseColors.textMuted }}
+          >
+            <IconBack size={16} />
+            <span>{backLabel ?? t("warehouse.common.back")}</span>
+          </Link>
+        </div>
       ) : null}
 
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
+        <div className="stack" style={{ gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+            <h1
+              id={titleId}
+              style={{
+                margin: 0,
+                fontSize: bhFont.size.pageTitle,
+                lineHeight: 1.25,
+                fontWeight: 600,
+                letterSpacing: "-0.01em",
+                overflowWrap: "anywhere",
+              }}
+            >
               {title}
             </h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted" style={{ margin: 0, fontSize: 14, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap", flex: "0 0 auto" }}>
             {actions}
           </div>
         ) : null}
       </div>
 
       {meta ? (
-        <div className="row" style={{ gap: 16, fontSize: 12, color: warehouseColors.textMuted, flexWrap: "wrap" }}>
+        <div className="row" style={{ gap: 14, fontSize: 12, color: warehouseColors.textMuted, flexWrap: "wrap" }}>
           {meta}
         </div>
       ) : null}
@@ -477,6 +718,7 @@ export function WarehouseFilters({
   style,
 }: WarehouseFiltersProps) {
   const { t } = useLocale();
+  useWarehouseSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `warehouse-filters-${generatedId}`;
 
@@ -497,31 +739,26 @@ export function WarehouseFilters({
 
       <details
         id={regionId}
+        className="bhw-filters"
         data-hydrated={hydratedAttribute(hydrated)}
         data-active-filters={activeCount}
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
-        style={{
-          border: `1px solid ${warehouseColors.border}`,
-          borderRadius: 10,
-          background: warehouseColors.surface,
-          padding: "8px 12px",
-        }}
       >
         <summary
           className="bhw-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <IconFilter size={16} />
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: WAREHOUSE_TONES.info.background,
-                color: WAREHOUSE_TONES.info.color,
-                borderColor: WAREHOUSE_TONES.info.border,
+                background: WAREHOUSE_TONES.accent.background,
+                color: WAREHOUSE_TONES.accent.color,
+                borderColor: WAREHOUSE_TONES.accent.border,
               }}
             >
               {activeText}
@@ -537,7 +774,9 @@ export function WarehouseFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
+                  className="bh-btn bhw-focusable"
+                  data-variant="ghost"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -613,7 +852,7 @@ export function WarehouseStatusBadge({
       {withDot ? (
         <span
           aria-hidden="true"
-          style={{ width: 8, height: 8, borderRadius: 999, background: palette.dot, flex: "0 0 auto" }}
+          style={{ width: 6, height: 6, borderRadius: 999, background: palette.dot, flex: "0 0 auto" }}
         />
       ) : null}
       <span>{text}</span>
@@ -648,25 +887,10 @@ export interface WarehouseTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${warehouseColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: warehouseColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${warehouseColors.borderStrong}`,
-};
-
 /**
  * Ҷадвали responsive дар контейнери scroll-дор; дар телефон ҳар сатр корт
  * мешавад ва ҳар ячейка нишонаи матнии худро аз `bhw-cell-label` мегирад.
+ * Сутунҳои `numeric` бо `data-numeric="1"` рост ва tabular мешаванд (CSS).
  */
 export function WarehouseTable<TRow>({
   columns,
@@ -684,22 +908,15 @@ export function WarehouseTable<TRow>({
   return (
     <div className="bhw-table-wrap" style={style}>
       <table className="bhw-table">
-        <caption
-          style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}
-        >
-          {caption}
-        </caption>
+        <caption style={srOnly}>{caption}</caption>
         <thead>
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                style={{
-                  ...headStyle,
-                  textAlign: column.numeric === true ? "right" : "left",
-                  width: column.width,
-                }}
+                data-numeric={column.numeric === true ? "1" : undefined}
+                style={{ width: column.width }}
               >
                 {column.header}
               </th>
@@ -711,7 +928,7 @@ export function WarehouseTable<TRow>({
             ? Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={`skeleton-${index}`}>
                   {columns.map((column) => (
-                    <td key={column.key} style={cellStyle}>
+                    <td key={column.key}>
                       <span className="bhw-cell-label" aria-hidden="true">
                         {column.header}
                       </span>
@@ -732,7 +949,7 @@ export function WarehouseTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={{ ...cellStyle, textAlign: column.numeric === true ? "right" : "left" }}
+                      data-numeric={column.numeric === true ? "1" : undefined}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhw-cell-label" aria-hidden="true">
@@ -746,7 +963,16 @@ export function WarehouseTable<TRow>({
         </tbody>
       </table>
       {loading && rows.length > 0 ? (
-        <p role="status" style={{ margin: "8px 0 0", fontSize: 12, color: warehouseColors.textMuted }}>
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            padding: "8px 12px",
+            fontSize: 12,
+            color: warehouseColors.textMuted,
+            borderTop: `1px solid ${warehouseColors.border}`,
+          }}
+        >
           {t("warehouse.common.loading")}
         </p>
       ) : null}
@@ -773,19 +999,11 @@ export function WarehousePagination({
   disabled = false,
 }: WarehousePaginationProps) {
   const { t } = useLocale();
+  useWarehouseSharedStyles();
   if (count === 0) return null;
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
-
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${warehouseColors.borderStrong}`,
-    background: warehouseColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
 
   return (
     <nav
@@ -796,33 +1014,40 @@ export function WarehousePagination({
         gap: 12,
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 12,
+        marginTop: 4,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: warehouseColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: warehouseColors.textMuted, fontVariantNumeric: "tabular-nums" }}>
         {`${t("warehouse.common.showing")}: ${from}–${to} ${t("warehouse.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button
           type="button"
-          className="bhw-focusable"
-          style={buttonStyle}
+          className="bh-btn bhw-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
+          <IconChevronLeft size={14} />
           {t("warehouse.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        <span
+          style={{ fontSize: 12, color: warehouseColors.textMuted, fontVariantNumeric: "tabular-nums" }}
+          aria-live="polite"
+        >
           {`${page} ${t("warehouse.common.of")} ${pageCount}`}
         </span>
         <button
           type="button"
-          className="bhw-focusable"
-          style={buttonStyle}
+          className="bh-btn bhw-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >
           {t("warehouse.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </div>
     </nav>
@@ -979,16 +1204,17 @@ export function WarehouseDialog({
         maxWidth: 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${warehouseColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: warehouseColors.surface,
         color: warehouseColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2
+          id={titleId}
+          style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600, lineHeight: 1.3 }}
+        >
           {title}
         </h2>
 
@@ -999,8 +1225,21 @@ export function WarehouseDialog({
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
-            {t("warehouse.common.irreversible")}
+          <p
+            className="error"
+            style={{
+              margin: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontWeight: 600,
+              padding: "8px 12px",
+              borderRadius: 6,
+              background: warehouseColors.dangerSoft,
+            }}
+          >
+            <IconWarning size={16} />
+            <span>{t("warehouse.common.irreversible")}</span>
           </p>
         ) : null}
 
@@ -1016,11 +1255,20 @@ export function WarehouseDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 6,
+            borderTop: `1px solid ${warehouseColors.border}`,
+          }}
+        >
           <button
             ref={cancelRef}
             type="button"
-            className="bhw-focusable"
+            className="bh-btn bhw-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -1029,15 +1277,11 @@ export function WarehouseDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn bhw-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? warehouseColors.danger : warehouseColors.accent,
-                borderColor: danger ? warehouseColors.danger : warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              aria-busy={pending || undefined}
             >
               {pending ? t("warehouse.common.saving") : (confirmLabel ?? t("warehouse.common.confirm"))}
             </button>
@@ -1148,10 +1392,7 @@ export function WarehouseVersionConflictDialog({
 
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("warehouse.errors.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          {t("warehouse.errors.requestId")}: <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 

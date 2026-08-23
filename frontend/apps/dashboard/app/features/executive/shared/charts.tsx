@@ -26,20 +26,30 @@
 // истифода мешавад.
 
 import type { CSSProperties, ReactNode } from "react";
+import { SERIES_COLORS as BH_SERIES_COLORS, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { ExecutiveTable, type ExecutiveColumn } from "./table";
-import { RISK_TONES, EXECUTIVE_TONES, executiveColors, type ExecutiveTone } from "./styles";
+import {
+  RISK_TONES,
+  EXECUTIVE_TONES,
+  executiveColors,
+  useExecutiveSharedStyles,
+  type ExecutiveTone,
+} from "./styles";
 import { EXECUTIVE_NAMESPACES } from "./constants";
 
 // =============================================================================
 // 0. Табдил ва миқёс
 // =============================================================================
 
-/** Рангҳои силсилаҳо — ҳар ченаки ҶУДО ранги ҶУДО дорад. */
-export const SERIES_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#7c3aed", "#dc2626"] as const;
+/**
+ * Рангҳои силсилаҳо — палитраи ягонаи маҳсулот (графит, норинҷӣ, пӯлод, мос,
+ * амбар, шифер): ҳар ченаки ҶУДО ранги ҶУДО дорад.
+ */
+export const SERIES_COLORS: readonly string[] = BH_SERIES_COLORS;
 
 export function seriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length] ?? SERIES_COLORS[0];
+  return SERIES_COLORS[index % SERIES_COLORS.length] ?? executiveColors.textStrong;
 }
 
 /**
@@ -91,7 +101,7 @@ export function ChartBar({ ratio, color, centered = false, height = 14 }: ChartB
         width: "100%",
         height,
         borderRadius: 3,
-        background: executiveColors.surfaceMuted,
+        background: executiveColors.surfaceSunken,
       }}
     >
       <rect x={x} y="0" width={width} height="14" fill={color} />
@@ -123,6 +133,7 @@ export interface ChartBarsProps {
  * ҳамсоя бо матн ҳаст, ва такрори он барои screen reader танҳо садо мебуд.
  */
 export function ChartBars({ rows, centered = false, style }: ChartBarsProps) {
+  useExecutiveSharedStyles();
   if (rows.length === 0) return null;
   return (
     <div aria-hidden="true" className="stack" style={{ gap: 6, ...style }}>
@@ -132,7 +143,15 @@ export function ChartBars({ rows, centered = false, style }: ChartBarsProps) {
             {row.label}
           </span>
           <ChartBar ratio={row.ratio} color={seriesColor(index)} centered={centered} />
-          <span style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>{row.value}</span>
+          <span
+            style={{
+              fontSize: 13,
+              fontVariantNumeric: "tabular-nums",
+              color: executiveColors.textStrong,
+            }}
+          >
+            {row.value}
+          </span>
         </div>
       ))}
     </div>
@@ -301,7 +320,7 @@ export function Sparkline({ values, color, height = 24, style }: SparklineProps)
       <polyline
         points={points}
         fill="none"
-        stroke={color ?? executiveColors.accent}
+        stroke={color ?? executiveColors.textStrong}
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -351,10 +370,11 @@ export function ChartWithTable<TRow>({
   hint,
   style,
 }: ChartWithTableProps<TRow>) {
+  useExecutiveSharedStyles();
   return (
     <div className="stack" data-chart-with-table="1" style={{ gap: 12, ...style }}>
       {title ? (
-        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{title}</h3>
+        <h3 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>{title}</h3>
       ) : null}
 
       {chart}
@@ -430,6 +450,7 @@ export interface RiskMatrixProps {
  */
 export function RiskMatrix({ cells, onSelect, selected, style }: RiskMatrixProps) {
   const { t } = useLocale();
+  useExecutiveSharedStyles();
 
   const lookup = new Map<string, RiskMatrixCell>();
   for (const cell of cells) lookup.set(`${cell.likelihood}|${cell.impact}`, cell);

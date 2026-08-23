@@ -86,8 +86,8 @@ export function ConstructionStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",

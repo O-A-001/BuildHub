@@ -21,10 +21,8 @@ import {
   WorkforceStatusBadge,
   controlStyle,
   isForbiddenError,
-  panelStyle,
   useWorkforceError,
   useWorkforceQuery,
-  workforceColors,
   workforceOperationsRoutes,
 } from "../../../../features/workforce/operations";
 
@@ -90,6 +88,9 @@ function CalendarContent() {
   }, [intlLocale]);
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
+  /** Танҳо нишонаи визуалии «имрӯз» — ҳеҷ мантиқ. */
+  const isToday = (day: number): boolean =>
+    year === now.getFullYear() && month === now.getMonth() && day === now.getDate();
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // 0 = душанбе
 
   const previousMonth = () => {
@@ -151,13 +152,13 @@ function CalendarContent() {
       </div>
 
       <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <button type="button" className="bhwo-focusable" onClick={previousMonth}>
+        <button type="button" className="bh-btn" data-variant="secondary" data-size="sm" onClick={previousMonth}>
           {t("workforce.common.previous")}
         </button>
         <span style={{ fontWeight: 700, fontSize: 16 }} aria-live="polite">
           {monthLabel}
         </span>
-        <button type="button" className="bhwo-focusable" onClick={nextMonth}>
+        <button type="button" className="bh-btn" data-variant="secondary" data-size="sm" onClick={nextMonth}>
           {t("workforce.common.next")}
         </button>
       </div>
@@ -178,13 +179,7 @@ function CalendarContent() {
             <div
               key={label}
               role="columnheader"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: workforceColors.textMuted,
-                textAlign: "center",
-                padding: 4,
-              }}
+              className="bhwo-weekday"
             >
               {label}
             </div>
@@ -199,20 +194,13 @@ function CalendarContent() {
               <div
                 key={day}
                 role="gridcell"
-                style={{
-                  ...panelStyle,
-                  padding: 6,
-                  minHeight: 64,
-                  display: "grid",
-                  gap: 4,
-                  alignContent: "start",
-                  // Ячейка бояд аз паҳнои контенти худ танг шуда тавонад:
-                  // бе ин grid-item `min-width: auto` мемонад ва нишони
-                  // дарозро ҳатмӣ мекунад (ниг. `badgeStyle`).
-                  minWidth: 0,
-                }}
+                // `.bhwo-calendar-cell` min-width: 0 медиҳад — бе он нишони дароз
+                // ячейкаро васеъ мекард (ниг. `badgeStyle`).
+                className="bhwo-calendar-cell"
+                data-today={isToday(day) ? "true" : undefined}
+                style={{ alignContent: "start" }}
               >
-                <span style={{ fontSize: 12, fontWeight: 700 }}>{day}</span>
+                <span className="bhwo-calendar-day">{day}</span>
                 {dayRows.slice(0, 3).map((row) => (
                   <WorkforceStatusBadge
                     key={row.id}

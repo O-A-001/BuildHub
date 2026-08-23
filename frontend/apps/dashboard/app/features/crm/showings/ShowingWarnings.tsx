@@ -36,7 +36,7 @@ export function ShowingWarnings({ warnings, onDismiss }: ShowingWarningsProps) {
         border: `1px solid ${BADGE_TONES.warning.border}`,
         background: BADGE_TONES.warning.background,
         color: BADGE_TONES.warning.color,
-        borderRadius: 10,
+        borderRadius: 8,
         padding: 12,
       }}
     >

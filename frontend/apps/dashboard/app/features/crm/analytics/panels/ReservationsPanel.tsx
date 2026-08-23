@@ -173,13 +173,13 @@ export function ReservationsPanel({ filters }: { filters: AnalyticsFiltersState 
               rowKey={(row) => row.key}
               footer={
                 <tr>
-                  <th scope="row" style={{ textAlign: "start", padding: "6px 8px" }}>
+                  <th scope="row" style={{ textAlign: "start" }}>
                     {t("crm.analytics.total")}
                   </th>
-                  <td style={{ textAlign: "end", padding: "6px 8px", fontWeight: 700 }}>
+                  <td data-numeric="1" style={{ textAlign: "end", fontWeight: 700 }}>
                     <CountValue value={endedTotal} />
                   </td>
-                  <td style={{ textAlign: "end", padding: "6px 8px" }}>
+                  <td data-numeric="1" style={{ textAlign: "end" }}>
                     {endedTotal > 0 ? formatPercent("100.00", locale, 2) : <NoValue />}
                   </td>
                 </tr>

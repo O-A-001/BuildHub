@@ -12,6 +12,7 @@ import type {
   ReactNode,
   SyntheticEvent,
 } from "react";
+import { monoStyle } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { srOnly, useWorkforceSharedStyles, workforceColors } from "./styles";
 import { isStaleVersionError, workforceRequestId } from "./errors";
@@ -142,7 +143,7 @@ export function WorkforceDialog({
   const dialog = (
     <dialog
       ref={dialogRef}
-      className="bhw-dialog"
+      className="bhwf-dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={message ? messageId : undefined}
@@ -158,16 +159,14 @@ export function WorkforceDialog({
         maxWidth: 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${workforceColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: workforceColors.surface,
         color: workforceColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>
           {title}
         </h2>
 
@@ -195,11 +194,12 @@ export function WorkforceDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, paddingTop: 4 }}>
           <button
             ref={cancelRef}
             type="button"
-            className="bhw-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -208,15 +208,10 @@ export function WorkforceDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? workforceColors.danger : workforceColors.accent,
-                borderColor: danger ? workforceColors.danger : workforceColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {pending
                 ? t("workforce.common.saving")
@@ -337,7 +332,7 @@ export function WorkforceVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("workforce.common.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+          <span style={monoStyle}>
             {requestId}
           </span>
         </p>

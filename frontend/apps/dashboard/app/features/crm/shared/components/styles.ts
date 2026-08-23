@@ -2,68 +2,53 @@
 
 // Токенҳои услуб ва CSS-и муштараки компонентҳои презентатсионии CRM.
 //
-// ЧАРО ИН ФАЙЛ ҲАСТ. Лоиҳа CSS-in-JS-и оддӣ (объекти `style`) ва синфҳои
-// ҷаҳонии `globals.css` истифода мебарад. Ду чиз бо `style`-и inline имконнопазир
-// аст: media query (табдили ҷадвал ба корт дар мобилӣ) ва псевдоэлемент
-// (`dialog::backdrop`). Барои ҳамин ин ҷо як варақаи ХУРДи CSS ҳаст, ки як
-// маротиба ба `document.head` ворид мешавад — ниг. `useCrmSharedStyles`.
+// Ранг, оҳанг, радиус ва объектҳои style аз `@buildhub/ui` МЕОЯНД — ин файл
+// танҳо номҳои худи модулро нигоҳ медорад (`crmColors`, `BADGE_TONES`,
+// `badgeStyle`, …), то садҳо файли воридкунанда бетағйир монанд, ва
+// харитаҳои «коди ҳолат → оҳанг»-ро, ки танҳо ба ҳамин домен тааллуқ доранд.
+// Префикси синфҳо `crm-` мемонад.
 //
-// ҚОИДА: ҳеҷ ранг аз коди backend ҳисоб намешавад. Ранг ҳамеша аз харитаи
-// токен меояд (`BADGE_TONES`), ва харитаи «код -> оҳанг» танҳо ПЕШФАРЗ аст —
-// ҳар компонент метавонад `tone`-и ошкоро гирад.
+// ҚОИДА (§28): ҳеҷ ранг аз коди backend ҳисоб намешавад. Ранг ҳамеша аз
+// харитаи токен меояд ва харитаи «код -> оҳанг» танҳо ПЕШФАРЗ аст — ҳар
+// компонент метавонад `tone`-и ошкоро гирад. Коди ношинос -> `"neutral"`,
+// яъне ҳолати нави backend ҳеҷ гоҳ саҳифаро намешиканад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  bhColors,
+  bhFont,
+  bhMotion,
+  bhRadius,
+  bhToneFromMap,
+  moduleCss,
+  useBhUiStyles,
+  useInjectedStyles,
+  badgeStyle as bhBadgeStyle,
+  checkboxStyle as bhCheckboxStyle,
+  panelStyle as bhPanelStyle,
+  srOnly as bhSrOnly,
+  type BhTone,
+  type BhToneStyle,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const crmColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  overlay: "rgba(15,23,42,0.45)",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `@buildhub/ui`) ---------------------------
+export const crmColors = { ...bhColors } as const;
 
 // --- оҳангҳои нишона (badge) -------------------------------------------------
 /** Оҳанги визуалӣ; ҳеҷ маънои доменӣ надорад — танҳо ранг. */
-export type BadgeTone =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger"
-  | "accent"
-  | "muted";
+export type BadgeTone = BhTone;
 
-export interface BadgeToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  /** Ранги нуқтаи пуршуда (timeline, нишондиҳандаи афзалият). */
-  dot: string;
-}
+export type BadgeToneStyle = BhToneStyle;
 
-export const BADGE_TONES: Readonly<Record<BadgeTone, BadgeToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-  accent: { background: "#ede9fe", color: "#5b21b6", border: "#ddd6fe", dot: "#7c3aed" },
-  muted: { background: "#f8fafc", color: "#64748b", border: "#e5e7eb", dot: "#94a3b8" },
-};
+export const BADGE_TONES: Readonly<Record<BadgeTone, BadgeToneStyle>> = BH_TONES;
 
 /**
  * Оҳанги ПЕШФАРЗ барои кодҳои ҳолати backend.
  *
  * Ин рӯйхати enum НЕСТ ва ҳеҷ мантиқи доменӣ надорад: он танҳо мегӯяд, ки
- * фалон код бо кадом ранг зеботар аст. Коди ношинос -> `"neutral"`, яъне
- * ҳолати нави backend ҳеҷ гоҳ саҳифаро намешиканад. Агар домен ранги дигар
- * хоҳад, `tone`-и ошкороро ба `CrmStatusBadge` медиҳад.
+ * фалон код бо кадом ранг хонотар аст. Агар домен ранги дигар хоҳад,
+ * `tone`-и ошкороро ба `CrmStatusBadge` медиҳад.
  */
 export const STATUS_TONES: Readonly<Record<string, BadgeTone>> = {
   // lead
@@ -136,108 +121,69 @@ export function toneFromMap(
   code: string | null | undefined,
   fallback: BadgeTone = "neutral"
 ): BadgeTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 // --- объектҳои style-и такроршаванда -----------------------------------------
 /** Матн танҳо барои screen reader (визуалӣ пинҳон, аз a11y tree НЕ). */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
-/**
- * `globals.css` ба ҲАМАИ `input` бари 100% медиҳад — checkbox бе ин барқарорсозӣ
- * тамоми сатрро мегирад.
- */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: crmColors.accent,
-};
+/** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+/** Плейти ҳолат — росткунҷа бо радиуси 4, на pill. Матн ҳамеша ҳаст. */
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${crmColors.border}`,
-  borderRadius: 12,
-  background: crmColors.surface,
-  padding: 20,
-};
+/** Панел — ҳошияи 1px, радиуси 8, бе соя. */
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 export const CRM_STYLE_ELEMENT_ID = "crm-shared-styles";
 
 /**
- * CSS-и муштарак. Танҳо он чизе ин ҷост, ки бо `style`-и inline имконнопазир
- * аст: media query, keyframes ва `::backdrop`.
- *
- * Ҷадвал дар экрани танг ба корт табдил меёбад: `thead` пинҳон мешавад ва ҳар
- * `td` сарлавҳаи худро аз `<span class="crm-cell-label">` мегирад (матн аз
- * i18n меояд ва дар DOM ҳаст — на аз `content: attr()`, ки screen reader-ҳо
- * онро ноустувор мехонанд).
+ * CSS-и муштарак: қоидаҳои умумӣ (ҷадвал → корт дар ≤720px, скелет, диалог,
+ * фокус, grid, меню) аз `moduleCss("crm")` меоянд; ин ҷо танҳо қоидаҳои хоси
+ * CRM — лентаи рӯйдодҳо бо хати графитӣ, tab-ҳои истинодӣ, зерменюи бахш,
+ * тахтаи қубур ва ҷузъиёти хурде, ки бо `style`-и inline имконнопазиранд
+ * (`:hover`, `:last-child`, `::before`).
  */
-export const CRM_SHARED_CSS = `
-.crm-table-wrap { overflow-x: auto; }
-.crm-table { width: 100%; border-collapse: collapse; }
-.crm-table th, .crm-table td { vertical-align: top; }
-.crm-table th { white-space: nowrap; }
-.crm-cell-label { display: none; }
-.crm-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: crm-pulse 1.4s ease-in-out infinite; }
-@keyframes crm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .crm-skeleton { animation: none; } }
-.crm-focusable:focus-visible, .crm-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.crm-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.crm-menu-item:hover:not(:disabled) { background: #f1f5f9; }
+export const CRM_SHARED_CSS = `${moduleCss("crm")}
+/* --- танҳо қоидаҳои хоси CRM — бо токенҳо -------------------------------- */
+.crm-table tfoot td, .crm-table tfoot th { background: ${bhColors.surfaceMuted}; border-top: 1px solid ${bhColors.border}; border-bottom: 0; font-weight: 600; }
+.crm-table caption { text-align: left; caption-side: top; padding: 8px 12px; font-size: 12px; color: ${bhColors.textMuted}; }
+.crm-table tbody th[scope="row"] { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: normal; color: ${bhColors.text}; background: transparent; }
+.crm-table tbody tr:hover th[scope="row"] { background: ${bhColors.surfaceMuted}; }
 .crm-timeline-item:last-child .crm-timeline-line { display: none; }
-@media (max-width: 720px) {
-  .crm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .crm-table, .crm-table tbody, .crm-table tr, .crm-table td { display: block; width: 100%; }
-  .crm-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .crm-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .crm-table tr td:last-child { border-bottom: 0; }
-  .crm-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-  .crm-cell-value { text-align: right; }
-  .crm-col-hide-mobile { display: none; }
-}
+.crm-timeline-day[data-today="true"] > h3 { color: ${bhColors.accentText}; }
+.crm-timeline-day[data-today="true"] > h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: ${bhColors.accent}; border-radius: 2px; vertical-align: 0; }
+a.crm-tab { display: inline-flex; align-items: center; text-decoration: none; }
+a.crm-tab:hover { text-decoration: none; }
+.crm-menu-item[aria-disabled="true"]:hover { background: transparent; }
+.crm-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: ${bhColors.textSubtle}; pointer-events: none; display: inline-flex; }
+.crm-filters > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; font-weight: 600; color: ${bhColors.textStrong}; }
+.crm-filters > summary > svg { color: ${bhColors.textMuted}; flex: 0 0 auto; }
+.crm-filters[open] > summary { border-bottom: 1px solid ${bhColors.border}; padding-bottom: 8px; }
+.crm-subnav-link { display: flex; align-items: center; min-height: 34px; padding: 6px 10px 6px 13px; border-radius: ${bhRadius.md}px; color: ${bhColors.textStrong}; font-size: 13px; font-weight: 500; text-decoration: none; transition: background-color ${bhMotion.fast} ${bhMotion.ease}, color ${bhMotion.fast} ${bhMotion.ease}; }
+.crm-subnav-link:hover { background: ${bhColors.surfaceMuted}; color: ${bhColors.text}; text-decoration: none; }
+.crm-subnav-link[aria-current="page"] { background: ${bhColors.surfaceMuted}; color: ${bhColors.text}; font-weight: 600; box-shadow: inset 3px 0 0 0 ${bhColors.accent}; }
+.crm-kanban-column { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: ${bhRadius.lg}px; border: 1px solid ${bhColors.border}; background: ${bhColors.surfaceSunken}; transition: border-color ${bhMotion.fast} ${bhMotion.ease}, background-color ${bhMotion.fast} ${bhMotion.ease}; }
+.crm-kanban-column[data-active="true"] { border-color: ${bhColors.accent}; background: ${bhColors.accentSoft}; }
+.crm-kanban-card { display: grid; gap: 6px; padding: 10px 12px; border-radius: ${bhRadius.lg}px; border: 1px solid ${bhColors.border}; background: ${bhColors.surface}; transition: border-color ${bhMotion.fast} ${bhMotion.ease}, box-shadow ${bhMotion.fast} ${bhMotion.ease}; }
+.crm-kanban-card:hover { border-color: ${bhColors.borderStrong}; }
+.crm-kanban-card[data-grabbed="true"] { border-color: ${bhColors.accent}; box-shadow: 0 0 0 2px ${bhColors.accent}; }
+.crm-meter { display: block; height: 6px; border-radius: ${bhRadius.xs}px; background: ${bhColors.surfaceSunken}; overflow: hidden; }
+.crm-meter > span { display: block; height: 100%; background: ${bhColors.accent}; }
+.crm-mono { font-family: ${bhFont.mono}; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .crm-subnav-link, .crm-kanban-column, .crm-kanban-card { transition: none; } }
 `;
 
 /**
- * Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад.
+ * Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад (идемпотент).
  *
- * ЧАРО ҳамин тавр, на `<style>` дар дарахти React: як саҳифа метавонад чанд
- * ҷадвал ва чанд диалог дошта бошад, ва ҳар яке нусхаи худи CSS-ро эҷод
- * мекард. Ин ҷо санҷиши `getElementById` такрорро комилан бартараф мекунад.
- * Элемент нест карда намешавад — CSS статикӣ аст ва ҳаҷмаш ночиз.
+ * Тугмаҳои `bh-btn` аз `@buildhub/ui` меоянд — CSS-и онҳо низ бояд дар саҳифа
+ * бошад, ҳатто агар shell-и layout онро ҳанӯз ворид накарда бошад (масалан,
+ * дар тест).
  */
 export function useCrmSharedStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(CRM_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = CRM_STYLE_ELEMENT_ID;
-    element.textContent = CRM_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useBhUiStyles();
+  useInjectedStyles(CRM_STYLE_ELEMENT_ID, CRM_SHARED_CSS);
 }

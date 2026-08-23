@@ -12,6 +12,7 @@ import type {
   ReactNode,
   SyntheticEvent,
 } from "react";
+import { IconWarning, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { procurementColors, srOnly, useProcurementSharedStyles } from "./styles";
 import { isStaleVersionError, procurementRequestId } from "./errors";
@@ -158,16 +159,17 @@ export function ProcurementDialog({
         maxWidth: 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${procurementColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: procurementColors.surface,
         color: procurementColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2
+          id={titleId}
+          style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600, lineHeight: 1.3 }}
+        >
           {title}
         </h2>
 
@@ -178,8 +180,21 @@ export function ProcurementDialog({
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
-            {t("procurement.common.irreversible")}
+          <p
+            className="error"
+            style={{
+              margin: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontWeight: 600,
+              padding: "8px 12px",
+              borderRadius: 6,
+              background: procurementColors.dangerSoft,
+            }}
+          >
+            <IconWarning size={16} />
+            <span>{t("procurement.common.irreversible")}</span>
           </p>
         ) : null}
 
@@ -195,11 +210,20 @@ export function ProcurementDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 6,
+            borderTop: `1px solid ${procurementColors.border}`,
+          }}
+        >
           <button
             ref={cancelRef}
             type="button"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -208,15 +232,11 @@ export function ProcurementDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhp-focusable"
+              className="bh-btn bhp-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? procurementColors.danger : procurementColors.accent,
-                borderColor: danger ? procurementColors.danger : procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              aria-busy={pending || undefined}
             >
               {pending
                 ? t("procurement.common.saving")
@@ -337,9 +357,7 @@ export function ProcurementVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("procurement.errors.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 

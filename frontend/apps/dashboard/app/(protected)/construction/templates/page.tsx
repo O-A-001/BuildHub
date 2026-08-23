@@ -20,6 +20,7 @@ import { useAuth } from "@buildhub/auth";
 import { PermissionGate } from "@buildhub/permissions";
 import type { WbsTemplate, WbsTemplateApplyResult } from "@buildhub/types/src/construction";
 import { WBS_TEMPLATE_SCOPES } from "@buildhub/types/src/construction";
+import { IconForward } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   ConstructionDialog,
@@ -45,17 +46,6 @@ import {
   useTemplateDetail,
   useTemplateList,
 } from "../../../features/construction/plan";
-
-const cellStyle = {
-  padding: "8px 10px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-} as const;
-const headStyle = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
-} as const;
 
 interface ApplyDraft {
   project: string;
@@ -234,22 +224,22 @@ function TemplatesBody() {
           <table className="bhc-table" aria-label={t("construction.wbs.template.title")}>
             <thead>
               <tr>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.template.field.code")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.template.field.name")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.template.field.scope")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.template.field.nodeCount")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.template.field.version")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.common.actions")}
                 </th>
               </tr>
@@ -257,7 +247,7 @@ function TemplatesBody() {
             <tbody>
               {list.items.map((template) => (
                 <tr key={template.id} data-template-id={template.id}>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.wbs.template.field.code")}
                     </span>
@@ -279,36 +269,38 @@ function TemplatesBody() {
                       )}
                     </span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.wbs.template.field.name")}
                     </span>
                     <span>{template.name}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.wbs.template.field.scope")}
                     </span>
                     <span>{t(`construction.templateScope.${template.scope}`)}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.wbs.template.field.nodeCount")}
                     </span>
                     <span>{template.node_count}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">
                       {t("construction.wbs.template.field.version")}
                     </span>
                     <span>{template.version}</span>
                   </td>
-                  <td style={cellStyle}>
+                  <td>
                     <span className="bhc-cell-label">{t("construction.common.actions")}</span>
                     {canApply ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="secondary"
+                        data-size="sm"
                         disabled={mutation.loading}
                         onClick={() => {
                           mutation.reset();
@@ -333,10 +325,19 @@ function TemplatesBody() {
       {result !== null ? (
         <section
           className="stack"
-          style={{ gap: 8, padding: 16, border: `1px solid ${constructionColors.border}`, borderRadius: 12 }}
+          style={{
+            gap: 8,
+            padding: "16px 18px",
+            border: `1px solid ${constructionColors.border}`,
+            borderLeft: `3px solid ${constructionColors.positive}`,
+            borderRadius: 8,
+            background: constructionColors.surface,
+          }}
           aria-live="polite"
         >
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("construction.wbs.template.applyTitle")}</h2>
+          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+            {t("construction.wbs.template.applyTitle")}
+          </h2>
           <p className="muted" style={{ margin: 0 }}>
             {result.dry_run
               ? t("construction.wbs.template.dryRunNotice")
@@ -360,8 +361,10 @@ function TemplatesBody() {
               </p>
               <ul style={{ margin: 0, paddingInlineStart: 20 }}>
                 {renamedEntries.map(([from, to]) => (
-                  <li key={from}>
-                    {from} → {to}
+                  <li key={from} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <code>{from}</code>
+                    <IconForward size={14} />
+                    <code>{to}</code>
                   </li>
                 ))}
               </ul>

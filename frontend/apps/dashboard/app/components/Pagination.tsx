@@ -4,12 +4,14 @@
 //
 // * ҳамаи матнҳо аз i18n мегиранд (`useT`);
 // * тугмаҳои ғайрифаъол воқеан `disabled` мешаванд (на танҳо хира);
-// * саҳифаи ҷорӣ бо `aria-current="page"` нишон дода мешавад;
+// * саҳифаи ҷорӣ бо `aria-current="page"` нишон дода мешавад — ва бо шакл:
+//   плейти графитӣ бо матни сафед, на танҳо бо ранг (§28);
 // * хулосаи «аз ... то ... аз ...» `aria-live="polite"` дорад, то screen reader
 //   баъди тағйири саҳифа онро эълон кунад.
 
 import { useId, useMemo } from "react";
 import { formatDecimal } from "@buildhub/i18n";
+import { IconChevronLeft, IconChevronRight, bhColors, useBhUiStyles } from "@buildhub/ui";
 import { useT } from "./i18nExtra";
 
 export const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 25, 50, 100];
@@ -53,6 +55,7 @@ export default function Pagination({
   pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   disabled = false,
 }: PaginationProps) {
+  useBhUiStyles();
   const { t, locale } = useT();
   const selectId = useId();
 
@@ -65,39 +68,56 @@ export default function Pagination({
   const num = (value: number) => formatDecimal(locale, String(value), 0);
 
   return (
-    <nav className="row" aria-label={t("pagination.label")} style={{ justifyContent: "space-between" }}>
-      <p className="muted" aria-live="polite" style={{ margin: 0 }}>
+    <nav
+      aria-label={t("pagination.label")}
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "8px 16px",
+      }}
+    >
+      <p className="muted" aria-live="polite" style={{ margin: 0, fontSize: 12 }}>
         {t("common.showing")}: {num(from)}–{num(to)} {t("common.of")} {num(count)}
       </p>
 
-      <div className="row" style={{ gap: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
         <button
           type="button"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           onClick={() => onPageChange(current - 1)}
           disabled={disabled || current <= 1}
           aria-label={t("common.previous")}
         >
+          <IconChevronLeft size={14} />
           {t("common.previous")}
         </button>
 
         {items.map((item) =>
           item.kind === "gap" ? (
-            <span key={item.key} className="muted" aria-hidden="true">
+            <span
+              key={item.key}
+              className="muted"
+              aria-hidden="true"
+              style={{ padding: "0 4px", fontSize: 12 }}
+            >
               …
             </span>
           ) : (
             <button
               key={item.value}
               type="button"
+              className="bh-btn"
+              data-variant={item.value === current ? "dark" : "ghost"}
+              data-size="sm"
               onClick={() => onPageChange(item.value)}
               disabled={disabled}
               aria-current={item.value === current ? "page" : undefined}
               aria-label={`${t("common.page")} ${num(item.value)}`}
-              style={
-                item.value === current
-                  ? { fontWeight: 700, borderColor: "#2563eb", color: "#2563eb" }
-                  : undefined
-              }
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {num(item.value)}
             </button>
@@ -106,17 +126,21 @@ export default function Pagination({
 
         <button
           type="button"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           onClick={() => onPageChange(current + 1)}
           disabled={disabled || current >= totalPages}
           aria-label={t("common.next")}
         >
           {t("common.next")}
+          <IconChevronRight size={14} />
         </button>
       </div>
 
       {onPageSizeChange && (
-        <div className="row" style={{ gap: 6 }}>
-          <label htmlFor={selectId} className="muted">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <label htmlFor={selectId} style={{ fontSize: 12, color: bhColors.textMuted }}>
             {t("pagination.pageSize")}
           </label>
           <select
@@ -124,7 +148,7 @@ export default function Pagination({
             value={String(pageSize)}
             disabled={disabled}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            style={{ maxWidth: 90 }}
+            style={{ width: "auto", minWidth: 76 }}
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>

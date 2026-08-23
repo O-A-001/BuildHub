@@ -15,8 +15,9 @@
 // ҳар `td` ҲАТМАН нишонаи матнӣ дорад, вагарна дар телефон рақами беном мемонад.
 
 import type { CSSProperties, ReactNode } from "react";
+import { IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { ConstructionSkeleton, constructionColors } from "../../shared";
+import { ConstructionSkeleton, constructionColors, useConstructionSharedStyles } from "../../shared";
 
 export interface QualityColumn<TRow> {
   key: string;
@@ -43,22 +44,6 @@ export interface QualityTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: constructionColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${constructionColors.borderStrong}`,
-};
-
 export function QualityTable<TRow>({
   columns,
   rows,
@@ -70,6 +55,7 @@ export function QualityTable<TRow>({
   style,
 }: QualityTableProps<TRow>) {
   const { t } = useLocale();
+  useConstructionSharedStyles();
 
   return (
     <div className="bhc-table-wrap" style={style}>
@@ -92,11 +78,8 @@ export function QualityTable<TRow>({
               <th
                 key={column.key}
                 scope="col"
-                style={{
-                  ...headStyle,
-                  textAlign: column.numeric === true ? "right" : "left",
-                  width: column.width,
-                }}
+                data-numeric={column.numeric === true ? "1" : undefined}
+                style={{ width: column.width }}
               >
                 {column.header}
               </th>
@@ -108,7 +91,7 @@ export function QualityTable<TRow>({
             ? Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={`skeleton-${index}`}>
                   {columns.map((column) => (
-                    <td key={column.key} style={cellStyle}>
+                    <td key={column.key}>
                       <span className="bhc-cell-label" aria-hidden="true">
                         {column.header}
                       </span>
@@ -129,12 +112,9 @@ export function QualityTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={{
-                        ...cellStyle,
-                        textAlign: column.numeric === true ? "right" : "left",
-                      }}
-                      // Сутуни «танҳо-десктоп»: `QUALITY_CSS` онро дар экрани
-                      // танг пинҳон мекунад — ниг. `styles.ts`.
+                      data-numeric={column.numeric === true ? "1" : undefined}
+                      // Сутуни «танҳо-десктоп»: `moduleCss` онро дар экрани
+                      // танг пинҳон мекунад — ниг. `shared/styles.ts`.
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       {/* Нишонаи матнӣ танҳо дар реҷаи корт намоён мешавад. */}
@@ -149,7 +129,16 @@ export function QualityTable<TRow>({
         </tbody>
       </table>
       {loading && rows.length > 0 ? (
-        <p role="status" style={{ margin: "8px 0 0", fontSize: 12, color: constructionColors.textMuted }}>
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            padding: "8px 12px",
+            fontSize: 12,
+            color: constructionColors.textMuted,
+            borderTop: `1px solid ${constructionColors.border}`,
+          }}
+        >
           {t("construction.common.loading")}
         </p>
       ) : null}
@@ -187,15 +176,6 @@ export function QualityPagination({
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
 
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${constructionColors.borderStrong}`,
-    background: constructionColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
-
   return (
     <nav
       aria-label={t("construction.common.page")}
@@ -208,32 +188,36 @@ export function QualityPagination({
         marginTop: 12,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: constructionColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: constructionColors.textMuted }}>
         {`${t("construction.common.showing")}: ${from}–${to} ${t("construction.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button
           type="button"
-          className="bhc-focusable"
-          style={buttonStyle}
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
+          <IconChevronLeft size={14} />
           {t("construction.common.previous")}
         </button>
         {/* Ҳолати ҷорӣ ҳамчун МАТН — `aria-current` дар тугмаи ғайрифаъол
             барои screen reader кофӣ нест. */}
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        <span style={{ fontSize: 12, color: constructionColors.textMuted }} aria-live="polite">
           {`${page} ${t("construction.common.of")} ${pageCount}`}
         </span>
         <button
           type="button"
-          className="bhc-focusable"
-          style={buttonStyle}
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >
           {t("construction.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </div>
     </nav>

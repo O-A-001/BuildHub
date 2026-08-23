@@ -144,15 +144,23 @@ export function CrmTimeline({
 
   return frame(
     <>
-      <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 16 }}>
+      <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 18 }}>
         {days.map((day) => (
-          <li key={day.key}>
+          <li
+            key={day.key}
+            className="crm-timeline-day"
+            // Рӯзи ҶОРӢ аломати норинҷӣ мегирад (ниг. CSS-и муштарак): «ҳозир»
+            // дар лента як нуқтаи ягона аст. Матни «Имрӯз» ҳамроҳ меояд — ранг
+            // ягона ҳомили маъно нест.
+            data-today={localDayOffset(day.iso, now ?? Date.now()) === 0 ? "true" : undefined}
+          >
             <h3
               style={{
-                margin: "0 0 8px",
-                fontSize: 12,
+                margin: "0 0 10px",
+                fontSize: 11,
+                fontWeight: 600,
                 textTransform: "uppercase",
-                letterSpacing: "0.04em",
+                letterSpacing: "0.06em",
                 color: crmColors.textMuted,
               }}
             >
@@ -176,35 +184,37 @@ export function CrmTimeline({
                   >
                     <div
                       aria-hidden="true"
-                      style={{ display: "flex", flexDirection: "column", alignItems: "center" }}
+                      style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 12 }}
                     >
                       <span
                         style={{
-                          width: 12,
-                          height: 12,
+                          width: 10,
+                          height: 10,
                           borderRadius: 999,
                           marginTop: 5,
                           background: palette.dot,
+                          boxShadow: `0 0 0 2px ${crmColors.surface}`,
                           flex: "0 0 auto",
                         }}
                       />
+                      {/* Хати графитӣ — як хати борики дақиқ, на хати хираи ороишӣ. */}
                       <span
                         className="crm-timeline-line"
-                        style={{ flex: 1, width: 2, background: crmColors.border, marginTop: 4 }}
+                        style={{ flex: 1, width: 1, background: crmColors.textStrong, marginTop: 4 }}
                       />
                     </div>
 
-                    <div className="stack" style={{ gap: 2, paddingBottom: 14, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontWeight: 600 }}>
+                    <div className="stack" style={{ gap: 2, paddingBottom: 16, minWidth: 0 }}>
+                      <p style={{ margin: 0, fontWeight: 600, color: crmColors.text }}>
                         {href ? (
-                          <Link href={href} className="crm-focusable">
+                          <Link href={href} className="crm-focusable" style={{ color: crmColors.text }}>
                             {title}
                           </Link>
                         ) : (
                           title
                         )}
                       </p>
-                      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                      <p style={{ margin: 0, fontSize: 12, color: crmColors.textMuted }}>
                         <span>{subjectLabel}</span>
                         {" · "}
                         <span>{event.actor?.display_name ?? t("crm.timeline.actorSystem")}</span>
@@ -212,7 +222,7 @@ export function CrmTimeline({
                         <CrmDateTime value={event.occurred_at} mode="relative" now={now} />
                       </p>
                       {showSummary ? (
-                        <p style={{ margin: 0, fontSize: 13 }}>{event.summary}</p>
+                        <p style={{ margin: 0, fontSize: 13, color: crmColors.textStrong }}>{event.summary}</p>
                       ) : null}
                     </div>
                   </li>
@@ -227,9 +237,12 @@ export function CrmTimeline({
         <div className="row">
           <button
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
+            data-size="sm"
             onClick={onLoadMore}
             disabled={loadingMore}
+            aria-busy={loadingMore || undefined}
           >
             {loadingMore ? t("crm.common.loadingMore") : t("crm.timeline.loadMore")}
           </button>

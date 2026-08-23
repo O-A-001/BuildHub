@@ -196,7 +196,8 @@ export function DocumentWorkflow({ document: row, onChanged }: DocumentWorkflowP
         <button
           key={kind}
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           data-action={kind}
           onClick={() => {
             close();

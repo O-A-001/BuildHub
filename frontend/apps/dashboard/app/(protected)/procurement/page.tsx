@@ -5,6 +5,16 @@
 
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import {
+  IconChecklist,
+  IconChevronRight,
+  IconCrm,
+  IconDelivery,
+  IconDocuments,
+  IconExecutive,
+  IconInvoice,
+  IconSend,
+} from "@buildhub/ui";
 import type { Paginated } from "@buildhub/types";
 import type { PurchaseOrder, PurchaseRequest } from "@buildhub/types/src/procurement";
 import { useLocale } from "../../locale";
@@ -15,8 +25,8 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
-  panelStyle,
   procurementRoutes,
   shortId,
   useProcurementError,
@@ -53,19 +63,41 @@ function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void 
   );
 }
 
+/** Плиткаҳои бахшҳо — бо тартиби ҷараён: дархост → RFQ → фармоиш → таҳвил. */
 function SectionLinks() {
   const { t } = useLocale();
   const links = [
-    { href: procurementRoutes.suppliers, label: t("procurement.suppliers.title") },
+    {
+      href: procurementRoutes.requests,
+      label: t("procurement.requests.title"),
+      icon: <IconChecklist size={18} />,
+    },
+    { href: procurementRoutes.rfqs, label: t("procurement.rfq.title"), icon: <IconSend size={18} /> },
+    {
+      href: procurementRoutes.orders,
+      label: t("procurement.orders.title"),
+      icon: <IconInvoice size={18} />,
+    },
+    {
+      href: procurementRoutes.deliveries,
+      label: t("procurement.deliveries.title"),
+      icon: <IconDelivery size={18} />,
+    },
+    {
+      href: procurementRoutes.suppliers,
+      label: t("procurement.suppliers.title"),
+      icon: <IconCrm size={18} />,
+    },
     {
       href: procurementRoutes.supplierContracts,
       label: t("procurement.suppliers.contracts.title"),
+      icon: <IconDocuments size={18} />,
     },
-    { href: procurementRoutes.requests, label: t("procurement.requests.title") },
-    { href: procurementRoutes.rfqs, label: t("procurement.rfq.title") },
-    { href: procurementRoutes.orders, label: t("procurement.orders.title") },
-    { href: procurementRoutes.deliveries, label: t("procurement.deliveries.title") },
-    { href: procurementRoutes.analytics, label: t("procurement.common.analyticsTitle") },
+    {
+      href: procurementRoutes.analytics,
+      label: t("procurement.common.analyticsTitle"),
+      icon: <IconExecutive size={18} />,
+    },
   ];
 
   return (
@@ -81,13 +113,13 @@ function SectionLinks() {
         }}
       >
         {links.map((link) => (
-          <li key={link.href} style={{ ...panelStyle, padding: 16 }}>
-            <Link
-              href={link.href}
-              className="bhp-focusable"
-              style={{ fontWeight: 700, fontSize: 15 }}
-            >
-              {link.label}
+          <li key={link.href} style={{ minWidth: 0 }}>
+            <Link href={link.href} className="bhp-tile bhp-focusable">
+              <span className="bhp-tile-mark" aria-hidden="true">
+                {link.icon}
+              </span>
+              <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{link.label}</span>
+              <IconChevronRight size={16} />
             </Link>
           </li>
         ))}
@@ -105,13 +137,15 @@ function RecentRequests() {
   );
 
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.requests.title")}</h2>
+    <ProcurementSection
+      title={t("procurement.requests.title")}
+      style={{ gap: 10 }}
+      actions={
         <Link href={procurementRoutes.requests} className="bhp-focusable" style={{ fontSize: 13 }}>
           {t("procurement.common.viewAll")}
         </Link>
-      </div>
+      }
+    >
       {recent.loading ? <ProcurementLoadingState rows={3} /> : null}
       {recent.error !== null && recent.error !== undefined ? (
         <SectionError error={recent.error} onRetry={recent.reload} />
@@ -142,7 +176,7 @@ function RecentRequests() {
           </ul>
         )
       ) : null}
-    </section>
+    </ProcurementSection>
   );
 }
 
@@ -155,13 +189,15 @@ function RecentOrders() {
   );
 
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.orders.title")}</h2>
+    <ProcurementSection
+      title={t("procurement.orders.title")}
+      style={{ gap: 10 }}
+      actions={
         <Link href={procurementRoutes.orders} className="bhp-focusable" style={{ fontSize: 13 }}>
           {t("procurement.common.viewAll")}
         </Link>
-      </div>
+      }
+    >
       {recent.loading ? <ProcurementLoadingState rows={3} /> : null}
       {recent.error !== null && recent.error !== undefined ? (
         <SectionError error={recent.error} onRetry={recent.reload} />
@@ -192,7 +228,7 @@ function RecentOrders() {
           </ul>
         )
       ) : null}
-    </section>
+    </ProcurementSection>
   );
 }
 

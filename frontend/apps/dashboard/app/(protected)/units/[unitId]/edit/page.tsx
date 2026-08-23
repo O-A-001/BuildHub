@@ -9,16 +9,21 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { useInventoryStyles } from "../../../../components/coreStyles";
+import { PageHeader } from "../../../projects/_shared/state";
 import type { Unit, UnitCreateInput } from "@buildhub/types";
 import { UnitForm } from "../../../../components/unit/UnitForm";
 import { useApiError } from "../../../../components/unit/useApiError";
 import { useRouteId } from "../../../../components/unit/useRouteId";
 import { useUnitLocale } from "../../../../components/unit/unitI18n";
+import { ErrorBanner, LoadingBlock } from "../../../../components/unit/ui";
 
 export default function EditUnitPage() {
   const unitId = useRouteId("unitId");
   const { client, hasPermission } = useAuth();
   const { t } = useUnitLocale();
+  useInventoryStyles();
   const router = useRouter();
   const { error, setError, fail } = useApiError();
   const [unit, setUnit] = useState<Unit | null>(null);
@@ -59,24 +64,30 @@ export default function EditUnitPage() {
   };
 
   if (!hasPermission("unit.update")) {
-    return <div className="error">{t("error.permission_denied")}</div>;
+    return <ErrorBanner message={t("error.permission_denied")} />;
   }
-  if (loading && !unit) return <div>{t("common.loading")}</div>;
-  if (!unit) return <div role="alert" className="error">{error ?? t("error.not_found")}</div>;
+  if (loading && !unit) return <LoadingBlock />;
+  if (!unit) return <ErrorBanner message={error ?? t("error.not_found")} />;
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>
-          {t("dialog.editUnitTitle")}: {unit.number}
-        </h1>
-        <Link href={`/units/${unit.id}`}>{t("common.back")}</Link>
-      </div>
-      {error && <div role="alert" className="error">{error}</div>}
+      <PageHeader
+        title={`${t("dialog.editUnitTitle")}: ${unit.number}`}
+        breadcrumbs={[
+          { href: "/units", label: t("nav.units") },
+          { href: `/units/${unit.id}`, label: unit.number },
+        ]}
+      >
+        <Link href={`/units/${unit.id}`} className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("common.back")}
+        </Link>
+      </PageHeader>
+      <ErrorBanner message={error} />
       {stale && (
         <div className="row">
           <span className="muted">{t("units.form.staleReloaded")}</span>
-          <button type="button" onClick={load} disabled={busy}>
+          <button type="button" className="bh-btn" data-variant="secondary" onClick={load} disabled={busy}>
             {t("units.form.reload")}
           </button>
         </div>

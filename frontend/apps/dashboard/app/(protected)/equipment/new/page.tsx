@@ -366,16 +366,9 @@ function NewEquipmentContent() {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="submit"
-            className="bhe-focusable"
+            className="bh-btn bhe-focusable"
             disabled={create.loading || code === "" || name === ""}
-            style={{
-              padding: "8px 18px",
-              borderRadius: 8,
-              background: equipmentColors.accent,
-              border: `1px solid ${equipmentColors.accent}`,
-              color: "#fff",
-              fontWeight: 600,
-            }}
+            data-variant="primary"
           >
             {create.loading ? t("equipment.common.saving") : t("equipment.common.create")}
           </button>

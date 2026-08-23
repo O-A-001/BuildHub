@@ -27,6 +27,7 @@ import {
   type CostCodeUpdateBody,
 } from "@buildhub/types";
 import { useLocale } from "../../../locale";
+import { IconAdd } from "@buildhub/ui";
 import { FINANCE_NAMESPACES, MANAGE_FOUNDATION, financeRoutes, pickEnum } from "../constants";
 import {
   costCodeSubtreeIds,
@@ -206,9 +207,15 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.costCodes.treeTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.costCodes.treeTitle")}</h2>
         {canManage ? (
-          <button type="button" className="bhf-focusable" onClick={() => openCreate(null)}>
+          <button
+            type="button"
+            className="bh-btn"
+            data-variant="primary"
+            onClick={() => openCreate(null)}
+          >
+            <IconAdd size={16} />
             {t("finance.costCodes.createTitle")}
           </button>
         ) : null}
@@ -241,7 +248,9 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
                   <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     <button
                       type="button"
-                      className="bhf-focusable"
+                      className="bh-btn"
+                      data-variant="secondary"
+                      data-size="sm"
                       onClick={() => openEdit(node)}
                     >
                       {t("finance.common.action.edit")}
@@ -249,7 +258,9 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
                     {node.depth + 1 < MAX_COST_CODE_DEPTH ? (
                       <button
                         type="button"
-                        className="bhf-focusable"
+                        className="bh-btn"
+                        data-variant="secondary"
+                        data-size="sm"
                         onClick={() => openCreate(node)}
                       >
                         {t("finance.costCodes.newChild")}
@@ -257,7 +268,9 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
                     ) : null}
                     <button
                       type="button"
-                      className="bhf-focusable"
+                      className="bh-btn"
+                      data-variant="secondary"
+                      data-size="sm"
                       onClick={() => {
                         setTarget(node);
                         setForm({ ...EMPTY_CODE, parent: node.parent ?? "" });
@@ -269,8 +282,10 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
                     {node.archived_at === null ? (
                       <button
                         type="button"
-                        className="bhf-focusable"
-                        style={{ borderColor: financeColors.danger, color: financeColors.danger }}
+                        className="bh-btn"
+                        data-variant="secondary"
+                        data-size="sm"
+                        style={{ color: financeColors.danger }}
                         onClick={() => {
                           setTarget(node);
                           setForm(EMPTY_CODE);
@@ -282,7 +297,9 @@ function CostCodePanel({ onStale }: { onStale: (error: unknown) => void }) {
                     ) : (
                       <button
                         type="button"
-                        className="bhf-focusable"
+                        className="bh-btn"
+                        data-variant="secondary"
+                        data-size="sm"
                         onClick={() => {
                           setTarget(node);
                           setForm(EMPTY_CODE);
@@ -570,7 +587,7 @@ function CostCategoryPanel({ onStale }: { onStale: (error: unknown) => void }) {
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.costCategories.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.costCategories.title")}</h2>
         {canManage ? (
           <button
             type="button"
@@ -749,7 +766,7 @@ function CostCenterPanel() {
 
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.costCenters.title")}</h2>
+      <h2 style={{ margin: 0 }}>{t("finance.costCenters.title")}</h2>
       <p className="muted" style={{ margin: 0 }}>
         {t("finance.costCenters.targetImmutable")}
       </p>

@@ -268,7 +268,8 @@ export function HandoverTemplatesView() {
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           aria-label={`${ct("customers.handoverTemplate.action.select")}: ${row.name}`}
           aria-pressed={selected?.id === row.id}
           onClick={() => setSelectedId(row.id)}
@@ -335,7 +336,9 @@ export function HandoverTemplatesView() {
           {!row.is_default && row.archived_at === null ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={!canManage || pending}
               onClick={() => void makeDefault.mutate(row)}
             >
@@ -345,7 +348,9 @@ export function HandoverTemplatesView() {
           {row.archived_at === null ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={!canManage || pending}
               onClick={() => setArchiveTarget(row)}
             >
@@ -354,7 +359,9 @@ export function HandoverTemplatesView() {
           ) : (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={!canManage || pending}
               onClick={() => void restore.mutate(row)}
             >
@@ -363,7 +370,9 @@ export function HandoverTemplatesView() {
           )}
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="sm"
             disabled={!canManage || pending}
             onClick={() => setDeleteTarget(row)}
           >
@@ -408,7 +417,9 @@ export function HandoverTemplatesView() {
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               aria-label={`${ct("customers.handoverTemplate.action.up")}: ${row.title}`}
               disabled={!canManage || pending || index <= 0}
               onClick={() => swap(selectedItems, index, -1)}
@@ -417,7 +428,9 @@ export function HandoverTemplatesView() {
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               aria-label={`${ct("customers.handoverTemplate.action.down")}: ${row.title}`}
               disabled={!canManage || pending || index < 0 || index >= selectedItems.length - 1}
               onClick={() => swap(selectedItems, index, 1)}
@@ -426,7 +439,9 @@ export function HandoverTemplatesView() {
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               aria-label={`${ct("customers.handoverTemplate.action.delete")}: ${row.title}`}
               disabled={!canManage || pending}
               onClick={() => void removeItem.mutate(row)}
@@ -456,7 +471,8 @@ export function HandoverTemplatesView() {
         actions={
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="primary"
             disabled={!canManage || pending}
             onClick={() => setTemplateDraft({ ...EMPTY_TEMPLATE })}
           >
@@ -510,7 +526,8 @@ export function HandoverTemplatesView() {
           actions={
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={!canManage || pending}
               onClick={() => setItemDraft({ ...EMPTY_ITEM })}
             >

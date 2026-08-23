@@ -22,11 +22,11 @@ import {
   ProcurementEmptyState,
   ProcurementErrorState,
   ProcurementGuard,
+  ProcurementKpi,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementTable,
-  panelStyle,
-  procurementColors,
   procurementRoutes,
   useProcurementError,
   useProcurementOrderAnalytics,
@@ -42,24 +42,6 @@ import {
  */
 function ratePercentText(rate: string): string {
   return `${(Number.parseFloat(rate) * 100).toFixed(1)}%`;
-}
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div
-      style={{
-        display: "grid",
-        gap: 4,
-        padding: 16,
-        border: `1px solid ${procurementColors.border}`,
-        borderRadius: 12,
-        background: procurementColors.surface,
-      }}
-    >
-      <span style={{ fontSize: 24, fontWeight: 700 }}>{value}</span>
-      <span style={{ fontSize: 13, color: procurementColors.textMuted }}>{label}</span>
-    </div>
-  );
 }
 
 /** Печонаи ягонаи «боркунӣ/хато/маълумот» барои ҳар бахши таҳлил. */
@@ -177,47 +159,41 @@ function AnalyticsContent() {
 
       {/* --- ҷамъбаст (`analytics/summary/`) --- */}
       <section aria-label={t("procurement.common.analytics.summaryTitle")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 15 }}>
           {t("procurement.common.analytics.summaryTitle")}
         </h2>
         <SectionState query={summary}>
           {(data) => (
-            <div
-              style={{
-                display: "grid",
-                gap: 12,
-                gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-              }}
-            >
-              <StatCard
+            <div className="bhp-kpi-grid">
+              <ProcurementKpi
                 label={t("procurement.common.analytics.openRequests")}
                 value={data.open_purchase_requests}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.pendingApprovals")}
                 value={data.pending_approvals}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.activeRfqs")}
                 value={data.active_rfqs}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.quotationsAwaiting")}
                 value={data.quotations_awaiting}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.orderTotal")}
                 value={data.purchase_order_total}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.overdueOrders")}
                 value={data.overdue_purchase_orders}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.partialDeliveries")}
                 value={data.partial_deliveries}
               />
-              <StatCard
+              <ProcurementKpi
                 label={t("procurement.common.analytics.rejectedReceipts")}
                 value={data.rejected_receipts}
               />
@@ -234,14 +210,11 @@ function AnalyticsContent() {
         }}
       >
         {/* --- фармоишҳо (`analytics/purchase-orders/`) --- */}
-        <section
-          className="stack"
-          style={{ ...panelStyle, gap: 10 }}
+        <ProcurementSection
+          title={t("procurement.common.analytics.ordersByStatus")}
           aria-label={t("procurement.common.analytics.ordersByStatus")}
+          style={{ gap: 10 }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>
-            {t("procurement.common.analytics.ordersByStatus")}
-          </h2>
           <SectionState query={orders}>
             {(data) => (
               <>
@@ -260,17 +233,14 @@ function AnalyticsContent() {
               </>
             )}
           </SectionState>
-        </section>
+        </ProcurementSection>
 
         {/* --- таъминкунандагон (`analytics/suppliers/`) --- */}
-        <section
-          className="stack"
-          style={{ ...panelStyle, gap: 10 }}
+        <ProcurementSection
+          title={t("procurement.common.analytics.supplierQuality")}
           aria-label={t("procurement.common.analytics.supplierQuality")}
+          style={{ gap: 10 }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>
-            {t("procurement.common.analytics.supplierQuality")}
-          </h2>
           <SectionState query={suppliers}>
             {(data) =>
               data.suppliers.length === 0 ? (
@@ -289,7 +259,7 @@ function AnalyticsContent() {
               )
             }
           </SectionState>
-        </section>
+        </ProcurementSection>
       </div>
     </div>
   );

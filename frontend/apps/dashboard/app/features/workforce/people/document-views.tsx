@@ -36,6 +36,7 @@ import {
   type WorkerDocumentCreateBody,
   type WorkerDocumentWriteBody,
 } from "@buildhub/types";
+import { bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   DOCUMENT_STATUS_TONES,
@@ -281,10 +282,12 @@ export function DocumentRegistryView({ expiring = false }: { expiring?: boolean 
     <button
       key={next.kind}
       type="button"
-      className="bhw-focusable"
+      className="bh-btn"
+      data-variant="ghost"
+      data-size="sm"
       disabled={pending}
       onClick={() => openDialog(next)}
-      style={danger ? { color: "#b91c1c" } : undefined}
+      style={danger ? { color: bhColors.danger } : undefined}
     >
       {label}
     </button>
@@ -314,7 +317,9 @@ export function DocumentRegistryView({ expiring = false }: { expiring?: boolean 
         <button
           key="download"
           type="button"
-          className="bhw-focusable"
+          className="bh-btn"
+          data-variant="ghost"
+          data-size="sm"
           disabled={download.loading}
           onClick={() => void download.mutate(row)}
         >
@@ -335,7 +340,7 @@ export function DocumentRegistryView({ expiring = false }: { expiring?: boolean 
       key: "worker",
       header: t("workforce.common.field.worker"),
       render: (row) => (
-        <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhw-focusable">
+        <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhwf-focusable">
           {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
         </Link>
       ),
@@ -435,14 +440,19 @@ export function DocumentRegistryView({ expiring = false }: { expiring?: boolean 
             {canManage ? (
               <button
                 type="button"
-                className="bhw-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 onClick={() => openDialog({ kind: "create" })}
               >
                 {t("workforce.documents.createTitle")}
               </button>
             ) : null}
             {expiring ? null : (
-              <Link href={workforcePeopleRoutes.documentsExpiring} className="bhw-focusable">
+              <Link
+                href={workforcePeopleRoutes.documentsExpiring}
+                className="bh-btn"
+                data-variant="secondary"
+              >
                 {t("workforce.certifications.expiringSoon")}
               </Link>
             )}

@@ -40,6 +40,7 @@ import type { CSSProperties } from "react";
 import type { ApiClient } from "@buildhub/api-client";
 import { useAuth } from "@buildhub/auth";
 import type { UUID } from "@buildhub/types";
+import { IconSuccess, IconUpload } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { crmColors, useCrmSharedStyles } from "../components/styles";
 import { intlLocale } from "../format";
@@ -451,13 +452,16 @@ export function CrmFileUploader({
       style={{
         gap: 10,
         border: `1px solid ${crmColors.border}`,
-        borderRadius: 12,
+        borderRadius: 8,
         background: crmColors.surface,
-        padding: 16,
+        padding: 20,
         ...style,
       }}
     >
-      <strong style={{ fontSize: 14 }}>{label ?? t("crm.files.upload")}</strong>
+      <strong style={{ fontSize: 15, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+        <IconUpload size={18} style={{ color: crmColors.textMuted }} />
+        {label ?? t("crm.files.upload")}
+      </strong>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {t("crm.files.uploadHint")}
       </p>
@@ -527,13 +531,24 @@ export function CrmFileUploader({
       ) : null}
 
       {phase === "done" ? (
-        <p role="status" style={{ margin: 0, color: crmColors.accent, fontWeight: 600 }}>
-          {t("crm.files.uploadSucceeded")}
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            color: crmColors.positive,
+            fontWeight: 600,
+          }}
+        >
+          <IconSuccess size={16} style={{ flex: "0 0 auto" }} />
+          <span>{t("crm.files.uploadSucceeded")}</span>
         </p>
       ) : null}
 
       {errorText !== null ? (
-        <p role="alert" className="error" style={{ margin: 0 }}>
+        <p role="alert" className="error" style={{ margin: 0, fontWeight: 600 }}>
           {errorText}
         </p>
       ) : null}
@@ -541,19 +556,15 @@ export function CrmFileUploader({
       <div className="row" style={{ gap: 8 }}>
         <button
           type="button"
-          className="crm-focusable"
+          className="bh-btn crm-focusable"
+          data-variant="primary"
           // Баъди муваффақият тугма баста мешавад: пахши такрорӣ замимаи
           // ДУЮМИ ҳамон файлро месохт ва корбар инро танҳо дар рӯйхат мефаҳмид.
           // Барои боркунии нав файли нав интихоб карда мешавад.
           disabled={disabled || busy || file === null || phase === "done"}
           onClick={() => void start()}
-          style={{
-            background: crmColors.accent,
-            borderColor: crmColors.accent,
-            color: "#fff",
-            fontWeight: 600,
-          }}
         >
+          <IconUpload size={16} />
           {phase === "error" ? t("crm.files.retryUpload") : t("crm.common.upload")}
         </button>
         {/*
@@ -562,7 +573,7 @@ export function CrmFileUploader({
           муваффақро аз корбар пинҳон мекард, на воқеан бекор мекард.
         */}
         {phase === "requesting" || phase === "uploading" ? (
-          <button type="button" className="crm-focusable" onClick={cancel}>
+          <button type="button" className="bh-btn crm-focusable" data-variant="secondary" onClick={cancel}>
             {t("crm.files.cancelUpload")}
           </button>
         ) : null}

@@ -186,16 +186,8 @@ function WarehouseDetailContent({ warehouseId }: { warehouseId: string }) {
           canManage ? (
             <button
               type="button"
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                border: `1px solid ${warehouseColors.accent}`,
-                cursor: "pointer",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);
@@ -208,7 +200,7 @@ function WarehouseDetailContent({ warehouseId }: { warehouseId: string }) {
       />
 
       <section aria-label={t("warehouse.stock.locationsTitle")} className="stack" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("warehouse.stock.locationsTitle")}</h2>
+        <h2 style={{ margin: 0, fontSize: 15 }}>{t("warehouse.stock.locationsTitle")}</h2>
         {locations.error !== null && locations.error !== undefined ? (
           <WarehouseErrorState
             message={errors.message(locations.error)}
@@ -226,7 +218,7 @@ function WarehouseDetailContent({ warehouseId }: { warehouseId: string }) {
               margin: 0,
               padding: 0,
               border: `1px solid ${warehouseColors.border}`,
-              borderRadius: 12,
+              borderRadius: 8,
               overflow: "hidden",
             }}
           >

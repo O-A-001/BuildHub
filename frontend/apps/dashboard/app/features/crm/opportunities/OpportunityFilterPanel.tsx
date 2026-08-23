@@ -19,7 +19,7 @@
 
 import type { CrmEnumItem, DealStage, SalesTeam } from "@buildhub/types";
 import { useLocale } from "../../../locale";
-import { CrmFilters, CrmSearchInput } from "../shared/components";
+import { CrmFilters, CrmSearchInput, crmColors } from "../shared/components";
 import { FieldShell, fieldAria } from "./FormField";
 import type { OpportunityListFilterValues } from "./listFilters";
 
@@ -231,7 +231,7 @@ export function OpportunityFilterPanel({
             />
             {t("crm.opportunities.filterStale")}
           </label>
-          <p id="op-filter-stale-help" style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
+          <p id="op-filter-stale-help" style={{ margin: 0, fontSize: 12, color: crmColors.textMuted }}>
             {t("crm.opportunities.filterStaleHelp")}
           </p>
         </div>

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconEdit, IconForward } from "@buildhub/ui";
 import {
   SUPPLIER_CONTRACT_STATUSES,
   type SupplierContract,
@@ -19,10 +20,12 @@ import {
   PROCUREMENT_PERMISSIONS,
   ProcurementDialog,
   ProcurementErrorState,
+  ProcurementDetailField,
   ProcurementField,
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementVersionConflictDialog,
   controlStyle,
@@ -30,24 +33,11 @@ import {
   decimalText,
   isForbiddenError,
   isNotFoundError,
-  panelStyle,
-  procurementColors,
   procurementRoutes,
   useContract,
   useProcurementError,
   useProcurementMutation,
 } from "../../../../features/procurement";
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 12, color: procurementColors.textMuted, fontWeight: 600 }}>
-        {label}
-      </span>
-      <span style={{ fontSize: 14, overflowWrap: "anywhere" }}>{value}</span>
-    </div>
-  );
-}
 
 /** Диалоги таҳрири шартнома — танҳо майдонҳои иҷозатдодаи serializer. */
 function EditContractDialog({
@@ -262,29 +252,47 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
         }
         actions={
           canManage ? (
-            <button type="button" className="bhp-focusable" onClick={() => setEditOpen(true)}>
+            <button
+              type="button"
+              className="bh-btn bhp-focusable"
+              data-variant="primary"
+              onClick={() => setEditOpen(true)}
+            >
+              <IconEdit size={16} />
               {t("procurement.common.edit")}
             </button>
           ) : null
         }
       />
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <div className="bhp-grid-3">
-          <Field
+      <ProcurementSection
+        title={t("procurement.common.details")}
+        actions={
+          <Link
+            href={procurementRoutes.supplier(contract.supplier)}
+            className="bhp-focusable"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13 }}
+          >
+            <span>{t("procurement.suppliers.title")}</span>
+            <IconForward size={14} />
+          </Link>
+        }
+      >
+        <div className="bhp-detail-grid">
+          <ProcurementDetailField
             label={t("procurement.quotations.field.supplier")}
             value={contract.supplier}
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.contracts.startDate")}
             value={dateText(contract.start_date)}
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.contracts.endDate")}
             value={dateText(contract.end_date, t("procurement.common.notSet"))}
           />
-          <Field label={t("procurement.common.currency")} value={contract.currency} />
-          <Field
+          <ProcurementDetailField label={t("procurement.common.currency")} value={contract.currency} />
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.paymentTerms")}
             value={
               contract.payment_terms === ""
@@ -292,7 +300,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
                 : contract.payment_terms
             }
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.contracts.deliveryTerms")}
             value={
               contract.delivery_terms === ""
@@ -300,19 +308,12 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
                 : contract.delivery_terms
             }
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.contracts.limitAmount")}
             value={decimalText(contract.limit_amount, t("procurement.common.notSet"))}
           />
         </div>
-        <Link
-          href={procurementRoutes.supplier(contract.supplier)}
-          className="bhp-focusable"
-          style={{ fontSize: 13 }}
-        >
-          {t("procurement.suppliers.title")} →
-        </Link>
-      </section>
+      </ProcurementSection>
 
       {canManage ? (
         <EditContractDialog

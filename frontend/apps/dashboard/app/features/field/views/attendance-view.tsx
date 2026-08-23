@@ -45,7 +45,6 @@
 // — ва он бовар нодуруст мебуд.
 
 import { useCallback, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
 import type {
@@ -59,16 +58,22 @@ import type {
   WorkShift,
 } from "@buildhub/types";
 
+import { IconCheck, IconCompliance } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FieldBadge,
   FieldBanner,
   FieldEmptyState,
   FieldErrorState,
+  FieldListSection,
   FieldLoadingState,
   FieldPageHeader,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldStripeStyle,
   useFieldSharedStyles,
   type FieldTone,
 } from "../shared";
@@ -247,7 +252,7 @@ export function FieldAttendanceView() {
           action={
             <button
               type="button"
-              className="bhfl-btn"
+              className="bhfl-btn bhfl-btn-inline"
               onClick={() => {
                 setConflict(false);
                 refreshToday();
@@ -276,14 +281,20 @@ export function FieldAttendanceView() {
         мегирад: корбар бояд бидонад, ки кадом соат ҳукм мекунад — соати
         телефони ӯ ё соати сервер.
       */}
-      <p style={{ margin: "12px 0 0", fontSize: 13, color: fieldColors.textMuted }}>
+      <p style={{ margin: "10px 0 0", fontSize: 13, color: fieldColors.textMuted }}>
         {t("field.attendance.serverTime")}
       </p>
 
       {!canManage ? (
         <div
           data-testid="field-attendance-no-manage"
-          style={{ ...fieldCardStyle, marginTop: 16, display: "grid", gap: 6 }}
+          style={{
+            ...fieldCardStyle,
+            ...fieldStripeStyle("neutral"),
+            marginTop: 16,
+            display: "grid",
+            gap: 6,
+          }}
         >
           <strong style={{ fontSize: 15 }}>{t("field.attendance.noManage")}</strong>
           <span style={{ fontSize: 14, color: fieldColors.textMuted }}>
@@ -306,7 +317,7 @@ export function FieldAttendanceView() {
       ) : null}
 
       {/* --- қайдҳои имрӯз --- */}
-      <Section title={t("field.attendance.todayList")}>
+      <FieldListSection title={t("field.attendance.todayList")}>
         {today.loading ? <FieldLoadingState /> : null}
         {today.error ? (
           <FieldErrorState
@@ -322,11 +333,21 @@ export function FieldAttendanceView() {
           />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-attendance-today">
+        <ul style={fieldListStyle} data-testid="field-attendance-today">
           {(today.data?.results ?? []).map((record) => (
-            <li key={record.id} style={{ ...fieldCardStyle, display: "grid", gap: 6 }}>
-              <div style={rowStyle}>
-                <strong style={{ fontSize: 15 }}>{record.worker_display}</strong>
+            <li
+              key={record.id}
+              style={{
+                ...fieldCardStyle,
+                ...fieldStripeStyle(STATUS_TONES[record.status] ?? "neutral"),
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              <div style={fieldRowStyle}>
+                <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {record.worker_display}
+                </strong>
                 <FieldBadge
                   tone={STATUS_TONES[record.status] ?? "neutral"}
                   label={translate(locale, `workforce.attendanceStatus.${record.status}`)}
@@ -340,7 +361,7 @@ export function FieldAttendanceView() {
                 {t("field.attendance.shift")}: {shiftLabel(record)}
               </div>
               {record.late_minutes > 0 ? (
-                <div style={{ fontSize: 13, color: fieldColors.warning }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: fieldColors.warning }}>
                   {t("field.attendance.late")}: {record.late_minutes} {t("field.attendance.minutes")}
                 </div>
               ) : null}
@@ -351,11 +372,11 @@ export function FieldAttendanceView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- бригада ва амалҳо --- */}
       {canManage ? (
-        <Section title={t("field.attendance.crew")}>
+        <FieldListSection title={t("field.attendance.crew")}>
           {projectId === "" ? (
             <FieldEmptyState
               variant="noResults"
@@ -376,7 +397,7 @@ export function FieldAttendanceView() {
             <FieldEmptyState title={t("field.attendance.crewEmpty")} hint="" />
           ) : null}
 
-          <ul style={listStyle} data-testid="field-attendance-crew">
+          <ul style={fieldListStyle} data-testid="field-attendance-crew">
             {(roster.data?.workers ?? []).map((assignment) => (
               <CrewRow
                 key={assignment.id}
@@ -392,7 +413,7 @@ export function FieldAttendanceView() {
               />
             ))}
           </ul>
-        </Section>
+        </FieldListSection>
       ) : null}
     </>
   );
@@ -401,23 +422,6 @@ export function FieldAttendanceView() {
 // =============================================================================
 // Ҷузъҳои дохилӣ
 // =============================================================================
-
-const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
-const rowStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-} as const;
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: 24 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 interface CrewRowProps {
   assignment: WorkerAssignment;
@@ -446,12 +450,16 @@ function CrewRow({
 
   const checkedIn = record !== null && record.check_in !== null;
   const checkedOut = record !== null && record.check_out !== null;
+  // Стрипи корт: ҳанӯз наомада -> хокистарӣ, дар объект -> сабз, рафта -> кабуд.
+  const stripe: FieldTone = !checkedIn ? "neutral" : checkedOut ? "info" : "success";
 
   return (
-    <li style={{ ...fieldCardStyle, display: "grid", gap: 8 }}>
-      <div style={rowStyle}>
-        <strong style={{ fontSize: 15 }}>{assignment.worker_display}</strong>
-        <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+    <li style={{ ...fieldCardStyle, ...fieldStripeStyle(stripe), display: "grid", gap: 10 }}>
+      <div style={fieldRowStyle}>
+        <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+          {assignment.worker_display}
+        </strong>
+        <span style={{ fontSize: 13, color: fieldColors.textMuted, flex: "0 0 auto" }}>
           {assignment.worker_number}
         </span>
       </div>
@@ -474,7 +482,8 @@ function CrewRow({
           disabled={busy}
           onClick={() => onCheckIn(assignment.worker)}
         >
-          {t("field.attendance.checkInAction")}
+          <IconCheck size={18} />
+          <span>{t("field.attendance.checkInAction")}</span>
         </button>
       ) : null}
 
@@ -495,12 +504,17 @@ function CrewRow({
         disabled={accessLoading}
         onClick={() => onEvaluate(assignment.worker)}
       >
-        {t("field.attendance.accessCheck")}
+        <IconCompliance size={18} />
+        <span>{t("field.attendance.accessCheck")}</span>
       </button>
 
       {open ? (
-        <div style={{ display: "grid", gap: 4 }} data-testid="field-attendance-access">
-          <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+        <div
+          className="bhfl-divider"
+          style={{ display: "grid", gap: 6 }}
+          data-testid="field-attendance-access"
+        >
+          <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
             {t("field.attendance.accessAdvisory")}
           </span>
           {accessLoading ? <FieldLoadingState rows={1} /> : null}

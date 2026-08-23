@@ -27,7 +27,6 @@ import {
   controlStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import { NON_FIELD_KEY } from "../../../features/warehouse/shared/errors";
@@ -40,15 +39,6 @@ import {
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
 
-const primaryButton = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  background: warehouseColors.accent,
-  color: "#fff",
-  fontWeight: 600,
-  border: `1px solid ${warehouseColors.accent}`,
-  cursor: "pointer",
-} as const;
 
 function UnitsContent() {
   const { t } = useLocale();
@@ -151,8 +141,8 @@ function UnitsContent() {
           canManage ? (
             <button
               type="button"
-              className="bhw-focusable"
-              style={primaryButton}
+              className="bh-btn bhw-focusable"
+                  data-variant="primary"
               onClick={() => {
                 createUnit.reset();
                 setUnitOpen(true);
@@ -187,7 +177,7 @@ function UnitsContent() {
 
       <section aria-label={t("warehouse.catalog.conversionsTitle")} className="stack" style={{ gap: 8 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("warehouse.catalog.conversionsTitle")}</h2>
+          <h2 style={{ margin: 0, fontSize: 15 }}>{t("warehouse.catalog.conversionsTitle")}</h2>
           {canManage ? (
             <button
               type="button"

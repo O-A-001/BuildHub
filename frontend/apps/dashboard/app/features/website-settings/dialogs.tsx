@@ -4,15 +4,17 @@
 //
 // Компонентҳои `features/crm/*` ҚАСДАН import намешаванд (қоидаи тақсими
 // соҳаҳо): ин ду диалог нусхаи хурди ҳамон услубанд — overlay, `role="dialog"`,
-// тугмаҳои тасдиқ/бекор — бе ягон вобастагии беруна.
+// тугмаҳои тасдиқ/бекор — бе ягон вобастагии беруна. Ранг, радиус ва соя аз
+// системаи дизайн; мантиқи кушодан/пӯшидан бетағйир.
 
 import React from "react";
+import { Button, bhColors, bhFont, bhRadius, bhShadow } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 
 const overlayStyle: React.CSSProperties = {
   position: "fixed",
   inset: 0,
-  background: "rgba(15, 23, 42, 0.45)",
+  background: bhColors.overlay,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -20,19 +22,33 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const boxStyle: React.CSSProperties = {
-  background: "#ffffff",
-  borderRadius: 8,
-  padding: "1.25rem",
-  maxWidth: 420,
+  background: bhColors.surface,
+  color: bhColors.text,
+  border: `1px solid ${bhColors.border}`,
+  borderRadius: bhRadius.xl,
+  padding: 24,
+  maxWidth: 440,
   width: "calc(100% - 2rem)",
-  boxShadow: "0 10px 30px rgba(15, 23, 42, 0.25)",
+  boxShadow: bhShadow.lg,
+  display: "grid",
+  gap: 12,
 };
+
+const titleStyle: React.CSSProperties = {
+  margin: 0,
+  fontSize: bhFont.size.sectionTitle,
+  fontWeight: 600,
+};
+
+const textStyle: React.CSSProperties = { margin: 0, fontSize: 14, color: bhColors.textStrong };
 
 const actionsStyle: React.CSSProperties = {
   display: "flex",
-  gap: "0.5rem",
+  gap: 8,
   justifyContent: "flex-end",
-  marginTop: "1rem",
+  marginTop: 8,
+  paddingTop: 12,
+  borderTop: `1px solid ${bhColors.border}`,
 };
 
 /** Диалоги тасдиқи амал (нашр / аз нашр гирифтан). */
@@ -54,15 +70,15 @@ export function ConfirmActionDialog({
   return (
     <div style={overlayStyle}>
       <div role="dialog" aria-modal="true" aria-label={title} style={boxStyle}>
-        <h3 style={{ marginTop: 0 }}>{title}</h3>
-        <p>{text}</p>
+        <h3 style={titleStyle}>{title}</h3>
+        <p style={textStyle}>{text}</p>
         <div style={actionsStyle}>
-          <button type="button" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             {t("common.cancel")}
-          </button>
-          <button type="button" onClick={onConfirm}>
+          </Button>
+          <Button variant="primary" onClick={onConfirm}>
             {t("common.confirm")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -92,15 +108,15 @@ export function StaleVersionDialog({
         aria-label={t("websiteSettings.stale.title")}
         style={boxStyle}
       >
-        <h3 style={{ marginTop: 0 }}>{t("websiteSettings.stale.title")}</h3>
-        <p>{t("websiteSettings.stale.text")}</p>
+        <h3 style={titleStyle}>{t("websiteSettings.stale.title")}</h3>
+        <p style={textStyle}>{t("websiteSettings.stale.text")}</p>
         <div style={actionsStyle}>
-          <button type="button" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t("common.close")}
-          </button>
-          <button type="button" onClick={onReload}>
+          </Button>
+          <Button variant="primary" onClick={onReload}>
             {t("websiteSettings.stale.reload")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

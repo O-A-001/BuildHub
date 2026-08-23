@@ -19,13 +19,14 @@ import {
   WarehouseGuard,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseQuantity,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   WarehouseVersionConflictDialog,
   controlStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
 import {
@@ -45,22 +46,7 @@ import {
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
-const primaryButton = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  background: warehouseColors.accent,
-  color: "#fff",
-  fontWeight: 600,
-  border: `1px solid ${warehouseColors.accent}`,
-  cursor: "pointer",
-} as const;
 
-const dangerButton = {
-  ...primaryButton,
-  background: warehouseColors.surface,
-  color: warehouseColors.danger,
-  border: `1px solid ${warehouseColors.danger}`,
-} as const;
 
 function StockCountDetailContent({ countId }: { countId: string }) {
   const { t } = useLocale();
@@ -190,15 +176,12 @@ function StockCountDetailContent({ countId }: { countId: string }) {
         const negative = line.variance.startsWith("-");
         const nonZero = text !== "0" && text !== "—";
         return (
-          <span
-            style={
-              nonZero
-                ? { color: negative ? warehouseColors.danger : warehouseColors.accent, fontWeight: 700 }
-                : undefined
-            }
+          <WarehouseQuantity
+            sign={nonZero ? (negative ? "negative" : "positive") : undefined}
+            strong={nonZero}
           >
             {text}
-          </span>
+          </WarehouseQuantity>
         );
       },
     },
@@ -237,8 +220,8 @@ function StockCountDetailContent({ countId }: { countId: string }) {
               {isDraft ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void start.mutate(count.id, count.row_version)}
                 >
@@ -248,8 +231,8 @@ function StockCountDetailContent({ countId }: { countId: string }) {
               {isInProgress ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy || !allCounted}
                   onClick={() => void submit.mutate(count.id, submitBody(), count.row_version)}
                 >
@@ -259,8 +242,8 @@ function StockCountDetailContent({ countId }: { countId: string }) {
               {isSubmitted ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void approve.mutate(count.id, count.row_version)}
                 >
@@ -270,8 +253,8 @@ function StockCountDetailContent({ countId }: { countId: string }) {
               {isApproved ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void postAction.mutate(count.id, count.row_version)}
                 >
@@ -281,8 +264,8 @@ function StockCountDetailContent({ countId }: { countId: string }) {
               {isDraft || isInProgress || isSubmitted ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={dangerButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="danger"
                   disabled={busy}
                   onClick={() => void cancel.mutate(count.id, count.row_version)}
                 >
@@ -310,8 +293,7 @@ function StockCountDetailContent({ countId }: { countId: string }) {
         />
       ) : null}
 
-      <section aria-label={t("warehouse.common.lines")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.lines")}</h2>
+      <WarehouseSection title={t("warehouse.common.lines")} aria-label={t("warehouse.common.lines")}>
         {count.lines.length === 0 ? (
           <WarehouseEmptyState compact />
         ) : (
@@ -322,7 +304,7 @@ function StockCountDetailContent({ countId }: { countId: string }) {
             rowKey={(line) => line.id}
           />
         )}
-      </section>
+      </WarehouseSection>
 
       <WarehouseVersionConflictDialog
         error={conflict}

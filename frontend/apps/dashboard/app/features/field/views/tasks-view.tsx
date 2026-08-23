@@ -54,6 +54,7 @@ import {
   fieldCardStyle,
   fieldColors,
   fieldRoutes,
+  fieldStripeStyle,
   type FieldTone,
 } from "../shared";
 
@@ -259,9 +260,9 @@ export function FieldTasksView() {
         />
       </div>
 
-      <div style={{ display: "grid", gap: 10, marginBottom: 16 }}>
-        <label style={{ display: "grid", gap: 4, fontSize: 13, color: fieldColors.textMuted }}>
-          {t("field.tasks.filter.status")}
+      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="bhfl-label" style={{ marginBottom: 0 }}>{t("field.tasks.filter.status")}</span>
           <select
             className="bhfl-input"
             data-testid="field-tasks-filter-status"
@@ -282,8 +283,8 @@ export function FieldTasksView() {
           </select>
         </label>
 
-        <label style={{ display: "grid", gap: 4, fontSize: 13, color: fieldColors.textMuted }}>
-          {t("field.tasks.filter.priority")}
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="bhfl-label" style={{ marginBottom: 0 }}>{t("field.tasks.filter.priority")}</span>
           <select
             className="bhfl-input"
             data-testid="field-tasks-filter-priority"
@@ -364,26 +365,18 @@ interface FilterChipProps {
 /**
  * Чипи филтр — тугмаи `aria-pressed`.
  *
- * `aria-pressed` ҳам ҳолати дастрасӣ ва ҳам ҳадафи услуб аст: синфи ҷудои
+ * `aria-pressed` ҳам ҳолати дастрасӣ ва ҳам ҳадафи услуб аст: варақаи `bhfl-`
+ * маҳз аз рӯи ҳамин атрибут намуди «интихобшуда»-ро медиҳад. Синфи ҷудои
  * `is-active` нусхаи дуюми ҳамон ҳақиқат мешуд (ҳамон қоидаи навори поёнӣ).
  */
 function FilterChip({ label, active, onToggle, testId }: FilterChipProps) {
   return (
     <button
       type="button"
-      className="bhfl-touch"
+      className="bhfl-btn bhfl-btn-inline"
       data-testid={testId}
       aria-pressed={active}
       onClick={onToggle}
-      style={{
-        padding: "10px 14px",
-        borderRadius: 999,
-        border: `1px solid ${active ? fieldColors.accent : fieldColors.borderStrong}`,
-        background: active ? fieldColors.accent : fieldColors.surface,
-        color: active ? "#ffffff" : fieldColors.text,
-        fontSize: 14,
-        fontWeight: 600,
-      }}
     >
       {label}
     </button>
@@ -403,15 +396,18 @@ function FilterChip({ label, active, onToggle, testId }: FilterChipProps) {
  */
 function TaskCard({ task, overdue }: { task: ConstructionTaskListItem; overdue: boolean }) {
   const { t } = useLocale();
+  // Стрипи корт: мӯҳлатгузашта сурх аст, вагарна оҳанги ҳолат. Ҳамон маъно дар
+  // плейтҳои поён бо матн такрор мешавад (§28).
+  const stripe: FieldTone = overdue ? "danger" : (STATUS_TONES[task.status] ?? "neutral");
 
   return (
     <Link
       href={`${fieldRoutes.tasks}/${task.id}`}
-      className="bhfl-touch"
+      className="bhfl-touch bhfl-card-link"
       data-testid="field-task-card"
-      style={{ ...fieldCardStyle, display: "grid", gap: 8, textDecoration: "none", color: "inherit" }}
+      style={{ ...fieldCardStyle, ...fieldStripeStyle(stripe), gap: 8 }}
     >
-      <span className="bhfl-clamp-2" style={{ fontSize: 16, fontWeight: 700 }}>
+      <span className="bhfl-clamp-2" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>
         {task.title}
       </span>
       <span style={{ fontSize: 13, color: fieldColors.textMuted }}>{task.project_name}</span>
@@ -429,13 +425,13 @@ function TaskCard({ task, overdue }: { task: ConstructionTaskListItem; overdue: 
         {overdue ? <FieldBadge tone="danger" label={t("field.tasks.card.overdue")} /> : null}
       </span>
 
-      <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+      <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
         <span style={{ color: fieldColors.textMuted }}>
           {task.planned_end_date === null
             ? t("field.tasks.card.noDue")
             : `${t("field.tasks.card.due")}: ${task.planned_end_date}`}
         </span>
-        <span>
+        <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
           {t("field.tasks.card.progress")}: {task.progress_percent}%
         </span>
       </span>

@@ -18,6 +18,7 @@
 
 import React, { useState } from "react";
 import type { CustomerDocument } from "@buildhub/types";
+import { IconDownload } from "@buildhub/ui";
 import { useCustomerAuth } from "../auth";
 import { portalErrorKey } from "../errors";
 import { useLocale } from "../locale";
@@ -94,6 +95,7 @@ export function DocumentList({
                 void download(item.id);
               }}
             >
+              <IconDownload size={18} />
               {busyId === item.id
                 ? t("customerPortal.documents.downloading")
                 : t("customerPortal.documents.download")}

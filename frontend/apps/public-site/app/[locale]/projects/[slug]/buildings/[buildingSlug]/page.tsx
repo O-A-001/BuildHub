@@ -16,6 +16,7 @@ import {
 import { isPublicLocale } from "../../../../../../lib/tenant";
 import { BuildingCard } from "../../../../../components/BuildingCard";
 import { FloorSelector } from "../../../../../components/FloorSelector";
+import { IconDocument, IconPin } from "../../../../../components/icons";
 import { ProjectGallery } from "../../../../../components/ProjectGallery";
 
 interface PageProps {
@@ -295,15 +296,15 @@ export default async function BuildingDetailPage({
       ) : null}
       <nav className="pub-container project-breadcrumb" aria-label="Breadcrumb">
         <Link href={`${context.prefix}/${locale}`}>{bootstrap.site.name}</Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`${context.prefix}/${locale}/projects`}>
           {copy.projects}
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`${context.prefix}${building.project.detail_path}`}>
           {building.project.title}
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span aria-current="page">{building.title}</span>
       </nav>
       <main
@@ -326,7 +327,12 @@ export default async function BuildingDetailPage({
             {building.short_description ? (
               <p>{building.short_description}</p>
             ) : null}
-            {building.location ? <p>⌖ {building.location}</p> : null}
+            {building.location ? (
+              <p className="project-hero-location">
+                <IconPin size={18} />
+                {building.location}
+              </p>
+            ) : null}
             <div className="project-hero-facts">
               {building.starting_price ? (
                 <div>
@@ -451,6 +457,7 @@ export default async function BuildingDetailPage({
                       download
                       data-analytics-event="building_document_download"
                     >
+                      <IconDocument size={20} />
                       {item.title}
                       <span>
                         {item.content_type} · {Math.ceil(item.size / 1024)} KB

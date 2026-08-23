@@ -11,6 +11,18 @@
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  EmptyState,
+  IconError,
+  IconInbox,
+  IconLock,
+  IconSearch,
+  IconWarning,
+  bhRadius,
+  controlStyle,
+  numericStyle,
+  useBhUiStyles,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { SAAS_NAMESPACES, limitNameKey, usagePercent } from "./constants";
 import {
@@ -97,7 +109,7 @@ export function SaasStatusBadge({
       {withDot ? (
         <span
           aria-hidden="true"
-          style={{ width: 8, height: 8, borderRadius: 999, background: palette.dot, flex: "0 0 auto" }}
+          style={{ width: 6, height: 6, borderRadius: 999, background: palette.dot, flex: "0 0 auto" }}
         />
       ) : null}
       <span>{text}</span>
@@ -172,7 +184,9 @@ export function UsageMeter({
   const unlimited = limit === null || limit === undefined || !Number.isFinite(limit);
   const forbidden = !unlimited && (limit as number) <= 0;
   const tone = usageTone(percent);
-  const palette = SAAS_TONES[tone];
+  // Пешрафти муқаррарӣ норинҷии аксент аст; танҳо огоҳӣ/хатар ранги оҳангро
+  // мегирад — ва ҳамеша бо матни «наздик ба ҳудуд»/«ҳудуд пур шуд» (§28).
+  const fill = tone === "neutral" ? saasColors.accent : SAAS_TONES[tone].dot;
   const filled = percent === null ? 0 : Math.min(100, Math.max(0, percent));
 
   // «8 аз 10» — матни ТАРКИБӢ аз ҷузъҳо, бе шаблон: ниг. `i18n/src/saas/usage`.
@@ -187,10 +201,12 @@ export function UsageMeter({
 
   return (
     <div className="stack" data-tone={tone} data-metric={metric} style={{ gap: 4, minWidth: 0, ...style }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontSize: 12, color: saasColors.textMuted }}>{name}</span>
+      <div className="row" style={{ justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+        <span style={{ fontSize: 13, fontWeight: 500, color: saasColors.textStrong }}>{name}</span>
         {/* Матн ҲАМЕША дар DOM аст — ранг ва дарозии навор танҳо такрори он. */}
-        <span style={{ fontSize: 12, fontWeight: 600, color: saasColors.text }}>{valueText}</span>
+        <span style={{ ...numericStyle, fontSize: 12, fontWeight: 600, color: saasColors.text }}>
+          {valueText}
+        </span>
       </div>
 
       <div
@@ -205,8 +221,8 @@ export function UsageMeter({
         style={{
           position: "relative",
           height,
-          borderRadius: 999,
-          background: saasColors.border,
+          borderRadius: bhRadius.sm,
+          background: saasColors.surfaceSunken,
           overflow: "hidden",
         }}
       >
@@ -217,8 +233,8 @@ export function UsageMeter({
             display: "block",
             height: "100%",
             width: `${filled}%`,
-            background: palette.dot,
-            borderRadius: 999,
+            background: fill,
+            borderRadius: bhRadius.sm,
           }}
         />
       </div>
@@ -229,7 +245,7 @@ export function UsageMeter({
         </span>
       ) : null}
       {percent !== null && percent >= 80 && percent < 100 ? (
-        <span style={{ fontSize: 12, fontWeight: 600, color: SAAS_TONES.warning.color }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: saasColors.warning }}>
           {t("saas.usage.nearLimit")}
         </span>
       ) : null}
@@ -296,7 +312,7 @@ export function SaasLoadingState({
       aria-live="polite"
       aria-busy="true"
       className="stack"
-      style={{ gap: 10, ...(variant === "panel" ? panelStyle : null), ...style }}
+      style={{ gap: 12, ...(variant === "panel" ? panelStyle : null), ...style }}
     >
       {Array.from({ length: count }, (_unused, index) => (
         <SaasSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} height={14} />
@@ -337,33 +353,17 @@ export function SaasEmptyState({
   const resolvedHint =
     hint ?? t(variant === "noResults" ? "saas.common.noResultsHint" : "saas.common.emptyHint");
 
+  // Аломат: базаи холӣ — қуттии вуруд; филтр чизе наёфт — ҷустуҷӯ.
   return (
-    <div
-      className="stack"
-      data-variant={variant}
-      style={{
-        gap: 8,
-        justifyItems: "center",
-        textAlign: "center",
-        padding: compact ? "20px 12px" : "40px 16px",
-        color: saasColors.textMuted,
-        ...style,
-      }}
-    >
-      <p style={{ margin: 0, fontSize: compact ? 14 : 16, fontWeight: 600, color: saasColors.text }}>
-        {resolvedTitle}
-      </p>
-      {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-          {resolvedHint}
-        </p>
-      )}
-      {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
-          {action}
-        </div>
-      ) : null}
-    </div>
+    <EmptyState
+      variant={variant}
+      compact={compact}
+      title={resolvedTitle}
+      hint={resolvedHint === "" ? undefined : resolvedHint}
+      action={action}
+      icon={variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+      style={style}
+    />
   );
 }
 
@@ -438,7 +438,19 @@ export function SaasErrorState({
   style,
 }: SaasErrorStateProps) {
   const { t } = useLocale();
+  useBhUiStyles();
   const keys = ERROR_VARIANT_KEYS[variant];
+
+  // Тасмаи чап маънои ҳолатро такрор мекунад (матн ҳамеша ҳаст): хатои
+  // воқеӣ — сурх; «ҳудуди план» — амбар; «модул дар план нест» — аксент.
+  const stripe =
+    variant === "plan_limit"
+      ? saasColors.warning
+      : variant === "feature_locked"
+        ? saasColors.accent
+        : saasColors.danger;
+  const Mark =
+    variant === "plan_limit" ? IconWarning : variant === "feature_locked" ? IconLock : IconError;
 
   const metricKey = planLimit === null ? null : limitNameKey(planLimit.resource);
   const translatedMetric = metricKey === null ? null : t(metricKey);
@@ -454,13 +466,32 @@ export function SaasErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 8,
+        padding: compact ? "12px 16px" : "20px 24px",
+        border: `1px solid ${saasColors.border}`,
+        borderLeft: `3px solid ${stripe}`,
+        borderRadius: bhRadius.lg,
+        background: saasColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: saasColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: saasColors.text,
+        }}
+      >
+        <Mark size={18} style={{ color: stripe, flex: "0 0 auto" }} />
         {title ?? t(keys.title)}
       </p>
       {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -495,20 +526,20 @@ export function SaasErrorState({
           {onUpgrade ? (
             <button
               type="button"
-              className="bhsa-focusable"
+              className="bh-btn bhsa-focusable"
+              data-variant="primary"
               onClick={onUpgrade}
-              style={{
-                background: saasColors.accent,
-                borderColor: saasColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {upgradeLabel ?? t("saas.common.action.upgrade")}
             </button>
           ) : null}
           {onRetry ? (
-            <button type="button" className="bhsa-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn bhsa-focusable"
+              data-variant="secondary"
+              onClick={onRetry}
+            >
               {retryLabel ?? t("saas.common.action.retry")}
             </button>
           ) : null}
@@ -558,13 +589,16 @@ export function SaasField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: saasColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: saasColors.danger }}>
+            <span aria-hidden="true" style={{ color: saasColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("saas.common.required")}</span>
@@ -595,10 +629,7 @@ export function SaasField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function saasControlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? saasColors.danger : saasColors.borderStrong,
-  };
+  return controlStyle(invalid);
 }
 
 /** Оё компонент дар БРАУЗЕР зинда шуд (баъди hydration)? */

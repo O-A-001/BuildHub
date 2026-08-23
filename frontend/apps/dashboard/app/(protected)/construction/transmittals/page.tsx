@@ -17,6 +17,7 @@
 
 import { useCallback, useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconAdd, IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import {
   DISTRIBUTION_PURPOSES,
   TRANSMITTAL_STATUSES,
@@ -37,6 +38,7 @@ import {
   parseManualIds,
   useConstructionError,
   useConstructionMutation,
+  constructionColors,
 } from "../../../features/construction/shared";
 import {
   CodeSelect,
@@ -212,7 +214,9 @@ export default function ConstructionTransmittalsPage() {
           {canManage && row.status === "draft" ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
               data-action="issue"
               disabled={act.loading}
               onClick={() => void act.mutate("issue", row.id, row.row_version)}
@@ -223,7 +227,9 @@ export default function ConstructionTransmittalsPage() {
           {row.status === "issued" ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
               data-action="acknowledge"
               disabled={act.loading}
               onClick={() => void act.mutate("acknowledge", row.id, row.row_version)}
@@ -260,12 +266,14 @@ export default function ConstructionTransmittalsPage() {
           canManage ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 resetForm();
                 setCreating(true);
               }}
             >
+              <IconAdd size={16} />
               {dt("construction.documents.transmittal.action.create")}
             </button>
           ) : null
@@ -334,7 +342,7 @@ export default function ConstructionTransmittalsPage() {
                 {t(ORDERING_LABEL_KEYS[field])}
               </option>
             ))}
-            <option value="-created_at">{t("construction.common.createdAt")} ↓</option>
+            <option value="-created_at">{t("construction.common.createdAt")}</option>
           </select>
         </label>
       </ConstructionFilters>
@@ -365,23 +373,29 @@ export default function ConstructionTransmittalsPage() {
       >
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={list.page <= 1 || list.loading}
           onClick={() => list.setPage(list.page - 1)}
         >
+          <IconChevronLeft size={14} />
           {t("construction.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }}>
+        <span style={{ fontSize: 12, color: constructionColors.textMuted, fontVariantNumeric: "tabular-nums" }}>
           {t("construction.common.page")} {list.page} {t("construction.common.of")} {list.pageCount}{" "}
           · {t("construction.common.total")}: {list.count}
         </span>
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={list.page >= list.pageCount || list.loading}
           onClick={() => list.setPage(list.page + 1)}
         >
           {t("construction.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </nav>
 

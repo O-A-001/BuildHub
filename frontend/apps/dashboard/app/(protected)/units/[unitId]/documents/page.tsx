@@ -6,6 +6,9 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../../components/coreStyles";
+import { PageHeader } from "../../../projects/_shared/state";
 import { formatDateTime } from "@buildhub/i18n";
 import type { UnitDocument, UnitDocumentType } from "@buildhub/types";
 import Pagination from "../../../../components/Pagination";
@@ -13,7 +16,7 @@ import { useQueryState } from "../../../../components/unit/useQueryState";
 import { useApiError } from "../../../../components/unit/useApiError";
 import { useRouteId } from "../../../../components/unit/useRouteId";
 import { useUnitLocale } from "../../../../components/unit/unitI18n";
-import { LabeledField, Section } from "../../../../components/unit/ui";
+import { ErrorBanner, LabeledField, LoadingBlock, Section } from "../../../../components/unit/ui";
 
 const DOC_TYPES: readonly UnitDocumentType[] = [
   "contract",
@@ -30,6 +33,8 @@ function DocumentsInner() {
   const unitId = useRouteId("unitId");
   const { client, hasPermission } = useAuth();
   const { t, locale } = useUnitLocale();
+  useCoreSharedStyles();
+  useInventoryStyles();
   const { error, setError, fail } = useApiError();
   const [query, setQuery] = useQueryState<typeof DEFAULTS>(DEFAULTS);
 
@@ -115,16 +120,24 @@ function DocumentsInner() {
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{t("nav.documents")}</h1>
-        <Link href={`/units/${unitId}`}>{t("common.back")}</Link>
-      </div>
+      <PageHeader
+        title={t("nav.documents")}
+        breadcrumbs={[
+          { href: "/units", label: t("nav.units") },
+          { href: `/units/${unitId}`, label: t("common.details") },
+        ]}
+      >
+        <Link href={`/units/${unitId}`} className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("common.back")}
+        </Link>
+      </PageHeader>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBanner message={error} />
 
       {canUpload && (
         <Section title={t("units.documents.attach")}>
-          <form className="row" style={{ alignItems: "flex-start" }} onSubmit={attach}>
+          <form className="bhinv-form-grid" onSubmit={attach}>
             <LabeledField
               label={`${t("units.media.fileId")} *`}
               htmlFor="bh-doc-file"
@@ -163,7 +176,7 @@ function DocumentsInner() {
                 <option value="1">{t("common.yes")}</option>
               </select>
             </LabeledField>
-            <button type="submit" disabled={busy} style={{ marginTop: 16 }}>
+            <button type="submit" className="bh-btn" data-variant="primary" disabled={busy} style={{ alignSelf: "end" }}>
               {busy ? t("common.saving") : t("common.add")}
             </button>
           </form>
@@ -171,10 +184,10 @@ function DocumentsInner() {
       )}
 
       {loading ? (
-        <div>{t("common.loading")}</div>
+        <LoadingBlock />
       ) : (
-        <div className="table-wrap">
-          <table>
+        <div className="bhcore-table-wrap">
+          <table className="bhcore-table">
             <thead>
               <tr>
                 <th>{t("field.type")}</th>
@@ -188,18 +201,38 @@ function DocumentsInner() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>{t(`docType.${row.doc_type}`)}</td>
-                  <td>{row.title || dash}</td>
-                  <td>{row.original_filename}</td>
-                  <td>{row.is_confidential ? t("common.yes") : t("common.no")}</td>
-                  <td>{formatDateTime(locale, row.created_at)}</td>
+                  <td>
+                    <span className="bhcore-cell-label" aria-hidden="true">
+                      {t("field.type")}
+                    </span>
+                    {t(`docType.${row.doc_type}`)}</td>
+                  <td>
+                    <span className="bhcore-cell-label" aria-hidden="true">
+                      {t("field.title")}
+                    </span>
+                    {row.title || dash}</td>
+                  <td>
+                    <span className="bhcore-cell-label" aria-hidden="true">
+                      {t("field.file")}
+                    </span>
+                    {row.original_filename}</td>
+                  <td>
+                    <span className="bhcore-cell-label" aria-hidden="true">
+                      {t("units.documents.confidential")}
+                    </span>
+                    {row.is_confidential ? t("common.yes") : t("common.no")}</td>
+                  <td>
+                    <span className="bhcore-cell-label" aria-hidden="true">
+                      {t("field.createdAt")}
+                    </span>
+                    {formatDateTime(locale, row.created_at)}</td>
                   <td>
                     <div className="row">
-                      <button type="button" onClick={() => void open(row.id)}>
+                      <button type="button" className="bh-btn" data-variant="secondary" data-size="sm" onClick={() => void open(row.id)}>
                         {t("common.download")}
                       </button>
                       {canDelete && (
-                        <button type="button" onClick={() => void remove(row.id)} disabled={busy}>
+                        <button type="button" className="bh-btn" data-variant="ghost" data-size="sm" onClick={() => void remove(row.id)} disabled={busy}>
                           {t("common.delete")}
                         </button>
                       )}

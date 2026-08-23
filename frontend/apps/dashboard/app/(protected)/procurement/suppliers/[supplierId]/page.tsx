@@ -11,8 +11,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconAdd, IconShow } from "@buildhub/ui";
 import type {
   Supplier,
   SupplierBankDetailCreateBody,
@@ -21,6 +22,7 @@ import { useLocale } from "../../../../locale";
 import {
   PROCUREMENT_NAMESPACES,
   PROCUREMENT_PERMISSIONS,
+  ProcurementDetailField,
   ProcurementDialog,
   ProcurementEmptyState,
   ProcurementErrorState,
@@ -28,6 +30,7 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementVersionConflictDialog,
   controlStyle,
@@ -35,8 +38,6 @@ import {
   decimalText,
   isForbiddenError,
   isNotFoundError,
-  panelStyle,
-  procurementColors,
   procurementRoutes,
   supplierActionsFor,
   useProcurementError,
@@ -51,27 +52,6 @@ import {
   type ProcurementActionSpec,
   type SupplierAction,
 } from "../../../../features/procurement";
-
-/** Ҷуфти «нишона + қимат» дар корти тафсилот. */
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 12, color: procurementColors.textMuted, fontWeight: 600 }}>
-        {label}
-      </span>
-      <span style={{ fontSize: 14, overflowWrap: "anywhere" }}>{value}</span>
-    </div>
-  );
-}
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** Панели амалҳои гузариш + диалоги сабаб + 409 stale. */
 function SupplierActions({
@@ -124,17 +104,13 @@ function SupplierActions({
           <button
             key={spec.action}
             type="button"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
+            data-variant={spec.danger ? "danger" : "secondary"}
             onClick={() => {
               mutation.reset();
               setReason("");
               setPendingSpec(spec);
             }}
-            style={
-              spec.danger
-                ? { borderColor: procurementColors.danger, color: procurementColors.danger }
-                : undefined
-            }
           >
             {t(spec.labelKey)}
           </button>
@@ -227,7 +203,7 @@ function BankDetailsPanel({ supplier, canManage }: { supplier: Supplier; canMana
   const rows = revealed && full.data !== null ? full.data : supplier.bank_details;
 
   return (
-    <Panel title={t("procurement.suppliers.bank.title")}>
+    <ProcurementSection title={t("procurement.suppliers.bank.title")}>
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
         {t("procurement.suppliers.bank.maskedHint")}
       </p>
@@ -235,23 +211,19 @@ function BankDetailsPanel({ supplier, canManage }: { supplier: Supplier; canMana
       {rows.length === 0 ? (
         <ProcurementEmptyState compact title={t("procurement.suppliers.bank.empty")} hint="" />
       ) : (
-        <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+        <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
           {rows.map((detail) => (
-            <li
-              key={detail.id}
-              className="row"
-              style={{ gap: 16, flexWrap: "wrap", fontSize: 14 }}
-            >
-              <Field label={t("procurement.suppliers.bank.bankName")} value={detail.bank_name} />
-              <Field
+            <li key={detail.id} className="bhp-detail-grid">
+              <ProcurementDetailField label={t("procurement.suppliers.bank.bankName")} value={detail.bank_name} />
+              <ProcurementDetailField
                 label={t("procurement.suppliers.bank.accountNumber")}
                 value={detail.account_number}
               />
               {detail.bik !== "" ? (
-                <Field label={t("procurement.suppliers.bank.bik")} value={detail.bik} />
+                <ProcurementDetailField label={t("procurement.suppliers.bank.bik")} value={detail.bik} />
               ) : null}
               {detail.swift !== "" ? (
-                <Field label={t("procurement.suppliers.bank.swift")} value={detail.swift} />
+                <ProcurementDetailField label={t("procurement.suppliers.bank.swift")} value={detail.swift} />
               ) : null}
             </li>
           ))}
@@ -272,11 +244,23 @@ function BankDetailsPanel({ supplier, canManage }: { supplier: Supplier; canMana
       {canManage ? (
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           {!revealed ? (
-            <button type="button" className="bhp-focusable" onClick={() => setRevealed(true)}>
+            <button
+              type="button"
+              className="bh-btn bhp-focusable"
+              data-variant="secondary"
+              onClick={() => setRevealed(true)}
+            >
+              <IconShow size={16} />
               {t("procurement.suppliers.bank.showFull")}
             </button>
           ) : null}
-          <button type="button" className="bhp-focusable" onClick={() => setAddOpen(true)}>
+          <button
+            type="button"
+            className="bh-btn bhp-focusable"
+            data-variant="secondary"
+            onClick={() => setAddOpen(true)}
+          >
+            <IconAdd size={16} />
             {t("procurement.suppliers.bank.addTitle")}
           </button>
         </div>
@@ -367,7 +351,7 @@ function BankDetailsPanel({ supplier, canManage }: { supplier: Supplier; canMana
           )}
         </ProcurementField>
       </ProcurementDialog>
-    </Panel>
+    </ProcurementSection>
   );
 }
 
@@ -446,14 +430,14 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
         }
       />
 
-      <Panel title={t("procurement.common.details")}>
-        <div className="bhp-grid-3">
-          <Field label={t("procurement.suppliers.field.legalName")} value={supplier.legal_name} />
-          <Field
+      <ProcurementSection title={t("procurement.common.details")}>
+        <div className="bhp-detail-grid">
+          <ProcurementDetailField label={t("procurement.suppliers.field.legalName")} value={supplier.legal_name} />
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.taxId")}
             value={supplier.tax_id === "" ? t("procurement.common.notSet") : supplier.tax_id}
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.registrationNumber")}
             value={
               supplier.registration_number === ""
@@ -461,8 +445,8 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
                 : supplier.registration_number
             }
           />
-          <Field label={t("procurement.suppliers.field.currency")} value={supplier.currency} />
-          <Field
+          <ProcurementDetailField label={t("procurement.suppliers.field.currency")} value={supplier.currency} />
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.paymentTerms")}
             value={
               supplier.payment_terms === ""
@@ -470,7 +454,7 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
                 : supplier.payment_terms
             }
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.leadTimeDays")}
             value={
               supplier.lead_time_days === null
@@ -478,21 +462,21 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
                 : String(supplier.lead_time_days)
             }
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.minimumOrderAmount")}
             value={decimalText(supplier.minimum_order_amount, t("procurement.common.notSet"))}
           />
-          <Field
+          <ProcurementDetailField
             label={t("procurement.suppliers.field.rating")}
             value={decimalText(supplier.rating, t("procurement.common.notSet"))}
           />
         </div>
         {supplier.notes !== "" ? (
-          <Field label={t("procurement.suppliers.field.notes")} value={supplier.notes} />
+          <ProcurementDetailField label={t("procurement.suppliers.field.notes")} value={supplier.notes} />
         ) : null}
-      </Panel>
+      </ProcurementSection>
 
-      <Panel title={t("procurement.suppliers.contacts.title")}>
+      <ProcurementSection title={t("procurement.suppliers.contacts.title")}>
         {contacts.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(contacts.data?.results ?? []).length === 0 && !contacts.loading ? (
           <ProcurementEmptyState
@@ -501,10 +485,10 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             hint=""
           />
         ) : (
-          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
             {(contacts.data?.results ?? []).map((contact) => (
-              <li key={contact.id} className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-                <Field
+              <li key={contact.id} className="bhp-detail-grid">
+                <ProcurementDetailField
                   label={t("procurement.suppliers.contacts.name")}
                   value={
                     contact.is_primary
@@ -513,21 +497,21 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
                   }
                 />
                 {contact.role !== "" ? (
-                  <Field label={t("procurement.suppliers.contacts.role")} value={contact.role} />
+                  <ProcurementDetailField label={t("procurement.suppliers.contacts.role")} value={contact.role} />
                 ) : null}
                 {contact.phone !== "" ? (
-                  <Field label={t("procurement.suppliers.contacts.phone")} value={contact.phone} />
+                  <ProcurementDetailField label={t("procurement.suppliers.contacts.phone")} value={contact.phone} />
                 ) : null}
                 {contact.email !== "" ? (
-                  <Field label={t("procurement.suppliers.contacts.email")} value={contact.email} />
+                  <ProcurementDetailField label={t("procurement.suppliers.contacts.email")} value={contact.email} />
                 ) : null}
               </li>
             ))}
           </ul>
         )}
-      </Panel>
+      </ProcurementSection>
 
-      <Panel title={t("procurement.suppliers.addresses.title")}>
+      <ProcurementSection title={t("procurement.suppliers.addresses.title")}>
         {addresses.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(addresses.data?.results ?? []).length === 0 && !addresses.loading ? (
           <ProcurementEmptyState
@@ -536,7 +520,7 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             hint=""
           />
         ) : (
-          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
             {(addresses.data?.results ?? []).map((address) => (
               <li key={address.id} className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <ProcurementStatusBadge
@@ -554,9 +538,9 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </ProcurementSection>
 
-      <Panel title={t("procurement.suppliers.documents.title")}>
+      <ProcurementSection title={t("procurement.suppliers.documents.title")}>
         {documents.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(documents.data?.results ?? []).length === 0 && !documents.loading ? (
           <ProcurementEmptyState
@@ -565,7 +549,7 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             hint=""
           />
         ) : (
-          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
             {(documents.data?.results ?? []).map((doc) => (
               <li key={doc.id} className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <ProcurementStatusBadge
@@ -585,9 +569,9 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </ProcurementSection>
 
-      <Panel title={t("procurement.suppliers.evaluations.title")}>
+      <ProcurementSection title={t("procurement.suppliers.evaluations.title")}>
         {evaluations.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(evaluations.data?.results ?? []).length === 0 && !evaluations.loading ? (
           <ProcurementEmptyState
@@ -596,30 +580,30 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             hint=""
           />
         ) : (
-          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
             {(evaluations.data?.results ?? []).map((evaluation) => (
-              <li key={evaluation.id} className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-                <Field
+              <li key={evaluation.id} className="bhp-detail-grid">
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.period")}
                   value={evaluation.period}
                 />
-                <Field
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.quality")}
                   value={evaluation.quality}
                 />
-                <Field
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.delivery")}
                   value={evaluation.delivery}
                 />
-                <Field
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.price")}
                   value={evaluation.price}
                 />
-                <Field
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.communication")}
                   value={evaluation.communication}
                 />
-                <Field
+                <ProcurementDetailField
                   label={t("procurement.suppliers.evaluations.compliance")}
                   value={evaluation.compliance}
                 />
@@ -627,9 +611,9 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </ProcurementSection>
 
-      <Panel title={t("procurement.suppliers.contracts.title")}>
+      <ProcurementSection title={t("procurement.suppliers.contracts.title")}>
         {contracts.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(contracts.data?.results ?? []).length === 0 && !contracts.loading ? (
           <ProcurementEmptyState
@@ -638,7 +622,7 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             hint=""
           />
         ) : (
-          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 8 }}>
+          <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
             {(contracts.data?.results ?? []).map((contract) => (
               <li key={contract.id} className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <Link
@@ -662,7 +646,7 @@ function SupplierDetailContent({ supplierId }: { supplierId: string }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </ProcurementSection>
 
       <BankDetailsPanel supplier={supplier} canManage={canManage} />
     </div>

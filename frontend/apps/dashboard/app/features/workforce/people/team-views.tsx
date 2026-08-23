@@ -20,10 +20,12 @@ import {
   type WorkTeam,
   type WorkTeamCreateBody,
 } from "@buildhub/types";
+import { bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   NON_FIELD_KEY,
   TEAM_STATUS_TONES,
+  WorkforceAvatar,
   WorkforceDialog,
   WorkforceEmptyState,
   WorkforceErrorState,
@@ -68,7 +70,7 @@ export function TeamListView() {
       key: "code",
       header: t("workforce.common.field.code"),
       render: (row) => (
-        <Link href={workforcePeopleRoutes.team(row.id)} className="bhw-focusable">
+        <Link href={workforcePeopleRoutes.team(row.id)} className="bhwf-focusable">
           {row.code}
         </Link>
       ),
@@ -113,7 +115,7 @@ export function TeamListView() {
         ]}
         actions={
           canManage ? (
-            <Link href={workforcePeopleRoutes.teamNew} className="bhw-focusable">
+            <Link href={workforcePeopleRoutes.teamNew} className="bh-btn" data-variant="primary">
               {t("workforce.teams.createTitle")}
             </Link>
           ) : null
@@ -335,12 +337,13 @@ function TeamFormContent() {
         ) : null}
 
         <div className="row" style={{ gap: 8 }}>
-          <button type="submit" className="bhw-focusable" disabled={create.loading}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
             {create.loading ? t("workforce.common.saving") : t("workforce.common.action.create")}
           </button>
           <button
             type="button"
-            className="bhw-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => router.push(workforcePeopleRoutes.teams)}
             disabled={create.loading}
           >
@@ -487,7 +490,8 @@ export function TeamDetailView({ teamId }: { teamId: string }) {
             <>
               <button
                 type="button"
-                className="bhw-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 onClick={() => {
                   resetMutations();
                   setDialog({ kind: "add" });
@@ -497,7 +501,8 @@ export function TeamDetailView({ teamId }: { teamId: string }) {
               </button>
               <button
                 type="button"
-                className="bhw-focusable"
+                className="bh-btn"
+                data-variant="secondary"
                 onClick={() => {
                   resetMutations();
                   setDialog({ kind: "leader" });
@@ -536,9 +541,14 @@ export function TeamDetailView({ teamId }: { teamId: string }) {
                 key: "worker",
                 header: t("workforce.common.field.worker"),
                 render: (row) => (
-                  <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhw-focusable">
-                    {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
-                  </Link>
+                  <span
+                    style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}
+                  >
+                    <WorkforceAvatar name={row.worker_display} size="sm" />
+                    <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhwf-focusable">
+                      {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
+                    </Link>
+                  </span>
                 ),
               },
               {
@@ -559,7 +569,10 @@ export function TeamDetailView({ teamId }: { teamId: string }) {
                   canManage ? (
                     <button
                       type="button"
-                      className="bhw-focusable"
+                      className="bh-btn"
+                      data-variant="ghost"
+                      data-size="sm"
+                      style={{ color: bhColors.danger }}
                       onClick={() => {
                         resetMutations();
                         setDialog({

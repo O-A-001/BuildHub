@@ -6,11 +6,14 @@ import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import { fieldErrorMessage } from "@buildhub/i18n";
 
+import { BhLogo, IconLock } from "@buildhub/ui";
+
 import { LocaleSwitcher } from "../../../LocaleSwitcher";
 import { useLocale } from "../../../locale";
 import {
   FieldBanner,
   FieldPageHeader,
+  fieldColors,
   fieldRoutes,
   useOnline,
 } from "../../../features/field/shared";
@@ -75,6 +78,9 @@ export default function FieldLoginPage() {
 
   return (
     <div style={{ maxWidth: 420, margin: "0 auto" }}>
+      <div style={{ margin: "8px 0 20px" }}>
+        <BhLogo size={17} />
+      </div>
       <FieldPageHeader title={t("field.login.title")} />
 
       {online ? null : (
@@ -83,13 +89,13 @@ export default function FieldLoginPage() {
           testId="field-login-offline"
           title={t("field.login.offline")}
           message={t("field.login.offlineHint")}
-          style={{ position: "static", marginBottom: 16, borderRadius: 12 }}
+          style={{ position: "static", marginBottom: 16, borderRadius: 8, border: "1px solid" }}
         />
       )}
 
       <form onSubmit={onSubmit} style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "grid", gap: 6 }}>
-          <label htmlFor="bhfl-identifier" style={{ fontSize: 14, fontWeight: 600 }}>
+          <label htmlFor="bhfl-identifier" className="bhfl-label" style={{ marginBottom: 0 }}>
             {t("field.login.identifier")}
           </label>
           <input
@@ -110,7 +116,7 @@ export default function FieldLoginPage() {
         </div>
 
         <div style={{ display: "grid", gap: 6 }}>
-          <label htmlFor="bhfl-password" style={{ fontSize: 14, fontWeight: 600 }}>
+          <label htmlFor="bhfl-password" className="bhfl-label" style={{ marginBottom: 0 }}>
             {t("field.login.password")}
           </label>
           <input
@@ -125,7 +131,7 @@ export default function FieldLoginPage() {
         </div>
 
         <div style={{ display: "grid", gap: 6 }}>
-          <label htmlFor="bhfl-totp" style={{ fontSize: 14, fontWeight: 600 }}>
+          <label htmlFor="bhfl-totp" className="bhfl-label" style={{ marginBottom: 0 }}>
             {t("field.login.totp")}
           </label>
           <input
@@ -138,16 +144,26 @@ export default function FieldLoginPage() {
             inputMode="numeric"
             aria-describedby="bhfl-totp-hint"
           />
-          <span id="bhfl-totp-hint" style={{ fontSize: 13, color: "#64748b" }}>
+          <span id="bhfl-totp-hint" style={{ fontSize: 13, color: fieldColors.textMuted }}>
             {t("field.login.totpHint")}
           </span>
         </div>
 
         {error ? (
-          <div role="alert" style={{ display: "grid", gap: 4 }}>
-            <span style={{ color: "#b91c1c", fontSize: 14, fontWeight: 600 }}>{error}</span>
+          <div
+            role="alert"
+            style={{
+              display: "grid",
+              gap: 4,
+              padding: "10px 12px",
+              borderRadius: 6,
+              background: fieldColors.dangerSoft,
+              borderLeft: `3px solid ${fieldColors.danger}`,
+            }}
+          >
+            <span style={{ color: fieldColors.danger, fontSize: 14, fontWeight: 600 }}>{error}</span>
             {requestId ? (
-              <span style={{ color: "#64748b", fontSize: 12 }}>
+              <span style={{ color: fieldColors.textMuted, fontSize: 12 }}>
                 {t("field.common.requestId")}: <code style={{ userSelect: "all" }}>{requestId}</code>
               </span>
             ) : null}
@@ -155,7 +171,8 @@ export default function FieldLoginPage() {
         ) : null}
 
         <button type="submit" className="bhfl-btn bhfl-btn-primary" disabled={busy}>
-          {busy ? t("field.login.submitting") : t("field.login.submit")}
+          <IconLock size={18} />
+          <span>{busy ? t("field.login.submitting") : t("field.login.submit")}</span>
         </button>
 
         {/* *** ЧАРО ИН ҶО `<a>`, НА `<Link>` ***
@@ -181,7 +198,8 @@ export default function FieldLoginPage() {
           className="bhfl-touch"
           style={{
             fontSize: 15,
-            color: "#2563eb",
+            fontWeight: 600,
+            color: fieldColors.accentText,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -203,7 +221,8 @@ export default function FieldLoginPage() {
         <LocaleSwitcher
           testId="field-login-locale-switcher"
           buttonClassName="bhfl-touch bhfl-btn"
-          style={{ display: "flex", gap: 8, justifyContent: "center" }}
+          className="bhfl-segment"
+          style={{ marginTop: 8 }}
         />
       </form>
     </div>

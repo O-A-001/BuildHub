@@ -85,7 +85,7 @@ export default function InstallmentsPage() {
             {t(balanceErrorKey)}
           </p>
         ) : balance === null ? (
-          <p className="muted" role="status">
+          <p className="muted loading" role="status">
             {t("customerPortal.common.state.loading")}
           </p>
         ) : (
@@ -153,7 +153,7 @@ export default function InstallmentsPage() {
           </button>
         </section>
       ) : plans === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : plans.length === 0 ? (

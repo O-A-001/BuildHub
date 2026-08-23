@@ -290,7 +290,7 @@ function MatchPanel({
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoices.matchTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoices.matchTitle")}</h2>
         {spec === null ? null : (
           <button
             type="button"
@@ -555,7 +555,7 @@ function InvoiceDetailContent({ invoiceId }: { invoiceId: string }) {
       />
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoices.summaryTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoices.summaryTitle")}</h2>
         {summary.loading && summary.data === null ? (
           <FinanceLoadingState variant="inline" label={t("finance.common.loadingNumbers")} />
         ) : null}
@@ -602,7 +602,7 @@ function InvoiceDetailContent({ invoiceId }: { invoiceId: string }) {
       <MatchPanel invoice={invoice} onMatched={(next) => detail.setData(next)} />
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoiceLines.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoiceLines.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.invoiceLines.linksHint")}
         </p>
@@ -623,7 +623,7 @@ function InvoiceDetailContent({ invoiceId }: { invoiceId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoices.paymentsTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoices.paymentsTitle")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.paymentAllocations.readOnlyHint")}
         </p>
@@ -646,7 +646,7 @@ function InvoiceDetailContent({ invoiceId }: { invoiceId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoices.attachmentsTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoices.attachmentsTitle")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.invoices.attachmentsHint")}
         </p>
@@ -663,7 +663,7 @@ function InvoiceDetailContent({ invoiceId }: { invoiceId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.invoices.timelineTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.invoices.timelineTitle")}</h2>
         <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
           <li className="stack" style={{ gap: 2 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>

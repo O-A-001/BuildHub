@@ -9,46 +9,41 @@
 // префикси ЯГОНАи ин домен аст — ҳар синфи нави ин модул маҳз бо он сар
 // мешавад.
 //
+// *** РАНГ АЗ `@buildhub/ui` МЕОЯД ***
+// `integrationColors`, `INTEGRATION_TONES` ва объектҳои style номҳои кӯҳнаи
+// худро нигоҳ медоранд (то файлҳои воридкунанда бетағйир монанд), вале қимат аз
+// `tokens.ts`-и умумӣ мехонанд. Ранг як ҷо иваз мешавад — ва дар тамоми
+// маҳсулот.
+//
 // ҚОИДА (§28): ранг ҳеҷ гоҳ ягона ҳомили маъно нест — ҳар оҳанг ҷуфти худро
 // дар МАТН дорад. Коди ношинос ба `"neutral"` меафтад, яъне ҳолати нави
 // backend саҳифаро намешиканад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  badgeStyle as bhBadgeStyle,
+  bhColors,
+  bhToneFromMap,
+  checkboxStyle as bhCheckboxStyle,
+  moduleCss,
+  monoStyle as bhMonoStyle,
+  panelStyle as bhPanelStyle,
+  srOnly as bhSrOnly,
+  useBhUiStyles,
+  useInjectedStyles,
+  type BhTone,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const integrationColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  positive: "#15803d",
-  overlay: "rgba(15,23,42,0.45)",
-  code: "#0f172a",
-  codeSurface: "#f1f5f9",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `globals.css` ва `@buildhub/ui`) ----------
+export const integrationColors = { ...bhColors } as const;
 
 /** Оҳанги визуалӣ; ҳеҷ маънои доменӣ надорад — танҳо ранг. */
-export type IntegrationTone = "neutral" | "info" | "success" | "warning" | "danger";
+export type IntegrationTone = BhTone;
 
-export interface IntegrationToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  dot: string;
-}
+export type IntegrationToneStyle = (typeof BH_TONES)[BhTone];
 
-export const INTEGRATION_TONES: Readonly<Record<IntegrationTone, IntegrationToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-};
+export const INTEGRATION_TONES = BH_TONES;
 
 /**
  * Оҳанги ҳолати калид.
@@ -113,8 +108,7 @@ export function integrationToneFromMap(
   code: string | null | undefined,
   fallback: IntegrationTone = "neutral"
 ): IntegrationTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 /**
@@ -134,100 +128,45 @@ export function failureTone(count: number): IntegrationTone {
 // --- объектҳои style-и такроршаванда -----------------------------------------
 
 /** Матн танҳо барои screen reader. */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+/** Плейти ҳолат — росткунҷаи радиуси 4, на pill. */
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${integrationColors.border}`,
-  borderRadius: 12,
-  background: integrationColors.surface,
-  padding: 20,
-};
+/** Панел — ҳошияи 1px, радиуси 8, бе соя. */
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 /** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: integrationColors.accent,
-};
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
 /** Матни мошинӣ: код, префикс, роҳи API. */
-export const monoStyle: CSSProperties = {
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-  fontSize: 12,
-};
+export const monoStyle: CSSProperties = bhMonoStyle;
 
 export const INTEGRATION_STYLE_ELEMENT_ID = "integrations-shared-styles";
 
 /**
- * CSS-и муштарак — танҳо он чизе, ки бо `style`-и inline имконнопазир аст:
- * media query, keyframes ва `::backdrop`. Префикси `bhin-`.
+ * CSS-и муштарак — қоидаҳои умумӣ (ҷадвал, скелет, фокус, диалог, `code`,
+ * `scroll`, grid-ҳо ва табдили ҷадвал → корт дар ≤720px) аз `moduleCss("bhin")`
+ * меоянд; ин ҷо танҳо қоидаҳои ХОСИ модул мемонанд.
  *
- * Ҷадвал дар экрани танг ба КОРТ табдил меёбад: маъмур журнали таҳвилро
- * аксаран аз телефон мекушояд (ҳодиса шаб рух медиҳад) ва ҷадвали ба рост
- * баромада онро бекор мекард.
+ * Сатҳи таҳиягар: `code` дар мономатн рӯи сатҳи фурӯрафта; `.bhin-scroll`
+ * рӯйхати дарозро (136 рӯйдод) дар дохили диалог мебандад ва дар ин ҷо
+ * padding-и дохилии худро мегирад.
  */
-export const INTEGRATION_SHARED_CSS = `
-.bhin-table-wrap { overflow-x: auto; }
-.bhin-table { width: 100%; border-collapse: collapse; }
-.bhin-table th, .bhin-table td { vertical-align: top; }
-.bhin-table th { white-space: nowrap; text-align: left; }
-.bhin-cell-label { display: none; }
-.bhin-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: bhin-pulse 1.4s ease-in-out infinite; }
-@keyframes bhin-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .bhin-skeleton { animation: none; } }
-.bhin-focusable:focus-visible, .bhin-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.bhin-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.bhin-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.bhin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.bhin-code { display: block; overflow-x: auto; white-space: pre; padding: 12px 14px; border-radius: 10px; background: #f1f5f9; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; }
-.bhin-scroll { max-height: 320px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 10px; }
-.bhin-chart-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr) auto; gap: 10px; align-items: center; }
-@media (max-width: 720px) {
-  .bhin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bhin-table, .bhin-table tbody, .bhin-table tr, .bhin-table td { display: block; width: 100%; }
-  .bhin-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .bhin-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .bhin-table tr td:last-child { border-bottom: 0; }
-  .bhin-table td[data-hide-mobile="1"] { display: none; }
-  .bhin-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-  .bhin-chart-row { grid-template-columns: 1fr; }
-}
+export const INTEGRATION_SHARED_CSS = `${moduleCss("bhin")}
+/* танҳо қоидаҳои хоси модул — бо токенҳо */
+.bhin-scroll { padding: 10px 12px; background: ${bhColors.surface}; }
+.bhin-code { margin: 0; border: 1px solid ${bhColors.border}; }
 `;
 
-/** Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад. */
+/**
+ * Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад.
+ *
+ * Ҳамзамон CSS-и примитивҳои `@buildhub/ui` (`.bh-btn`, `.bh-panel`…) ворид
+ * мешавад: ҳар компоненти модул, ки `bh-btn`-ро истифода мебарад, бе
+ * вобастагӣ ба тартиби render услуби худро мегирад.
+ */
 export function useIntegrationStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(INTEGRATION_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = INTEGRATION_STYLE_ELEMENT_ID;
-    element.textContent = INTEGRATION_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useBhUiStyles();
+  useInjectedStyles(INTEGRATION_STYLE_ELEMENT_ID, INTEGRATION_SHARED_CSS);
 }

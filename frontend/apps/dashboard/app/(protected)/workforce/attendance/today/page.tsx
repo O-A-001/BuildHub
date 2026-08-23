@@ -135,7 +135,8 @@ function TodayContent() {
         return (
           <button
             type="button"
-            className="bhwo-focusable bhwo-big-action"
+            className="bh-btn bhwo-big-action"
+            data-variant="secondary"
             style={{ padding: "8px 16px" }}
             disabled={checkOut.loading}
             onClick={() => {
@@ -267,7 +268,8 @@ function TodayContent() {
 
           <button
             type="button"
-            className="bhwo-focusable bhwo-big-action"
+            className="bh-btn bhwo-big-action"
+            data-variant="primary"
             style={{ maxWidth: 420 }}
             disabled={checkIn.loading || worker.trim() === "" || project.trim() === ""}
             onClick={() => {

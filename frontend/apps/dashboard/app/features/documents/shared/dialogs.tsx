@@ -15,8 +15,9 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { IconWarning, bhColors, bhFont, bhRadius, bhShadow } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { documentColors, srOnly, useDocumentStyles } from "./styles";
+import { monoStyle, srOnly, useDocumentStyles } from "./styles";
 import { documentRequestId, isStaleVersionError } from "./errors";
 
 const FOCUSABLE_SELECTOR = [
@@ -164,48 +165,63 @@ export function DocumentDialog({
         maxWidth: wide ? 760 : 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${documentColors.border}`,
-        borderRadius: 12,
-        padding: 20,
-        background: documentColors.surface,
-        color: documentColors.text,
+        border: `1px solid ${bhColors.border}`,
+        borderRadius: bhRadius.xl,
+        boxShadow: bhShadow.lg,
+        padding: 24,
+        background: bhColors.surface,
+        color: bhColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600 }}>
           {title}
         </h2>
 
         {message ? (
-          <p id={messageId} style={{ margin: 0 }}>
+          <p id={messageId} style={{ margin: 0, fontSize: 14, color: bhColors.textStrong }}>
             {message}
           </p>
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
+          <p
+            className="error"
+            style={{ margin: 0, display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}
+          >
+            <IconWarning size={16} />
             {t("documents.common.confirmIrreversible")}
           </p>
         ) : null}
 
         {children ? (
-          <div ref={bodyRef} className="stack" style={{ gap: 10 }}>
+          <div ref={bodyRef} className="stack" style={{ gap: 12 }}>
             {children}
           </div>
         ) : null}
 
         {error ? (
-          <p role="alert" className="error" style={{ margin: 0 }}>
+          <p role="alert" className="error" style={{ margin: 0, fontWeight: 600 }}>
             {error}
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 12,
+            borderTop: `1px solid ${bhColors.border}`,
+          }}
+        >
+          {/* `ref` лозим аст — `Button`-и умумӣ ref намефиристад, бинобар ин `<button class="bh-btn">`. */}
           <button
             ref={cancelRef}
             type="button"
-            className="bhd-focusable"
+            className="bh-btn bhd-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -214,15 +230,10 @@ export function DocumentDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhd-focusable"
+              className="bh-btn bhd-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? documentColors.danger : documentColors.accent,
-                borderColor: danger ? documentColors.danger : documentColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {pending ? t("documents.common.saving") : (confirmLabel ?? t("documents.common.action.confirm"))}
             </button>
@@ -246,7 +257,7 @@ export function DocumentDialog({
         <div
           aria-hidden="true"
           onClick={requestClose}
-          style={{ position: "fixed", inset: 0, background: documentColors.overlay, zIndex: 49 }}
+          style={{ position: "fixed", inset: 0, background: bhColors.overlay, zIndex: 49 }}
         />
       )}
       {dialog}
@@ -324,12 +335,12 @@ export function DocumentConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("documents.common.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+          <span style={monoStyle}>
             {requestId}
           </span>
         </p>
       ) : null}
-      <p style={{ margin: 0, fontSize: 12, color: documentColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
         {t("documents.common.conflictHint")}
       </p>
     </DocumentDialog>

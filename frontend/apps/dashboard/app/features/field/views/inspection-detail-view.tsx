@@ -56,8 +56,11 @@ import {
   type UUID,
 } from "@buildhub/types";
 
+import { IconDefect } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
+  FieldBadge,
   FieldErrorState,
   FieldLoadingState,
   FieldPageHeader,
@@ -73,6 +76,7 @@ import {
   FieldDialog,
   FieldFormField,
   FieldSection,
+  FieldStatusLine,
   FieldStatusBadge,
   fieldErrorDetailList,
   readFieldPresignedUpload,
@@ -427,22 +431,25 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
                 <li
                   key={row.item_key}
                   data-critical={row.is_critical ? "true" : "false"}
-                  style={{ borderTop: `1px solid ${fieldColors.border}`, paddingTop: 12 }}
+                  className="bhfl-divider"
                 >
-                  <p style={{ margin: "0 0 6px", fontSize: 15, fontWeight: 600 }}>
-                    {row.title === "" ? row.item_key : row.title}
+                  <p
+                    style={{
+                      margin: "0 0 10px",
+                      display: "flex",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 8,
+                      fontSize: 15,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                      {row.title === "" ? row.item_key : row.title}
+                    </span>
                     {/* §28: «критикӣ» матн дорад, на танҳо ранг. */}
                     {row.is_critical ? (
-                      <span
-                        style={{
-                          marginInlineStart: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: fieldColors.danger,
-                        }}
-                      >
-                        {t("field.inspection.critical")}
-                      </span>
+                      <FieldBadge tone="danger" label={t("field.inspection.critical")} withDot={false} />
                     ) : null}
                   </p>
 
@@ -494,12 +501,7 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
                   </FieldFormField>
 
                   {failedCritical ? (
-                    <p
-                      role="alert"
-                      style={{ margin: 0, fontSize: 13, fontWeight: 600, color: fieldColors.danger }}
-                    >
-                      {t("field.inspection.criticalBlocked")}
-                    </p>
+                    <FieldStatusLine kind="error">{t("field.inspection.criticalBlocked")}</FieldStatusLine>
                   ) : null}
 
                   {/*
@@ -534,7 +536,17 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
             бандеро мегӯяд, ки роҳро мебандад.
           */}
           {criticalTitles.length > 0 ? (
-            <div role="alert" data-testid="field-inspection-critical" style={{ marginBottom: 12 }}>
+            <div
+              role="alert"
+              data-testid="field-inspection-critical"
+              style={{
+                marginBottom: 12,
+                padding: "10px 12px",
+                borderRadius: 6,
+                background: fieldColors.dangerSoft,
+                borderLeft: `3px solid ${fieldColors.danger}`,
+              }}
+            >
               <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: fieldColors.danger }}>
                 {t("field.inspection.criticalBlocked")}
               </p>
@@ -550,9 +562,9 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
           ) : null}
 
           {serverCritical.length > 0 ? (
-            <p role="alert" style={{ margin: "0 0 12px", fontSize: 13, color: fieldColors.danger }}>
+            <FieldStatusLine kind="error" style={{ marginBottom: 12 }}>
               {t("field.inspection.criticalBlocked")} {serverCritical.join(", ")}
-            </p>
+            </FieldStatusLine>
           ) : null}
 
           <FieldFormField label={t("field.inspection.outcome")} htmlFor="bhfl-ins-outcome">
@@ -597,9 +609,9 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
           ) : null}
 
           {formError ? (
-            <p role="alert" style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
+            <FieldStatusLine kind="error" style={{ marginBottom: 10 }}>
               {formError}
-            </p>
+            </FieldStatusLine>
           ) : null}
 
           <button
@@ -614,20 +626,20 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
           </button>
 
           {results.status === "done" ? (
-            <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.positive }}>
+            <FieldStatusLine kind="success" style={{ marginTop: 8 }}>
               {t("field.reporting.sent")}
-            </p>
+            </FieldStatusLine>
           ) : null}
           {results.status === "error" ? (
-            <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
+            <FieldStatusLine kind="error" style={{ marginTop: 8 }}>
               {errorText(results.error)}
-            </p>
+            </FieldStatusLine>
           ) : null}
           {online ? null : (
-            <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.warning }}>
+            <FieldStatusLine kind="offline" style={{ marginTop: 8 }}>
               <strong>{t("field.reporting.offlineAction")}</strong>{" "}
               {t("field.reporting.offlineActionHint")}
-            </p>
+            </FieldStatusLine>
           )}
         </FieldSection>
       ) : null}
@@ -656,17 +668,18 @@ export function FieldInspectionDetailView({ inspectionId }: FieldInspectionDetai
           disabled={!online}
           onClick={openDefect}
         >
-          {t("field.inspection.createDefect")}
+          <IconDefect size={18} />
+          <span>{t("field.inspection.createDefect")}</span>
         </button>
         {defect.status === "done" ? (
-          <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.positive }}>
+          <FieldStatusLine kind="success" style={{ marginTop: 8 }}>
             {t("field.reporting.sent")}
-          </p>
+          </FieldStatusLine>
         ) : null}
         {defect.status === "error" ? (
-          <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
+          <FieldStatusLine kind="error" style={{ marginTop: 8 }}>
             {errorText(defect.error)}
-          </p>
+          </FieldStatusLine>
         ) : null}
       </FieldSection>
 

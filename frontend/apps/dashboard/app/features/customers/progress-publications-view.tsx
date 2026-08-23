@@ -156,7 +156,8 @@ export function ProgressPublicationsView() {
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           aria-pressed={selected?.id === row.id}
           onClick={() => setSelected(row)}
         >
@@ -206,7 +207,9 @@ export function ProgressPublicationsView() {
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => void publish.mutate(row)}
               disabled={publish.loading}
             >
@@ -214,7 +217,9 @@ export function ProgressPublicationsView() {
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 setSelected(row);
                 setDialog("unpublish");
@@ -253,7 +258,7 @@ export function ProgressPublicationsView() {
         ]}
         actions={
           canManage ? (
-            <button type="button" className="bhc-focusable" onClick={() => setDialog("create")}>
+            <button type="button" className="bh-btn" data-variant="primary" onClick={() => setDialog("create")}>
               {ct("customers.progress.create")}
             </button>
           ) : null
@@ -261,7 +266,7 @@ export function ProgressPublicationsView() {
       />
 
       <CustomersPanel>
-        <div className="bhc-grid-3">
+        <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.field.status")} htmlFor="customers-publication-status">
             {({ describedBy }) => (
               <select
@@ -358,7 +363,7 @@ export function ProgressPublicationsView() {
             title={ct("customers.progress.media")}
             actions={
               canManage ? (
-                <button type="button" className="bhc-focusable" onClick={() => setDialog("media")}>
+                <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setDialog("media")}>
                   {ct("customers.progress.addMedia")}
                 </button>
               ) : null
@@ -381,7 +386,8 @@ export function ProgressPublicationsView() {
                     {canManage ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="secondary"
                         onClick={() => {
                           void removeMedia.mutate(selected.id, media.id).then(() => list.reload());
                         }}

@@ -5,15 +5,14 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale } from "../../locale";
+import { Loading } from "../projects/_shared/state";
 
 export default function InventoryRedirectPage() {
   const router = useRouter();
-  const { t } = useLocale();
 
   useEffect(() => {
     router.replace("/units");
   }, [router]);
 
-  return <div>{t("common.loading")}</div>;
+  return <Loading />;
 }

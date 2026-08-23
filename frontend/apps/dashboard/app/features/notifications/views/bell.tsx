@@ -25,6 +25,7 @@
 import { useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconNotifications } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { REALTIME_NOTIFICATION_PREFIX, useRealtimeEvent } from "../../realtime";
 import { NOTIFICATIONS_HOME } from "../navigation";
@@ -84,8 +85,8 @@ export function NotificationBell() {
       title={unread === null ? t("notifications.nav.bellUnknown") : undefined}
       data-unread={unread === null ? "unknown" : String(unread)}
     >
-      <span aria-hidden="true">🔔</span>
-      <span>{label}</span>
+      <IconNotifications size={20} />
+      <span className="bhm-bell-label">{label}</span>
       {hasCount ? (
         <span className="bhm-bell-count" aria-hidden="true">
           {unread}

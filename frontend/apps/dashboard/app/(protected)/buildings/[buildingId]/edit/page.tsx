@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { bhLayout } from "@buildhub/ui";
 import type { ApiErrorDetailField, Building, BuildingWriteBody } from "@buildhub/types";
 import { useT } from "../../../../components/i18nExtra";
 import { apiMessage, fieldErrors, isStaleVersion } from "../../../projects/_shared/errors";
@@ -61,7 +62,7 @@ export default function EditBuildingPage() {
   if (loading) return <Loading />;
 
   return (
-    <div className="stack">
+    <div className="stack" style={{ maxWidth: bhLayout.readingMaxWidth }}>
       <PageHeader
         title={t("dialog.editBuildingTitle")}
         breadcrumbs={[

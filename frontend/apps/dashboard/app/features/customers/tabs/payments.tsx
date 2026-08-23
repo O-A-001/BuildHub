@@ -244,7 +244,9 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
           {canManage ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => void allocate.mutate(row)}
               disabled={allocate.loading}
             >
@@ -258,7 +260,9 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
           */}
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="sm"
             onClick={() => void confirm.mutate(row)}
             disabled={!canConfirm || confirm.loading}
             title={canConfirm ? ct("customers.payments.confirmHint") : ct("customers.payments.needConfirmPermission")}
@@ -269,7 +273,9 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
           {canManage ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 setTarget(row);
                 setDialog("reject");
@@ -281,7 +287,9 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
 
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="sm"
             onClick={() => {
               setTarget(row);
               setDialog("reverse");
@@ -328,7 +336,8 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
         canManage ? (
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => {
               setProofTarget(row);
               setDialog("review");
@@ -350,13 +359,13 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
         title={ct("customers.payments.title")}
         actions={
           canManage ? (
-            <button type="button" className="bhc-focusable" onClick={() => setDialog("create")}>
+            <button type="button" className="bh-btn" data-variant="primary" onClick={() => setDialog("create")}>
               {ct("customers.payments.register")}
             </button>
           ) : null
         }
       >
-        <div className="bhc-grid-3">
+        <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.field.status")} htmlFor="customers-payment-status">
             {({ describedBy }) => (
               <select

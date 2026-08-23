@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { ContactListItem } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CrmDataTable,
@@ -189,7 +190,8 @@ export default function CrmContactsPage() {
           subtitle={t("crm.contacts.subtitle")}
           actions={
             canCreate ? (
-              <Link href={contactRoutes.create} className="crm-focusable">
+              <Link href={contactRoutes.create} className="bh-btn crm-focusable" data-variant="primary">
+                <IconAdd size={16} />
                 {t("crm.contacts.new")}
               </Link>
             ) : null
@@ -366,7 +368,8 @@ export default function CrmContactsPage() {
           }
           emptyAction={
             list.hasActiveFilters || !canCreate ? null : (
-              <Link href={contactRoutes.create} className="crm-focusable">
+              <Link href={contactRoutes.create} className="bh-btn crm-focusable" data-variant="secondary">
+                <IconAdd size={16} />
                 {t("crm.contacts.new")}
               </Link>
             )

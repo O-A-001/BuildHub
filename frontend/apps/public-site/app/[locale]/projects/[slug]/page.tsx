@@ -24,6 +24,7 @@ import {
 } from "../../../../lib/canonicalRedirect";
 import { fetchProjectDetail } from "../../../../lib/projects";
 import { isPublicLocale } from "../../../../lib/tenant";
+import { IconDocument, IconPin } from "../../../components/icons";
 import { ProjectCard } from "../../../components/ProjectCard";
 import { ProjectGallery } from "../../../components/ProjectGallery";
 import { ProjectShare } from "../../../components/ProjectShare";
@@ -269,11 +270,11 @@ export default async function ProjectDetailPage({
       ) : null}
       <nav className="pub-container project-breadcrumb" aria-label="Breadcrumb">
         <Link href={`${context.prefix}/${locale}`}>{bootstrap.site.name}</Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`${context.prefix}/${locale}/projects`}>
           {copy.projects}
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span aria-current="page">{project.title}</span>
       </nav>
       <main
@@ -295,7 +296,12 @@ export default async function ProjectDetailPage({
             {project.short_description ? (
               <p>{project.short_description}</p>
             ) : null}
-            {project.location.label ? <p>⌖ {project.location.label}</p> : null}
+            {project.location.label ? (
+              <p className="project-hero-location">
+                <IconPin size={18} />
+                {project.location.label}
+              </p>
+            ) : null}
             <div className="project-hero-facts">
               {project.starting_price ? (
                 <div>
@@ -472,6 +478,7 @@ export default async function ProjectDetailPage({
                       download
                       data-analytics-event="project_document_download"
                     >
+                      <IconDocument size={20} />
                       {item.title}{" "}
                       <span>
                         ({item.content_type}, {Math.ceil(item.size / 1024)} KB)

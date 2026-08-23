@@ -11,12 +11,13 @@
 // 2. **Аломати «давра» ё «ҳозира».** Ҷавоби `summary` ду навъи рақамро омехта
 //    мекунад; бе аломат корбар давраро иваз мекунад ва фикр мекунад, ки саҳифа
 //    вайрон шуд. Аломат ҳам ранг дорад ва ҳам МАТН — ранг ягона манбаи маъно
-//    нест.
+//    нест. Ҳамон оҳанг тасмаи 3px-и чапи кортро ранг мекунад.
 // 3. **Қимат ҳамчун `ReactNode`.** Маблағ бояд аз `CrmCurrency` гузарад
 //    (`BigInt`, бе гум шудани дақиқӣ), шумора — аз `formatCount`. Корт худаш
 //    ҳеҷ чизро формат намекунад ва ҳеҷ гоҳ `Number(...)` намезанад.
 
 import type { CSSProperties, ReactNode } from "react";
+import { bhFont, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { BADGE_TONES, badgeStyle, crmColors, panelStyle } from "../shared/components";
 import { metricGridStyle } from "./styles";
@@ -37,14 +38,21 @@ export interface MetricCardProps {
 
 export function MetricCard({ label, hint, value, kind = "period", action, style }: MetricCardProps) {
   const { t } = useLocale();
-  const tone = kind === "snapshot" ? BADGE_TONES.warning : BADGE_TONES.info;
+  const tone = kind === "snapshot" ? BADGE_TONES.warning : BADGE_TONES.neutral;
   const badgeText = t(kind === "snapshot" ? "crm.analytics.snapshotBadge" : "crm.analytics.periodBadge");
 
   return (
     <div
       className="stack"
       data-metric-kind={kind}
-      style={{ ...panelStyle, padding: 14, gap: 6, ...style }}
+      style={{
+        ...panelStyle,
+        padding: "16px 18px",
+        gap: 6,
+        borderLeft: `3px solid ${kind === "snapshot" ? tone.dot : crmColors.accent}`,
+        minWidth: 0,
+        ...style,
+      }}
     >
       <div className="row" style={{ justifyContent: "space-between", gap: 8, alignItems: "center" }}>
         {/*
@@ -52,7 +60,18 @@ export function MetricCard({ label, hint, value, kind = "period", action, style 
           матн дар поён намоён аст, ва tooltip дар сатҳи корт баъзе screen
           reader-ҳоро маҷбур мекард, ки таърифро ду бор хонанд.
         */}
-        <span title={hint} style={{ fontSize: 13, color: crmColors.textMuted }}>
+        <span
+          title={hint}
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: "0.04em",
+            textTransform: "uppercase",
+            color: crmColors.textMuted,
+            minWidth: 0,
+            overflowWrap: "anywhere",
+          }}
+        >
           {label}
         </span>
         <span
@@ -61,17 +80,29 @@ export function MetricCard({ label, hint, value, kind = "period", action, style 
             background: tone.background,
             color: tone.color,
             borderColor: tone.border,
+            flex: "0 0 auto",
           }}
         >
           {badgeText}
         </span>
       </div>
 
-      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2 }}>{value}</div>
+      <div
+        style={{
+          ...numericStyle,
+          fontSize: bhFont.size.kpi,
+          fontWeight: 700,
+          lineHeight: 1.1,
+          letterSpacing: "-0.02em",
+          color: crmColors.text,
+          overflowWrap: "anywhere",
+          whiteSpace: "normal",
+        }}
+      >
+        {value}
+      </div>
 
-      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-        {hint}
-      </p>
+      <p style={{ margin: 0, fontSize: 12, color: crmColors.textMuted }}>{hint}</p>
 
       {action ? <div className="row">{action}</div> : null}
     </div>

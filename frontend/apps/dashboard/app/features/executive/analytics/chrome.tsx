@@ -228,7 +228,7 @@ export function AnalyticsBlock({
         className="row"
         style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
       >
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+        <h2 style={{ margin: 0 }}>{title}</h2>
         {actions}
       </div>
 

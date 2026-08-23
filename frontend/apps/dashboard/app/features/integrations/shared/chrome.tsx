@@ -3,11 +3,16 @@
 // «Хроми» саҳифаҳои МАРКАЗИ ИНТЕГРАТСИЯ: сарлавҳа, корти рақам, блоки код ва
 // ҷуфти «ном — қимат». Ҳамаашон презентатсионианд — маълумот аз prop, ҳеҷ
 // дархосту иҷозат.
+//
+// Сарлавҳа ва корти рақам рӯи примитивҳои `@buildhub/ui` сохта шудаанд
+// (`PageHeader`, `KpiCard`): як зинанизоми сарлавҳа дар тамоми маҳсулот, ин ҷо
+// танҳо луғати домен ва `next/link` илова мешавад.
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, KpiCard, PageHeader, bhColors, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { integrationColors, monoStyle, panelStyle, useIntegrationStyles } from "./styles";
+import { monoStyle, useIntegrationStyles, type IntegrationTone } from "./styles";
 
 // --- сарлавҳаи саҳифа --------------------------------------------------------
 
@@ -29,6 +34,15 @@ export interface IntegrationPageHeaderProps {
   style?: CSSProperties;
 }
 
+/** Истиноди `next/link` барои сарлавҳаи умумӣ — `<a>`-и оддӣ SPA-ро мешикаст. */
+function renderNextLink(href: string, children: ReactNode, className?: string): ReactNode {
+  return (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 /** Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо. */
 export function IntegrationPageHeader({
   title,
@@ -44,87 +58,35 @@ export function IntegrationPageHeader({
   const { t } = useLocale();
   useIntegrationStyles();
 
-  return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${integrationColors.border}`,
-        ...style,
-      }}
-    >
-      {breadcrumbs && breadcrumbs.length > 0 ? (
-        <nav aria-label={t("integrations.common.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: integrationColors.textMuted,
-            }}
-          >
-            {breadcrumbs.map((item, index) => {
-              const last = index === breadcrumbs.length - 1;
-              return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
-                  {item.href && !last ? (
-                    <Link href={item.href} className="bhin-focusable">
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <span aria-current={last ? "page" : undefined}>{item.label}</span>
-                  )}
-                  {last ? null : <span aria-hidden="true">/</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      ) : null}
-
-      {backHref ? (
-        <Link href={backHref} className="bhin-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("integrations.common.action.back")}
-        </Link>
-      ) : null}
-
-      <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+  // Истиноди бозгашт бо икон, на бо глифи «←»: матн ҳамон тавр мемонад.
+  const back = backHref ? (
+    <div style={{ fontSize: 13 }}>
+      <Link
+        href={backHref}
+        className="bhin-focusable"
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, color: bhColors.textMuted }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>{title}</h1>
-            {badges}
-          </div>
-          {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
-              {subtitle}
-            </p>
-          ) : null}
-        </div>
+        <IconBack size={16} />
+        <span>{backLabel ?? t("integrations.common.action.back")}</span>
+      </Link>
+    </div>
+  ) : null;
 
-        {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            {actions}
-          </div>
-        ) : null}
-      </div>
-
-      {meta ? (
-        <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: integrationColors.textMuted, flexWrap: "wrap" }}
-        >
-          {meta}
-        </div>
-      ) : null}
-    </header>
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {back}
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        breadcrumbs={breadcrumbs}
+        breadcrumbLabel={t("integrations.common.breadcrumbs")}
+        badges={badges}
+        actions={actions}
+        meta={meta}
+        renderLink={renderNextLink}
+        style={style}
+      />
+    </div>
   );
 }
 
@@ -136,37 +98,32 @@ export interface IntegrationStatCardProps {
   value: ReactNode;
   hint?: string;
   badge?: ReactNode;
+  /** Тасмаи чап; пешфарз аксент. */
+  tone?: IntegrationTone;
   testId?: string;
   style?: CSSProperties;
 }
 
-/** Як рақами ҷамъбаст. Ҳеҷ ҷамъи молиявӣ дар клиент. */
+/** Як рақами ҷамъбаст — тасмаи 3px дар чап, тамғаи 12px, арзиши 28px tabular. */
 export function IntegrationStatCard({
   label,
   value,
   hint,
   badge,
+  tone,
   testId,
   style,
 }: IntegrationStatCardProps) {
   return (
-    <div
-      className="stack"
+    <KpiCard
+      label={label}
+      value={value}
+      hint={hint}
+      delta={badge}
+      tone={tone}
       data-testid={testId}
-      style={{ ...panelStyle, padding: 14, gap: 4, minWidth: 0, ...style }}
-      title={hint}
-    >
-      <span style={{ fontSize: 12, fontWeight: 600, color: integrationColors.textMuted }}>
-        {label}
-      </span>
-      <span style={{ fontSize: 18, fontWeight: 700 }}>{value}</span>
-      {badge}
-      {hint ? (
-        <span className="muted" style={{ fontSize: 11 }}>
-          {hint}
-        </span>
-      ) : null}
-    </div>
+      style={style}
+    />
   );
 }
 
@@ -187,10 +144,19 @@ export interface IntegrationDetailRowProps {
 export function IntegrationDetailRow({ label, children, mono = false }: IntegrationDetailRowProps) {
   return (
     <>
-      <dt style={{ fontSize: 12, fontWeight: 600, color: integrationColors.textMuted }}>
-        {label}
-      </dt>
-      <dd style={{ margin: 0, fontSize: 13, ...(mono ? monoStyle : null) }}>{children}</dd>
+      <dt style={{ fontSize: 12, fontWeight: 600, color: bhColors.textMuted }}>{label}</dt>
+      <dd
+        style={{
+          margin: 0,
+          fontSize: 13,
+          color: bhColors.text,
+          minWidth: 0,
+          overflowWrap: "anywhere",
+          ...(mono ? monoStyle : null),
+        }}
+      >
+        {children}
+      </dd>
     </>
   );
 }
@@ -208,7 +174,7 @@ export interface IntegrationCodeBlockProps {
 }
 
 /**
- * Порчаи коди намунавӣ.
+ * Порчаи коди намунавӣ — мономатн рӯи сатҳи фурӯрафта (`.bhin-code`).
  *
  * *** ЧАРО ИН ҶО ҲЕҶ ГОҲ СИРРИ ВОҚЕӢ НАМЕАФТАД ***
  * Намунаи `curl` бо калиди ҳақиқӣ хеле «қулай» менамуд — ва маҳз он бо як
@@ -224,14 +190,22 @@ export function IntegrationCodeBlock({
 }: IntegrationCodeBlockProps) {
   useIntegrationStyles();
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
       {label ? (
-        <span style={{ fontSize: 12, fontWeight: 600, color: integrationColors.textMuted }}>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            letterSpacing: "0.04em",
+            textTransform: "uppercase",
+            color: bhColors.textMuted,
+          }}
+        >
           {label}
         </span>
       ) : null}
       <pre className="bhin-code" data-language={language} data-testid={testId}>
-        <code>{code}</code>
+        <code style={{ background: "transparent", padding: 0 }}>{code}</code>
       </pre>
     </div>
   );
@@ -256,14 +230,15 @@ export function IntegrationSection({
   style,
 }: IntegrationSectionProps) {
   return (
-    <section className="stack" style={{ gap: 10, ...style }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+    <section className="stack" style={{ gap: 12, ...style }}>
+      <div
+        className="row"
+        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}
+      >
         <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{title}</h2>
+          <h2 style={{ margin: 0, fontSize: bhFont.size.sectionTitle }}>{title}</h2>
           {description ? (
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {description}
-            </p>
+            <p style={{ margin: 0, fontSize: 13, color: bhColors.textMuted }}>{description}</p>
           ) : null}
         </div>
         {actions ? (

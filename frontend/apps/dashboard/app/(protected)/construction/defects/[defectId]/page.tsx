@@ -26,6 +26,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import { formatDateTime } from "@buildhub/i18n";
 import type { ConstructionDefect, DefectAllowedAction } from "@buildhub/types";
+import { IconForward } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   ConstructionApprovalPanel,
@@ -66,14 +67,6 @@ import {
 
 /** Кадом диалог кушода аст. */
 type DialogKind = "assign" | "resolve" | "verify" | "reopen" | "status" | null;
-
-const buttonBase = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  minHeight: 44,
-  fontWeight: 600,
-  cursor: "pointer",
-} as const;
 
 function DefectDetailContent({ defectId }: { defectId: string }) {
   const { t, locale } = useLocale();
@@ -274,7 +267,7 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
         requiredPermission={errors.requiredPermission(defect.error)}
         onRetry={defect.reload}
         action={
-          <Link href={qualityRoutes.defects} className="bhc-focusable">
+          <Link href={qualityRoutes.defects} className="bh-btn" data-variant="secondary">
             {t("construction.defects.title")}
           </Link>
         }
@@ -287,7 +280,7 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
       <ConstructionErrorState
         variant="notFound"
         action={
-          <Link href={qualityRoutes.defects} className="bhc-focusable">
+          <Link href={qualityRoutes.defects} className="bh-btn" data-variant="secondary">
             {t("construction.defects.title")}
           </Link>
         }
@@ -394,7 +387,9 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
               <button
                 key={`${action.action}:${action.to_status}`}
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="lg"
                 disabled={!permitted(action) || pending}
                 title={
                   permitted(action)
@@ -402,16 +397,14 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
                     : `${t("construction.common.forbiddenTitle")}: ${action.required_permission}`
                 }
                 onClick={() => openFor(action)}
-                style={{
-                  ...buttonBase,
-                  border: `1px solid ${constructionColors.borderStrong}`,
-                  background: constructionColors.surface,
-                }}
               >
                 {t(`construction.defectAction.${action.action}`)}
-                {action.action === "status"
-                  ? ` → ${t(`${QUALITY_NAMESPACES.defectStatus}.${action.to_status}`)}`
-                  : ""}
+                {action.action === "status" ? (
+                  <>
+                    <IconForward size={14} />
+                    {t(`${QUALITY_NAMESPACES.defectStatus}.${action.to_status}`)}
+                  </>
+                ) : null}
               </button>
             ))}
           </div>
@@ -600,7 +593,6 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
               <input
                 type="checkbox"
-                style={{ margin: 0 }}
                 checked={internal}
                 disabled={addComment.loading}
                 onChange={(event) => setInternal(event.target.checked)}
@@ -610,14 +602,10 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
             <div>
               <button
                 type="submit"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="primary"
+                data-size="lg"
                 disabled={addComment.loading || commentBody.trim() === ""}
-                style={{
-                  ...buttonBase,
-                  border: "none",
-                  background: constructionColors.accent,
-                  color: "#fff",
-                }}
               >
                 {t("construction.defects.comment.addAction")}
               </button>
@@ -639,8 +627,9 @@ function DefectDetailContent({ defectId }: { defectId: string }) {
                 key={item.id}
                 style={{
                   border: `1px solid ${constructionColors.border}`,
-                  borderRadius: 10,
-                  padding: 10,
+                  borderRadius: 8,
+                  background: constructionColors.surfaceMuted,
+                  padding: "10px 12px",
                 }}
               >
                 <p style={{ margin: 0, fontSize: 12, color: constructionColors.textMuted }}>

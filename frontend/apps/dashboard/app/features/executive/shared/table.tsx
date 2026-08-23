@@ -9,11 +9,15 @@
 // (ниг. `ChartWithTable` дар `charts.tsx`, §124). Ҷамъ дар `footer` низ аз
 // СЕРВЕР меояд — сатри поёнӣ ҳеҷ гоҳ дар клиент ҷамъ намешавад, вагарна
 // ҷамъи саҳифа ва ҷамъи ҳисобот фарқ мекарданд.
+//
+// Намуд пурра аз CSS-и `moduleCss("bhx")` меояд (сарлавҳаи часпаки uppercase,
+// ҳошияҳо, hover, сутуни рақамӣ ба рост): ин ҷо танҳо сохтор ва аломатҳо.
 
 import type { CSSProperties, ReactNode } from "react";
+import { IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { ExecutiveSkeleton } from "./primitives";
-import { executiveColors } from "./styles";
+import { executiveColors, srOnly, useExecutiveSharedStyles } from "./styles";
 
 export interface ExecutiveColumn<TRow> {
   key: string;
@@ -40,22 +44,6 @@ export interface ExecutiveTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${executiveColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: executiveColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${executiveColors.borderStrong}`,
-};
-
 export function ExecutiveTable<TRow>({
   columns,
   rows,
@@ -68,32 +56,20 @@ export function ExecutiveTable<TRow>({
   style,
 }: ExecutiveTableProps<TRow>) {
   const { t } = useLocale();
+  useExecutiveSharedStyles();
 
   return (
     <div className="bhx-table-wrap" style={style}>
       <table className="bhx-table">
-        <caption
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            clipPath: "inset(50%)",
-          }}
-        >
-          {caption}
-        </caption>
+        <caption style={srOnly}>{caption}</caption>
         <thead>
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                style={{
-                  ...headStyle,
-                  textAlign: column.numeric === true ? "right" : "left",
-                  width: column.width,
-                }}
+                data-numeric={column.numeric === true ? "1" : undefined}
+                style={column.width === undefined ? undefined : { width: column.width }}
               >
                 {column.header}
               </th>
@@ -105,7 +81,7 @@ export function ExecutiveTable<TRow>({
             ? Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={`skeleton-${index}`}>
                   {columns.map((column) => (
-                    <td key={column.key} style={cellStyle}>
+                    <td key={column.key}>
                       <span className="bhx-cell-label" aria-hidden="true">
                         {column.header}
                       </span>
@@ -126,10 +102,7 @@ export function ExecutiveTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={{
-                        ...cellStyle,
-                        textAlign: column.numeric === true ? "right" : "left",
-                      }}
+                      data-numeric={column.numeric === true ? "1" : undefined}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhx-cell-label" aria-hidden="true">
@@ -146,7 +119,7 @@ export function ExecutiveTable<TRow>({
       {loading && rows.length > 0 ? (
         <p
           role="status"
-          style={{ margin: "8px 0 0", fontSize: 12, color: executiveColors.textMuted }}
+          style={{ margin: 0, padding: "8px 12px", fontSize: 12, color: executiveColors.textMuted }}
         >
           {t("executive.common.loading")}
         </p>
@@ -174,19 +147,11 @@ export function ExecutivePagination({
   disabled = false,
 }: ExecutivePaginationProps) {
   const { t } = useLocale();
+  useExecutiveSharedStyles();
   if (count === 0) return null;
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
-
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${executiveColors.borderStrong}`,
-    background: executiveColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
 
   return (
     <nav
@@ -197,33 +162,40 @@ export function ExecutivePagination({
         gap: 12,
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 12,
+        marginTop: 10,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: executiveColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: executiveColors.textMuted }}>
         {`${t("executive.common.showing")}: ${from}–${to} ${t("executive.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button
           type="button"
-          className="bhx-focusable"
-          style={buttonStyle}
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
+          <IconChevronLeft size={16} />
           {t("executive.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        <span
+          style={{ fontSize: 12, color: executiveColors.textMuted, fontVariantNumeric: "tabular-nums" }}
+          aria-live="polite"
+        >
           {`${page} ${t("executive.common.of")} ${pageCount}`}
         </span>
         <button
           type="button"
-          className="bhx-focusable"
-          style={buttonStyle}
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >
           {t("executive.common.next")}
+          <IconChevronRight size={16} />
         </button>
       </div>
     </nav>

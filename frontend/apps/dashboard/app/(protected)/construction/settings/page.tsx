@@ -25,6 +25,7 @@
 
 import { useCallback, useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconAdd } from "@buildhub/ui";
 import {
   NON_WORKING_DAY_KINDS,
   type NonWorkingDay,
@@ -168,10 +169,11 @@ export default function ConstructionSettingsPage() {
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant={row.id === selected ? "dark" : "secondary"}
+          data-size="sm"
           aria-pressed={row.id === selected}
           onClick={() => setSelected(row.id)}
-          style={{ fontWeight: row.id === selected ? 700 : 400 }}
         >
           {row.code}
         </button>
@@ -231,7 +233,9 @@ export default function ConstructionSettingsPage() {
         canPlan ? (
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="sm"
             disabled={removeDay.loading}
             onClick={() => void removeDay.mutate(row.id)}
           >
@@ -337,7 +341,8 @@ export default function ConstructionSettingsPage() {
                 {dt("construction.settings.exceptionsTitle")}
               </h2>
               {canPlan ? (
-                <button type="button" className="bhc-focusable" onClick={() => setAddingDay(true)}>
+                <button type="button" className="bh-btn" data-variant="primary" onClick={() => setAddingDay(true)}>
+                  <IconAdd size={16} />
                   {dt("construction.settings.addException")}
                 </button>
               ) : null}

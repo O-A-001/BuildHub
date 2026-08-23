@@ -44,6 +44,7 @@ import {
   type SiteAccessRuleWriteBody,
   type WorkerDocumentType,
 } from "@buildhub/types";
+import { bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   WORKFORCE_NAMESPACES,
@@ -173,15 +174,24 @@ function RowActions({
   if (!canManage) return "—";
   return (
     <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-      <button type="button" className="bhwi-focusable" disabled={disabled} onClick={onEdit}>
+      <button
+        type="button"
+        className="bh-btn"
+        data-variant="ghost"
+        data-size="sm"
+        disabled={disabled}
+        onClick={onEdit}
+      >
         {editLabel}
       </button>
       <button
         type="button"
-        className="bhwi-focusable"
+        className="bh-btn"
+        data-variant="ghost"
+        data-size="sm"
         disabled={disabled}
         onClick={onDelete}
-        style={{ color: "#b91c1c" }}
+        style={{ color: bhColors.danger }}
       >
         {deleteLabel}
       </button>
@@ -594,11 +604,12 @@ function SafetyContent() {
 
       <section className="stack" style={{ gap: 12 }}>
         <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{t("workforce.inductions.title")}</h2>
+          <h2 style={{ margin: 0 }}>{t("workforce.inductions.title")}</h2>
           {canManage ? (
             <button
               type="button"
-              className="bhwi-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => openInduction({ kind: "create" })}
             >
               {t("workforce.inductions.createTitle")}
@@ -642,11 +653,12 @@ function SafetyContent() {
 
       <section className="stack" style={{ gap: 12 }}>
         <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{t("workforce.ppe.title")}</h2>
+          <h2 style={{ margin: 0 }}>{t("workforce.ppe.title")}</h2>
           {canManage ? (
             <button
               type="button"
-              className="bhwi-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => openPpe({ kind: "create" })}
             >
               {t("workforce.ppe.createTitle")}
@@ -1246,7 +1258,8 @@ function SettingsContent() {
           canManage ? (
             <button
               type="button"
-              className="bhwi-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => openDialog({ kind: "create" })}
             >
               {t("workforce.siteAccess.ruleCreateTitle")}

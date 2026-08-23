@@ -156,7 +156,7 @@ function AccessContent() {
           </WorkforceFilterField>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button type="submit" className="bhwi-focusable" disabled={!canSubmit}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={!canSubmit}>
             {t("common.apply")}
           </button>
         </div>

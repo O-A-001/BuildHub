@@ -12,13 +12,21 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  IconBack,
+  IconFilter,
+  IconTrendDown,
+  IconTrendFlat,
+  IconTrendUp,
+  bhRadius,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   EXECUTIVE_TONES,
   TARGET_STATUS_TONES,
   badgeStyle,
   executiveColors,
-  panelStyle,
+  useExecutiveSharedStyles,
   type ExecutiveTone,
 } from "./styles";
 import { ExecutiveStatusBadge, hydratedAttribute, useHydrated } from "./primitives";
@@ -62,35 +70,20 @@ export function ExecutivePageHeader({
   style,
 }: ExecutivePageHeaderProps) {
   const { t } = useLocale();
+  useExecutiveSharedStyles();
 
   return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${executiveColors.border}`,
-        ...style,
-      }}
-    >
+    <header className="bh-page-header" style={style}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={t("executive.common.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: executiveColors.textMuted,
-            }}
-          >
+          <ol className="bh-breadcrumb">
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
                     <Link href={item.href} className="bhx-focusable">
                       {item.label}
@@ -98,7 +91,11 @@ export function ExecutivePageHeader({
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{item.label}</span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: executiveColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -107,31 +104,56 @@ export function ExecutivePageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhx-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("executive.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhx-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: executiveColors.textMuted,
+              textDecoration: "none",
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? t("executive.common.back")}
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
-              {title}
-            </h1>
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1 id={titleId}>{title}</h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: executiveColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -139,8 +161,13 @@ export function ExecutivePageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: executiveColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: executiveColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -174,8 +201,16 @@ export function ExecutiveFilterField({
   const describedBy = hint ? hintId : undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          lineHeight: "18px",
+          color: executiveColors.textStrong,
+        }}
+      >
         {label}
       </label>
       {children({ describedBy })}
@@ -222,6 +257,7 @@ export function ExecutiveFilterBar({
   style,
 }: ExecutiveFilterBarProps) {
   const { t } = useLocale();
+  useExecutiveSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `executive-filters-${generatedId}`;
 
@@ -252,25 +288,35 @@ export function ExecutiveFilterBar({
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${executiveColors.border}`,
-          borderRadius: 10,
-          background: executiveColors.surface,
+          borderRadius: bhRadius.lg,
+          background: executiveColors.surfaceMuted,
           padding: "8px 12px",
         }}
       >
         <summary
           className="bhx-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 28,
+            color: executiveColors.textStrong,
+          }}
         >
+          <span style={{ color: executiveColors.textMuted, display: "inline-flex" }}>
+            <IconFilter size={16} />
+          </span>
           <span style={{ fontWeight: 600 }}>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: EXECUTIVE_TONES.info.background,
-                color: EXECUTIVE_TONES.info.color,
-                borderColor: EXECUTIVE_TONES.info.border,
+                background: EXECUTIVE_TONES.accent.background,
+                color: EXECUTIVE_TONES.accent.color,
+                borderColor: EXECUTIVE_TONES.accent.border,
               }}
             >
               {activeText}
@@ -278,7 +324,15 @@ export function ExecutiveFilterBar({
           ) : null}
         </summary>
 
-        <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
+        <div
+          className="stack"
+          style={{
+            gap: 12,
+            paddingTop: 12,
+            marginTop: 8,
+            borderTop: `1px solid ${executiveColors.border}`,
+          }}
+        >
           <div className="bhx-grid-3">{children}</div>
 
           {onClear || actions ? (
@@ -286,7 +340,9 @@ export function ExecutiveFilterBar({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhx-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -351,12 +407,22 @@ function deltaTone(direction: KPIDeltaDirection, invert: boolean): ExecutiveTone
   return good ? "success" : "danger";
 }
 
+/** Икони самт — ҳамеша `aria-hidden`; самт бо МАТН низ гуфта мешавад (§28). */
+function DeltaIcon({ direction }: { direction: KPIDeltaDirection }) {
+  if (direction === "up") return <IconTrendUp size={14} />;
+  if (direction === "down") return <IconTrendDown size={14} />;
+  return <IconTrendFlat size={14} />;
+}
+
 /**
  * Як рақами ҷамъбаст.
  *
  * Кортҳо ҳеҷ гоҳ дар клиент ҷамъ намешаванд — ҳар рақам як майдони ҷавоби
  * сервер аст. Агар `href` дода шавад, тамоми корт истинод мешавад: роҳбар
  * рақами ғайриодиро мебинад ва ҳамон лаҳза ба тафсилот меравад (§88).
+ *
+ * Тасмаи 3px-и чап оҳанги кортро мегӯяд (аксент барои корти бетараф); ранг
+ * танҳо такрори визуалист — ҳолат бо нишонаи матнӣ ҳам ҳаст.
  */
 export function KPICard({
   label,
@@ -373,63 +439,57 @@ export function KPICard({
   style,
 }: KPICardProps) {
   const { t } = useLocale();
-  const palette = EXECUTIVE_TONES[tone];
+  useExecutiveSharedStyles();
+  const stripe = tone === "neutral" ? executiveColors.accent : EXECUTIVE_TONES[tone].dot;
+  const deltaColor =
+    deltaDirection === undefined
+      ? executiveColors.textMuted
+      : deltaDirection === "flat"
+        ? executiveColors.textMuted
+        : deltaTone(deltaDirection, invertDeltaTone) === "success"
+          ? executiveColors.positive
+          : executiveColors.danger;
 
   const body = (
-    <div
-      className="stack"
-      data-tone={tone}
-      style={{
-        ...panelStyle,
-        padding: 14,
-        gap: 6,
-        minWidth: 0,
-        height: "100%",
-        borderColor: tone === "neutral" ? executiveColors.border : palette.border,
-        ...style,
-      }}
-    >
-      <span style={{ fontSize: 12, fontWeight: 600, color: executiveColors.textMuted }}>
-        {label}
-      </span>
-      <span style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-        {value}
-      </span>
+    <div className="bhx-kpi" data-tone={tone} style={{ borderLeftColor: stripe, ...style }}>
+      <span className="bhx-kpi-label">{label}</span>
+      <span className="bhx-kpi-value">{value}</span>
 
       {delta !== undefined || deltaPercent !== undefined ? (
         <span
           className="row"
-          style={{
-            gap: 6,
-            flexWrap: "wrap",
-            fontSize: 12,
-            color:
-              deltaDirection === undefined
-                ? executiveColors.textMuted
-                : EXECUTIVE_TONES[deltaTone(deltaDirection, invertDeltaTone)].color,
-          }}
+          style={{ gap: 6, flexWrap: "wrap", fontSize: 12, fontWeight: 600, color: deltaColor }}
         >
-          {/* Самт бо МАТН низ гуфта мешавад — на танҳо бо ранг (§28). */}
-          {deltaDirection ? <span>{t(DELTA_KEYS[deltaDirection])}</span> : null}
+          {deltaDirection ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <DeltaIcon direction={deltaDirection} />
+              {/* Самт бо МАТН низ гуфта мешавад — на танҳо бо ранг (§28). */}
+              <span>{t(DELTA_KEYS[deltaDirection])}</span>
+            </span>
+          ) : null}
           {delta !== undefined ? <span>{delta}</span> : null}
           {deltaPercent !== undefined ? <span>{deltaPercent}</span> : null}
-          <span className="muted">{t("executive.common.vsPrevious")}</span>
+          <span className="muted" style={{ fontWeight: 400 }}>
+            {t("executive.common.vsPrevious")}
+          </span>
         </span>
       ) : null}
 
       {targetStatus ? (
-        <ExecutiveStatusBadge
-          code={targetStatus}
-          namespace={EXECUTIVE_NAMESPACES.targetStatus}
-          toneMap={TARGET_STATUS_TONES}
-          title={t("executive.common.vsTarget")}
-        />
+        <span style={{ display: "flex" }}>
+          <ExecutiveStatusBadge
+            code={targetStatus}
+            namespace={EXECUTIVE_NAMESPACES.targetStatus}
+            toneMap={TARGET_STATUS_TONES}
+            title={t("executive.common.vsTarget")}
+          />
+        </span>
       ) : null}
 
       {badge}
 
       {hint ? (
-        <span className="muted" style={{ fontSize: 11 }}>
+        <span className="muted" style={{ fontSize: 12 }}>
           {hint}
         </span>
       ) : null}
@@ -439,11 +499,7 @@ export function KPICard({
   if (href === undefined) return body;
 
   return (
-    <Link
-      href={href}
-      className="bhx-focusable"
-      style={{ textDecoration: "none", color: "inherit", display: "block", height: "100%" }}
-    >
+    <Link href={href} className="bhx-kpi-link bhx-focusable">
       {body}
     </Link>
   );
@@ -492,6 +548,7 @@ export interface ExecutiveTabsProps {
  * мекунад; ин ҷо танҳо навор ва ҳолати интихобшуда.
  */
 export function ExecutiveTabs({ tabs, active, onSelect, label, style }: ExecutiveTabsProps) {
+  useExecutiveSharedStyles();
   const generatedId = useId();
   return (
     <div role="tablist" aria-label={label} className="bhx-tabs" style={style}>

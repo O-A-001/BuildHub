@@ -135,7 +135,8 @@ export function CustomerRequestsTab({ customerId }: CustomerRequestsTabProps) {
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           aria-pressed={selected?.id === row.id}
           onClick={() => setSelected(row)}
         >
@@ -188,7 +189,7 @@ export function CustomerRequestsTab({ customerId }: CustomerRequestsTabProps) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <CustomersPanel title={ct("customers.requests.title")}>
-        <div className="bhc-grid-3">
+        <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.field.status")} htmlFor="customers-request-status">
             {({ describedBy }) => (
               <select
@@ -268,15 +269,16 @@ export function CustomerRequestsTab({ customerId }: CustomerRequestsTabProps) {
           actions={
             canManage ? (
               <>
-                <button type="button" className="bhc-focusable" onClick={() => setDialog("reply")}>
+                <button type="button" className="bh-btn" data-variant="primary" onClick={() => setDialog("reply")}>
                   {ct("customers.requests.reply")}
                 </button>
-                <button type="button" className="bhc-focusable" onClick={() => setDialog("assign")}>
+                <button type="button" className="bh-btn" data-variant="secondary" onClick={() => setDialog("assign")}>
                   {ct("customers.requests.assign")}
                 </button>
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
                   onClick={() => {
                     setToStatus(selected.status);
                     setDialog("transition");

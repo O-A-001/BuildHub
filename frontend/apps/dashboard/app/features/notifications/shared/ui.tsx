@@ -1,20 +1,37 @@
 "use client";
 
 // Кирпичҳои муштараки МАРКАЗИ ОГОҲИНОМА: нишона, боркунӣ, ҳолати холӣ, ҳолати
-// хато, banner, майдони форма, ҷадвали responsive ва саҳифабандӣ.
+// хато, banner, сарлавҳа, бахш, майдони форма, ҷадвали responsive ва
+// саҳифабандӣ. Намуд аз `@buildhub/ui` (токенҳо, `PageHeader`, `EmptyState`,
+// `Button`) ва `moduleCss("bhm")` меояд; ин ҷо танҳо луғати домен ва
+// қарордоди DOM (role, data-*, id) мемонад.
 //
 // *** ҚОИДАИ §28 ***
 // Ранг ҳеҷ гоҳ ягона ҳомили маъно нест. Ҳар нишона матн дорад, ҳар ҳолати хато
 // ном дорад ва ҳар канали ғайрифаъол САБАБИ матнӣ дорад — на танҳо тобиши
-// хокистарӣ.
+// хокистарӣ. Ҳар икон `aria-hidden` аст.
 
 import { useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  Button,
+  EmptyState,
+  IconError,
+  IconInbox,
+  IconInfo,
+  IconSearch,
+  IconSuccess,
+  IconWarning,
+  PageHeader,
+  bhColors,
+  bhFont,
+  bhRadius,
+  controlStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   NOTIFICATION_TONES,
   badgeStyle,
-  notificationColors,
   notificationToneFromMap,
   panelStyle,
   srOnly,
@@ -87,9 +104,9 @@ export function NotificationBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
-            borderRadius: 999,
+            width: 6,
+            height: 6,
+            borderRadius: bhRadius.pill,
             background: palette.dot,
             flex: "0 0 auto",
           }}
@@ -149,7 +166,7 @@ export function NotificationLoadingState({
       {Array.from({ length: count }, (_unused, index) => (
         <NotificationSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} height={14} />
       ))}
-      <span style={{ fontSize: 12, color: notificationColors.textMuted }}>{text}</span>
+      <span style={{ fontSize: 12, color: bhColors.textMuted }}>{text}</span>
     </div>
   );
 }
@@ -169,6 +186,7 @@ export interface NotificationEmptyStateProps {
   style?: CSSProperties;
 }
 
+/** Аломати 44px + унвон + изоҳ; `data-variant` нигоҳ дошта мешавад. */
 export function NotificationEmptyState({
   variant = "empty",
   title,
@@ -190,34 +208,14 @@ export function NotificationEmptyState({
     );
 
   return (
-    <div
-      className="stack"
-      data-variant={variant}
-      style={{
-        gap: 8,
-        justifyItems: "center",
-        textAlign: "center",
-        padding: compact ? "20px 12px" : "40px 16px",
-        color: notificationColors.textMuted,
-        ...style,
-      }}
-    >
-      <p
-        style={{
-          margin: 0,
-          fontSize: compact ? 14 : 16,
-          fontWeight: 600,
-          color: notificationColors.text,
-        }}
-      >
-        {resolvedTitle}
-      </p>
-      {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 460 }}>
-          {resolvedHint}
-        </p>
-      )}
-    </div>
+    <EmptyState
+      variant={variant}
+      compact={compact}
+      icon={variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+      title={resolvedTitle}
+      hint={resolvedHint === "" ? undefined : resolvedHint}
+      style={style}
+    />
   );
 }
 
@@ -258,6 +256,7 @@ export interface NotificationErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панел бо тасмаи 3px-и хатар дар чап; `request_id` дар `<code>` мемонад. */
 export function NotificationErrorState({
   variant = "error",
   title,
@@ -278,35 +277,52 @@ export function NotificationErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        ...panelStyle,
+        gap: 6,
+        padding: compact ? "12px 16px" : "16px 20px",
+        borderLeft: `3px solid ${bhColors.danger}`,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: notificationColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: bhColors.text,
+        }}
+      >
+        <span style={{ color: bhColors.danger, display: "inline-flex" }}>
+          <IconError size={18} />
+        </span>
         {title ?? t(keys.title)}
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
-        {hint ?? t(keys.hint)}
-      </p>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p style={{ margin: 0, fontSize: 13, color: bhColors.textMuted }}>{hint ?? t(keys.hint)}</p>
 
       {requiredPermission ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("notifications.common.requiredPermission")}:{" "}
           <code style={{ userSelect: "all" }}>{requiredPermission}</code>
         </p>
       ) : null}
 
       {requestId ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("notifications.common.requestId")}:{" "}
           <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 
       {onRetry ? (
-        <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="bhm-focusable" onClick={onRetry}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
+          <Button variant="secondary" className="bhm-focusable" onClick={onRetry}>
             {retryLabel ?? t("notifications.common.action.retry")}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -327,6 +343,14 @@ export interface NotificationBannerProps {
   role?: "alert" | "status";
   testId?: string;
   style?: CSSProperties;
+}
+
+/** Икони оҳанг — ҳамеша `aria-hidden`; матни сарлавҳа маъноро мебарад. */
+function BannerIcon({ tone }: { tone: NotificationTone }) {
+  if (tone === "success") return <IconSuccess size={18} />;
+  if (tone === "warning") return <IconWarning size={18} />;
+  if (tone === "danger") return <IconError size={18} />;
+  return <IconInfo size={18} />;
 }
 
 /**
@@ -353,25 +377,32 @@ export function NotificationBanner({
       role={role}
       data-tone={tone}
       data-testid={testId}
-      className="stack"
       style={{
-        gap: 6,
+        display: "grid",
+        gridTemplateColumns: "auto minmax(0, 1fr)",
+        gap: "4px 10px",
         padding: "12px 14px",
-        borderRadius: 10,
+        borderRadius: bhRadius.lg,
         border: `1px solid ${palette.border}`,
+        borderLeft: `3px solid ${palette.dot}`,
         background: palette.background,
         color: palette.color,
         ...style,
       }}
     >
-      <strong style={{ fontSize: 14 }}>{title}</strong>
-      {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
-      {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
-      {action ? (
-        <div className="row" style={{ gap: 8, marginTop: 4 }}>
-          {action}
-        </div>
-      ) : null}
+      <span style={{ display: "inline-flex", paddingTop: 1, color: palette.dot }}>
+        <BannerIcon tone={tone} />
+      </span>
+      <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+        <strong style={{ fontSize: 14 }}>{title}</strong>
+        {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
+        {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
+        {action ? (
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            {action}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -388,7 +419,7 @@ export interface NotificationPageHeaderProps {
   style?: CSSProperties;
 }
 
-/** Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо. */
+/** Дар як саҳифа ЯК `<h1>` — маҳз ҳамин ҷо (сарлавҳаи умумии `@buildhub/ui`). */
 export function NotificationPageHeader({
   title,
   subtitle,
@@ -397,45 +428,7 @@ export function NotificationPageHeader({
   style,
 }: NotificationPageHeaderProps) {
   useNotificationStyles();
-
-  return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${notificationColors.border}`,
-        ...style,
-      }}
-    >
-      <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
-      >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>{title}</h1>
-          {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
-              {subtitle}
-            </p>
-          ) : null}
-        </div>
-        {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            {actions}
-          </div>
-        ) : null}
-      </div>
-      {meta ? (
-        <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: notificationColors.textMuted, flexWrap: "wrap" }}
-        >
-          {meta}
-        </div>
-      ) : null}
-    </header>
-  );
+  return <PageHeader title={title} subtitle={subtitle} actions={actions} meta={meta} style={style} />;
 }
 
 export interface NotificationSectionProps {
@@ -446,7 +439,7 @@ export interface NotificationSectionProps {
   style?: CSSProperties;
 }
 
-/** Бахши сатҳи дуюм бо `<h2>` — сохтори сарлавҳаҳо ҳеҷ гоҳ намепарад. */
+/** Бахши сатҳи дуюм бо `<h2>` дар панел — сохтори сарлавҳаҳо ҳеҷ гоҳ намепарад. */
 export function NotificationSection({
   title,
   description,
@@ -455,14 +448,15 @@ export function NotificationSection({
   style,
 }: NotificationSectionProps) {
   return (
-    <section className="stack" style={{ gap: 10, ...panelStyle, ...style }}>
-      <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+    <section className="stack" style={{ gap: 12, ...panelStyle, ...style }}>
+      <div
+        className="row"
+        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}
+      >
         <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{title}</h2>
+          <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle }}>{title}</h2>
           {description ? (
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              {description}
-            </p>
+            <p style={{ margin: 0, fontSize: 13, color: bhColors.textMuted }}>{description}</p>
           ) : null}
         </div>
         {actions ? (
@@ -506,15 +500,18 @@ export function NotificationField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: bhColors.textStrong }}
+      >
         {label}
       </label>
 
       {children({ describedBy, invalid: Boolean(error) })}
 
       {hint ? (
-        <span id={hintId} className="muted" style={{ fontSize: 12 }}>
+        <span id={hintId} style={{ fontSize: 12, color: bhColors.textMuted }}>
           {hint}
         </span>
       ) : null}
@@ -523,7 +520,7 @@ export function NotificationField({
         <span
           id={errorId}
           role="alert"
-          style={{ fontSize: 12, color: notificationColors.danger, fontWeight: 600 }}
+          style={{ fontSize: 12, color: bhColors.danger, fontWeight: 600 }}
         >
           {error}
         </span>
@@ -534,10 +531,7 @@ export function NotificationField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function notificationControlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? notificationColors.danger : notificationColors.borderStrong,
-  };
+  return controlStyle(invalid);
 }
 
 // =============================================================================
@@ -564,22 +558,7 @@ export interface NotificationTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${notificationColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: notificationColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${notificationColors.borderStrong}`,
-};
-
+/** Намуди ҷадвал аз `moduleCss("bhm")` меояд; ин ҷо танҳо сохтор. */
 export function NotificationTable<TRow>({
   columns,
   rows,
@@ -606,7 +585,7 @@ export function NotificationTable<TRow>({
               <th
                 key={column.key}
                 scope="col"
-                style={{ ...headStyle, width: column.width }}
+                style={{ width: column.width }}
                 data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
               >
                 {column.header}
@@ -621,7 +600,6 @@ export function NotificationTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={cellStyle}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhm-cell-label" aria-hidden="true">
@@ -639,7 +617,6 @@ export function NotificationTable<TRow>({
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        style={cellStyle}
                         data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                       >
                         <span className="bhm-cell-label" aria-hidden="true">
@@ -654,10 +631,7 @@ export function NotificationTable<TRow>({
         </tbody>
       </table>
       {loading && rows.length > 0 ? (
-        <p
-          role="status"
-          style={{ margin: "8px 0 0", fontSize: 12, color: notificationColors.textMuted }}
-        >
+        <p role="status" style={{ margin: 0, padding: "8px 12px", fontSize: 12, color: bhColors.textMuted }}>
           {t("notifications.common.loading")}
         </p>
       ) : null}
@@ -689,15 +663,6 @@ export function NotificationPagination({
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
 
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${notificationColors.borderStrong}`,
-    background: notificationColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
-
   return (
     <nav
       aria-label={t("notifications.common.page")}
@@ -707,34 +672,34 @@ export function NotificationPagination({
         gap: 12,
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 12,
+        marginTop: 4,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: notificationColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
         {`${t("notifications.common.showing")}: ${from}–${to} ${t("notifications.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           className="bhm-focusable"
-          style={buttonStyle}
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
           {t("notifications.common.previous")}
-        </button>
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        </Button>
+        <span style={{ fontSize: 12, color: bhColors.textMuted }} aria-live="polite">
           {`${page} ${t("notifications.common.of")} ${pageCount}`}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           className="bhm-focusable"
-          style={buttonStyle}
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >
           {t("notifications.common.next")}
-        </button>
+        </Button>
       </div>
     </nav>
   );

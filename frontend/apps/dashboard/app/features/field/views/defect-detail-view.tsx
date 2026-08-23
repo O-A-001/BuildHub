@@ -66,6 +66,7 @@ import {
   FieldFormField,
   FieldSection,
   FieldStatusBadge,
+  fieldStatusToneDot,
   readFieldPresignedUpload,
   resolveFieldDefectsApi,
   useFieldErrorText,
@@ -319,9 +320,7 @@ export function FieldDefectDetailView({ defectId }: FieldDefectDetailViewProps) 
           маънои ҲУҚУҚӢ доранд (акти таҳвил маҳз ба далели «баъд» такя мекунад)
           ва як зарбаи нодуруст дар интихобгар онҳоро ҷой иваз мекард.
         */}
-        <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 600, color: fieldColors.textMuted }}>
-          {t("field.defect.evidenceBefore")}
-        </p>
+        <p className="bhfl-label">{t("field.defect.evidenceBefore")}</p>
         <DefectEvidencePicker
           api={api}
           defectId={defect.id}
@@ -329,14 +328,7 @@ export function FieldDefectDetailView({ defectId }: FieldDefectDetailViewProps) 
           online={online}
           onUploaded={query.reload}
         />
-        <p
-          style={{
-            margin: "12px 0 6px",
-            fontSize: 13,
-            fontWeight: 600,
-            color: fieldColors.textMuted,
-          }}
-        >
+        <p className="bhfl-label" style={{ marginTop: 12 }}>
           {t("field.defect.evidenceAfter")}
         </p>
         <DefectEvidencePicker
@@ -401,13 +393,16 @@ export function FieldDefectDetailView({ defectId }: FieldDefectDetailViewProps) 
             {t("field.reporting.historyEmpty")}
           </p>
         ) : (
-          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+          <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
             {bundle.history.map((row) => (
               <li
                 key={row.id}
-                style={{ borderInlineStart: `3px solid ${fieldColors.border}`, paddingInlineStart: 10 }}
+                style={{
+                  borderInlineStart: `3px solid ${fieldStatusToneDot(row.to_status)}`,
+                  paddingInlineStart: 12,
+                }}
               >
-                <p style={{ margin: 0, fontSize: 13 }}>
+                <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
                   {row.from_status === ""
                     ? t(`field.defect.status.${row.to_status}`)
                     : `${t(`field.defect.status.${row.from_status}`)} → ${t(

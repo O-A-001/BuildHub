@@ -49,7 +49,7 @@ export function WorkerListView() {
       key: "worker_number",
       header: t("workforce.common.field.workerNumber"),
       render: (row) => (
-        <Link href={workforcePeopleRoutes.worker(row.id)} className="bhw-focusable">
+        <Link href={workforcePeopleRoutes.worker(row.id)} className="bhwf-focusable">
           {row.worker_number}
         </Link>
       ),
@@ -96,7 +96,7 @@ export function WorkerListView() {
         ]}
         actions={
           canManage ? (
-            <Link href={workforcePeopleRoutes.workerNew} className="bhw-focusable">
+            <Link href={workforcePeopleRoutes.workerNew} className="bh-btn" data-variant="primary">
               {t("workforce.workers.createTitle")}
             </Link>
           ) : null

@@ -154,7 +154,8 @@ function ReportsContent() {
                 </div>
 
                 <a
-                  className="bhwi-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
                   href={href}
                   download
                   data-slug={report.slug}

@@ -131,7 +131,7 @@ function SettingsPanel({ onStale }: { onStale: (error: unknown) => void }) {
 
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.settings.title")}</h2>
+      <h2 style={{ margin: 0 }}>{t("finance.settings.title")}</h2>
       <p className="muted" style={{ margin: 0 }}>
         {t("finance.settings.saveHint")}
       </p>
@@ -252,8 +252,10 @@ function SettingsPanel({ onStale }: { onStale: (error: unknown) => void }) {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="button"
-            className="bhf-focusable"
+            className="bh-btn"
+            data-variant="primary"
             disabled={save.loading}
+            aria-busy={save.loading || undefined}
             onClick={submit}
           >
             {save.loading ? t("finance.common.saving") : t("finance.common.action.save")}
@@ -359,7 +361,7 @@ function PeriodsPanel({ onStale }: { onStale: (error: unknown) => void }) {
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.periods.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.periods.title")}</h2>
         {canManage ? (
           <button type="button" className="bhf-focusable" onClick={() => setCreating(true)}>
             {t("finance.periods.createTitle")}

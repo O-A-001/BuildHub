@@ -51,6 +51,7 @@ import {
   messageBulkResultBlocked,
   messageBulkScopePayload,
 } from "@buildhub/types";
+import { Button, IconSend, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   BULK_OUTCOME_TONES,
@@ -72,11 +73,11 @@ import {
   dateTimeText,
   monoStyle,
   newIdempotencyKey,
-  notificationColors,
   notificationControlStyle,
   notificationRoutes,
   useAnnouncementStyles,
   useNotificationError,
+  useNotificationStyles,
   useNotificationMutation,
   useNotificationQuery,
   type AnnouncementStep,
@@ -150,6 +151,7 @@ export function AnnouncementView() {
   const { locale, t } = useLocale();
   const errors = useNotificationError();
   useAnnouncementStyles();
+  useNotificationStyles();
 
   const canSend = hasPermission(NOTIFICATION_PERMISSIONS.sendBulk);
 
@@ -311,7 +313,7 @@ export function AnnouncementView() {
         title={t("notifications.bulk.title")}
         subtitle={t("notifications.bulk.subtitle")}
         actions={
-          <Link href={notificationRoutes.list} className="bhbu-focusable">
+          <Link href={notificationRoutes.list} className="bh-btn bhbu-focusable" data-variant="secondary">
             {t("notifications.nav.list")}
           </Link>
         }
@@ -422,7 +424,7 @@ export function AnnouncementView() {
         </p>
 
         {step === "scope" ? (
-          <p role="status" style={{ margin: 0, fontSize: 13, color: notificationColors.danger }}>
+          <p role="status" style={{ margin: 0, fontSize: 13, color: bhColors.danger }}>
             {t("notifications.bulk.scope.required")}
           </p>
         ) : null}
@@ -461,8 +463,9 @@ export function AnnouncementView() {
               {t("notifications.bulk.filters.discoverHint")}
             </p>
             <div className="row" style={{ gap: 8 }}>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhbu-focusable"
                 data-testid="bulk-discover"
                 disabled={!canSend || step === "scope" || discover.loading}
@@ -471,7 +474,7 @@ export function AnnouncementView() {
                 {discover.loading
                   ? t("notifications.bulk.filters.discovering")
                   : t("notifications.bulk.filters.discover")}
-              </button>
+              </Button>
             </div>
             {step === "scope" ? (
               <p className="muted" style={{ margin: 0, fontSize: 12 }}>
@@ -558,9 +561,10 @@ export function AnnouncementView() {
         title={t("notifications.bulk.preview.title")}
         description={t("notifications.bulk.preview.description")}
         actions={
-          <button
+          <Button
             type="button"
-            className="primary bhbu-focusable"
+            variant="secondary"
+            className="bhbu-focusable"
             data-testid="bulk-preview"
             disabled={!canSend || !hasMessageBulkScope(scope) || preview.loading}
             onClick={() => void preview.mutate()}
@@ -570,7 +574,7 @@ export function AnnouncementView() {
               : plan === null
                 ? t("notifications.bulk.preview.run")
                 : t("notifications.bulk.preview.again")}
-          </button>
+          </Button>
         }
       >
         {preview.error !== null && preview.error !== undefined ? (
@@ -715,17 +719,8 @@ export function AnnouncementView() {
                 key={channel.code}
                 data-channel={channel.code}
                 data-state={state}
-                className="stack"
-                style={{
-                  gap: 6,
-                  padding: 12,
-                  borderRadius: 10,
-                  border: `1px solid ${notificationColors.border}`,
-                  background:
-                    state === "available"
-                      ? notificationColors.surface
-                      : notificationColors.surfaceMuted,
-                }}
+                className="bhm-channel"
+                data-selectable={state === "available" ? "true" : "false"}
               >
                 <div className="row" style={{ gap: 8, justifyContent: "space-between" }}>
                   <span style={{ fontWeight: 600, fontSize: 14 }}>
@@ -748,7 +743,7 @@ export function AnnouncementView() {
                 {noticeKey === "" ? null : (
                   <p
                     data-testid={`bulk-channel-reason-${channel.code}`}
-                    style={{ margin: 0, fontSize: 12, color: notificationColors.textMuted }}
+                    style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}
                   >
                     {t(noticeKey)}
                   </p>
@@ -813,10 +808,12 @@ export function AnnouncementView() {
         ) : null}
 
         <div className="row" style={{ gap: 8 }}>
-          <button
+          <Button
             type="button"
-            className="primary bhbu-focusable"
+            variant="primary"
+            className="bhbu-focusable"
             data-testid="bulk-send"
+            icon={<IconSend size={16} />}
             disabled={!gate.enabled}
             onClick={() => {
               if (plan === null || idempotencyKey === "") return;
@@ -826,7 +823,7 @@ export function AnnouncementView() {
             {send.loading
               ? t("notifications.bulk.confirm.sending")
               : t("notifications.bulk.confirm.send")}
-          </button>
+          </Button>
         </div>
       </NotificationSection>
 
@@ -836,14 +833,15 @@ export function AnnouncementView() {
           title={t("notifications.bulk.result.title")}
           description={t("notifications.bulk.result.hint")}
           actions={
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               className="bhbu-focusable"
               data-testid="bulk-restart"
               onClick={restart}
             >
               {t("notifications.bulk.result.startNew")}
-            </button>
+            </Button>
           }
         >
           {result.already_executed ? (

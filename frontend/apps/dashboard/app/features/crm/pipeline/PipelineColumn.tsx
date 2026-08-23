@@ -81,27 +81,50 @@ export function PipelineColumn({
         event.preventDefault();
         onDropCard(stage.id);
       }}
+      className="crm-kanban-column"
+      // Сутуни ҳадафи кашолакунӣ ҳошия ва заминаи норинҷӣ мегирад (CSS-и
+      // муштарак); роҳи клавиатурӣ ҳамон ҳадафро бо матн эълон мекунад.
+      data-active={active ? "true" : undefined}
       style={{
         minWidth: 260,
         maxWidth: 320,
         flex: "1 0 260px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        padding: 10,
-        borderRadius: 12,
-        border: `1px solid ${active ? crmColors.accent : crmColors.border}`,
-        background: active ? "#eff6ff" : crmColors.surfaceMuted,
       }}
     >
-      <header style={{ display: "grid", gap: 4 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-          <h3 id={headingId} style={{ margin: 0, fontSize: 14 }}>
+      <header style={{ display: "grid", gap: 6, padding: "2px 2px 6px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <h3
+            id={headingId}
+            style={{
+              margin: 0,
+              fontSize: 12,
+              fontWeight: 600,
+              letterSpacing: "0.05em",
+              textTransform: "uppercase",
+              color: crmColors.textStrong,
+              minWidth: 0,
+              overflowWrap: "anywhere",
+            }}
+          >
             {stage.name}
           </h3>
+          {/* Ҳисобкунак — ягона «pill»-и иҷозатдодашуда. */}
           <span
             aria-label={`${t("crm.pipeline.columnCount")}: ${column.count}`}
-            style={{ fontSize: 13, color: crmColors.textMuted, fontWeight: 600 }}
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              fontVariantNumeric: "tabular-nums",
+              color: crmColors.textStrong,
+              background: crmColors.surface,
+              border: `1px solid ${crmColors.border}`,
+              borderRadius: 999,
+              padding: "0 8px",
+              lineHeight: "20px",
+              minWidth: 20,
+              textAlign: "center",
+              flex: "0 0 auto",
+            }}
           >
             {column.count}
           </span>
@@ -116,13 +139,13 @@ export function PipelineColumn({
               <dt style={{ color: crmColors.textMuted }}>
                 {t("crm.pipeline.columnTotal")} ({t("crm.pipeline.columnPartial")})
               </dt>
-              <dd style={{ margin: 0 }}>
+              <dd style={{ margin: 0, textAlign: "right", fontWeight: 600, color: crmColors.text }}>
                 <CrmCurrency value={total} currency={currency} />
               </dd>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
               <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.columnWeighted")}</dt>
-              <dd style={{ margin: 0 }}>
+              <dd style={{ margin: 0, textAlign: "right", color: crmColors.textStrong }}>
                 <CrmCurrency value={weighted} currency={currency} />
               </dd>
             </div>
@@ -150,8 +173,11 @@ export function PipelineColumn({
       {column.hasMore ? (
         <button
           type="button"
-          className="crm-focusable"
+          className="bh-btn crm-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={column.loading}
+          aria-busy={column.loading || undefined}
           onClick={() => onLoadMore(stage.id)}
         >
           {column.loading ? t("crm.common.loadingMore") : t("crm.pipeline.loadMore")}

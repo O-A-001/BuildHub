@@ -144,9 +144,9 @@ function RequiredCodes({ codes }: { codes: readonly string[] }) {
   return (
     <div style={{ fontSize: 12, color: crmColors.textMuted }}>
       <span>{t("crm.permissions.requiresPermission")}</span>{" "}
-      <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+      <code>
         {codes.join(", ")}
-      </span>
+      </code>
     </div>
   );
 }

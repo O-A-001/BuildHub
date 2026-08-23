@@ -37,6 +37,7 @@ import {
   type PlatformPlan,
   type PlatformPlanWriteBody,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import {
   describePlatformError,
@@ -44,7 +45,7 @@ import {
   type PlatformErrorState,
 } from "../errors";
 import { useLocale } from "../locale";
-import { PlatformErrorView } from "./pageStates";
+import { PlatformErrorView, PlatformPageHeader } from "./pageStates";
 
 /** Ҳолати форма — ҳамаи майдонҳо САТРанд, то `<input>` контроллшуда бошад. */
 interface FormState {
@@ -279,25 +280,29 @@ export function PlanEditorView({
   if (error !== null && error.notFound && !isCreate) {
     return (
       <section>
-        <h1>{t("platform.plan.edit.title")}</h1>
+        <PlatformPageHeader title={t("platform.plan.edit.title")} />
         <p className="error" role="alert">
           {t("platform.plan.notFound")}
         </p>
-        <Link href="/plans">{t("platform.plan.backToList")}</Link>
+        <Link href="/plans" className="page-back">
+          <IconBack size={16} />
+          {t("platform.plan.backToList")}
+        </Link>
       </section>
     );
   }
 
   return (
     <section>
-      <h1>
-        {isCreate
-          ? t("platform.plan.new.title")
-          : t("platform.plan.edit.title")}
-      </h1>
-      <p>
-        <Link href="/plans">{t("platform.plan.backToList")}</Link>
-      </p>
+      <PlatformPageHeader
+        backHref="/plans"
+        backLabel={t("platform.plan.backToList")}
+        title={
+          isCreate
+            ? t("platform.plan.new.title")
+            : t("platform.plan.edit.title")
+        }
+      />
 
       {error !== null ? <PlatformErrorView state={error} t={t} /> : null}
 
@@ -320,6 +325,7 @@ export function PlanEditorView({
       ) : null}
 
       <form
+        className="form form-wide"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -552,7 +558,7 @@ export function PlanEditorView({
           ))}
         </div>
 
-        <button type="submit" disabled={saving}>
+        <button type="submit" className="primary" disabled={saving}>
           {saving
             ? t("platform.common.saving")
             : isCreate

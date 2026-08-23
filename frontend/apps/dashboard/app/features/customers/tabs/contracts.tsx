@@ -158,7 +158,9 @@ export function CustomerContractsTab({ customerId }: CustomerContractsTabProps) 
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 setTransitionTarget(row);
                 setToStatus(row.status);
@@ -168,7 +170,9 @@ export function CustomerContractsTab({ customerId }: CustomerContractsTabProps) 
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => setVersionTarget(row)}
             >
               {ct("customers.contracts.newVersion")}
@@ -183,7 +187,7 @@ export function CustomerContractsTab({ customerId }: CustomerContractsTabProps) 
   return (
     <div className="stack" style={{ gap: 16 }}>
       <CustomersPanel title={ct("customers.contracts.title")}>
-        <div className="bhc-grid-3">
+        <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.field.status")} htmlFor="customers-contract-status">
             {({ describedBy }) => (
               <select

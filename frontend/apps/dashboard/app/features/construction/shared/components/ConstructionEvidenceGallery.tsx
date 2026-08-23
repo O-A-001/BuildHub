@@ -25,6 +25,7 @@
 
 import type { CSSProperties } from "react";
 import { formatDate } from "@buildhub/i18n";
+import { IconDownload, IconPhoto, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import type { ConstructionEvidenceItem } from "../contracts";
 import { constructionColors, useConstructionSharedStyles } from "../styles";
@@ -139,8 +140,8 @@ export function ConstructionEvidenceGallery({
               style={{
                 gap: 6,
                 border: `1px solid ${constructionColors.border}`,
-                borderRadius: 10,
-                padding: 10,
+                borderRadius: bhRadius.lg,
+                padding: 12,
                 background: constructionColors.surface,
                 minWidth: 0,
               }}
@@ -157,11 +158,26 @@ export function ConstructionEvidenceGallery({
                     width: "100%",
                     height: 120,
                     objectFit: "cover",
-                    borderRadius: 8,
-                    background: constructionColors.surfaceMuted,
+                    borderRadius: bhRadius.md,
+                    background: constructionColors.surfaceSunken,
                   }}
                 />
-              ) : null}
+              ) : (
+                // Ҷойгоҳи бе пешнамоиш: ҳамон баландӣ, то кортҳо ҳамсаф монанд.
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "grid",
+                    placeItems: "center",
+                    height: 72,
+                    borderRadius: bhRadius.md,
+                    background: constructionColors.surfaceSunken,
+                    color: constructionColors.textSubtle,
+                  }}
+                >
+                  <IconPhoto size={22} />
+                </span>
+              )}
 
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {item.kind === "" ? null : (
@@ -203,7 +219,9 @@ export function ConstructionEvidenceGallery({
                 {onDownload ? (
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
+                    data-size="sm"
                     disabled={!ready}
                     onClick={() => onDownload(item)}
                     // Номи дастрас номи ФАЙЛРО дар бар мегирад: дар галерея
@@ -211,13 +229,16 @@ export function ConstructionEvidenceGallery({
                     // reader онҳоро фарқ карда наметавонист.
                     aria-label={`${t("construction.common.download")}: ${name}`}
                   >
+                    <IconDownload size={14} />
                     {t("construction.common.download")}
                   </button>
                 ) : null}
                 {onRemove ? (
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="ghost"
+                    data-size="sm"
                     onClick={() => onRemove(item)}
                     aria-label={`${t("construction.common.remove")}: ${name}`}
                   >

@@ -25,14 +25,10 @@ import {
 } from "@buildhub/api-client";
 
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 import { apiErrorText } from "./helpers";
 
-const panel: React.CSSProperties = {
-  padding: 18,
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-};
+const panel: React.CSSProperties = cmsPanel;
 const grid: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
@@ -53,6 +49,7 @@ export function UnitPublicBulkPanel({
   unitIds,
   onCompleted,
 }: UnitPublicBulkPanelProps) {
+  usePublicSiteStyles();
   const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
 
@@ -129,7 +126,7 @@ export function UnitPublicBulkPanel({
       aria-label={t("unitPublic.bulk.title")}
     >
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>
+        <h2 className="bhcms-section-title">
           {t("unitPublic.bulk.title")}
         </h2>
         <span className="muted">
@@ -138,12 +135,12 @@ export function UnitPublicBulkPanel({
       </div>
 
       {overLimit ? (
-        <p className="error" role="alert">
+        <p className="error bhcms-note" role="alert" data-kind="danger">
           {t("unitPublic.bulk.limitExceeded")}
         </p>
       ) : null}
 
-      <label style={{ display: "grid", gap: 5, maxWidth: 320 }}>
+      <label className="bhcms-field" style={{ maxWidth: 320 }}>
         {t("unitPublic.bulk.action")}
         <select
           value={action}
@@ -166,7 +163,7 @@ export function UnitPublicBulkPanel({
           <p className="muted">{t("unitPublic.bulk.visibilityHint")}</p>
           <div style={grid}>
             {UNIT_PUBLIC_VISIBILITY_FIELDS.map((name) => (
-              <label key={name} style={{ display: "grid", gap: 5 }}>
+              <label key={name} className="bhcms-field">
                 {t(`unitPublic.show.${name}`)}
                 <select
                   value={flags[name]}
@@ -188,7 +185,7 @@ export function UnitPublicBulkPanel({
       ) : null}
 
       {action === "set_features" ? (
-        <label style={{ display: "grid", gap: 5, maxWidth: 320 }}>
+        <label className="bhcms-field" style={{ maxWidth: 320 }}>
           {t("unitPublic.bulk.featuresValue")}
           <select
             value={featuresValue}
@@ -203,6 +200,8 @@ export function UnitPublicBulkPanel({
       <div className="row">
         <button
           type="button"
+          className="bh-btn"
+          data-variant="secondary"
           disabled={busy || overLimit || incomplete}
           onClick={() => void run("preview")}
         >
@@ -210,6 +209,8 @@ export function UnitPublicBulkPanel({
         </button>
         <button
           type="button"
+          className="bh-btn"
+          data-variant="primary"
           disabled={busy || overLimit || incomplete}
           onClick={() => void run("commit")}
         >
@@ -218,7 +219,7 @@ export function UnitPublicBulkPanel({
       </div>
 
       {error ? (
-        <p className="error" role="alert">
+        <p className="error bhcms-note" role="alert" data-kind="danger">
           {error}
         </p>
       ) : null}
@@ -235,7 +236,7 @@ export function UnitPublicBulkPanel({
               ? t("unitPublic.bulk.previewNote")
               : t("unitPublic.bulk.done")}
           </p>
-          <h3 style={{ margin: 0, fontSize: 14 }}>
+          <h3 className="bhcms-subtitle">
             {t("unitPublic.bulk.errors")}
           </h3>
           {result.errors.length === 0 ? (

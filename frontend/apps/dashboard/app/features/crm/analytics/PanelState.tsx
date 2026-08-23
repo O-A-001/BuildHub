@@ -61,7 +61,7 @@ export function AnalyticsPanel({
   return (
     <section aria-labelledby={headingId} className="stack" style={{ ...panelStyle, gap: 12 }}>
       <div className="stack" style={{ gap: 4 }}>
-        <h2 id={headingId} style={{ margin: 0, fontSize: 17 }}>
+        <h2 id={headingId} style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
           {title}
         </h2>
         {description ? (

@@ -239,7 +239,7 @@ export function ProfileSettings({
 
   if (me === null || form === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );

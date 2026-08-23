@@ -2,85 +2,101 @@
  *
  * Ҳамон қоидаҳои `../map/map.css` ва `../apartments/apartments.css`:
  *   * ҳеҷ ранги сахткодшуда — ҳамаи рангҳо аз тағйирёбандаҳои темаи tenant
- *     (`--pub-*`), ки `TenantProvider` мегузорад;
+ *     (`--pub-color-*`) ва токенҳои ҳосилшудаи `app/public.css`
+ *     (`--pub-line`, `--pub-ink-muted`, `--pub-tint`, `--pub-radius-*`);
  *   * ҳар ҳолати интерактивӣ `:focus-visible`-и намоён дорад — навигатсияи
  *     клавиатурӣ набояд «нобино» бошад;
  *   * grid ба васеъии дастрас мутобиқ мешавад, бе breakpoint-и сахт.
  */
 
 .pub-offices {
-  margin: 2rem 0;
+  margin: 0;
 }
 
 .pub-offices-heading {
-  margin-bottom: 0.5rem;
+  margin: 0 0 6px;
 }
 
 .pub-offices-count {
-  color: var(--pub-muted, #64748b);
-  margin-bottom: 1rem;
+  margin: 0 0 20px;
+  font-size: var(--pub-text-small);
+  color: var(--pub-ink-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .pub-offices-grid {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 
 .pub-office-card {
-  background: var(--pub-surface, #f8fafc);
-  border: 1px solid var(--pub-border, #e2e8f0);
-  border-radius: 0.75rem;
-  padding: 1.25rem;
+  background: var(--pub-color-background, #ffffff);
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  padding: 22px;
+  transition: box-shadow var(--pub-motion);
+}
+
+.pub-office-card:hover {
+  box-shadow: var(--pub-shadow-hover);
 }
 
 /* Офиси асосӣ бо ХАТИ рангӣ ҷудо мешавад, на танҳо бо ранги матн: фарқи
  * рангӣ дар танҳоӣ барои корбари норасоии биноии рангӣ дида намешавад. */
 .pub-office-card[data-primary="true"] {
-  border-left: 4px solid var(--pub-primary, #1d4ed8);
+  border-left: 4px solid var(--pub-color-primary, #1d4ed8);
 }
 
 .pub-office-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--pub-text-title);
 }
 
 .pub-office-type {
-  margin: 0.15rem 0 0;
-  color: var(--pub-muted, #64748b);
-  font-size: 0.9rem;
+  margin: 4px 0 0;
+  color: var(--pub-ink-muted);
+  font-size: var(--pub-text-small);
 }
 
 .pub-office-badge {
-  display: inline-block;
-  margin: 0.5rem 0 0;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: var(--pub-primary, #1d4ed8);
-  color: #fff;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 3px 9px;
+  border-radius: var(--pub-radius-sm);
+  background: var(--pub-tint);
+  color: var(--pub-color-primary, #1d4ed8);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .pub-office-text {
-  margin: 0.75rem 0 0;
+  margin: 14px 0 0;
+  color: var(--pub-ink-muted);
 }
 
 .pub-office-facts {
-  margin: 1rem 0 0;
+  margin: 18px 0 0;
 }
 
 .pub-office-facts > div {
-  margin-bottom: 0.6rem;
+  margin-bottom: 12px;
 }
 
 .pub-office-facts dt {
   font-weight: 600;
-  font-size: 0.85rem;
-  color: var(--pub-muted, #64748b);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pub-ink-muted);
 }
 
 .pub-office-facts dd {
-  margin: 0.1rem 0 0;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .pub-office-list {
@@ -92,66 +108,97 @@
 .pub-office-hours table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--pub-text-small);
 }
 
 .pub-office-hours th {
   text-align: left;
   font-weight: 500;
-  padding: 0.15rem 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--pub-line);
 }
 
 .pub-office-hours td {
   text-align: right;
-  padding: 0.15rem 0;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--pub-line);
+  font-variant-numeric: tabular-nums;
 }
 
 .pub-office-hours tr[data-closed="true"] td {
-  color: var(--pub-muted, #64748b);
+  color: var(--pub-ink-muted);
 }
 
 .pub-office-hours h4,
 .pub-office-directions h4 {
-  margin: 1rem 0 0.35rem;
-  font-size: 0.85rem;
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--pub-muted, #64748b);
+  letter-spacing: 0.06em;
+  color: var(--pub-ink-muted);
 }
 
 .pub-office-actions {
-  margin-top: 1rem;
+  margin-top: 18px;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: baseline;
+  gap: 12px;
+  align-items: center;
+}
+
+.pub-office-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  color: var(--pub-color-text, #0f172a);
+  font-weight: 600;
+}
+
+.pub-office-actions a:hover {
+  background: var(--pub-hover);
+  text-decoration: none;
 }
 
 .pub-office-hint,
 .pub-hint {
-  color: var(--pub-muted, #64748b);
-  font-size: 0.85rem;
+  color: var(--pub-ink-muted);
+  font-size: var(--pub-text-caption);
 }
 
 .pub-office-map {
-  margin-bottom: 1.5rem;
+  margin-bottom: 24px;
 }
 
 /* --- форма ---------------------------------------------------------------- */
 .pub-contact-form {
-  max-width: 34rem;
+  max-width: 560px;
 }
 
 .pub-field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  margin: 0 0 1rem;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+
+.pub-field > label {
+  font-size: var(--pub-text-caption);
+  font-weight: 600;
 }
 
 .pub-field-check {
   flex-direction: row;
   align-items: flex-start;
+  gap: 10px;
+}
+
+.pub-field-check > label {
+  font-size: var(--pub-text-small);
+  font-weight: 400;
 }
 
 .pub-field input[type="text"],
@@ -159,48 +206,98 @@
 .pub-field input[type="email"],
 .pub-field select,
 .pub-field textarea {
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--pub-border, #cbd5e1);
-  border-radius: 0.5rem;
-  font: inherit;
-  background: var(--pub-background, #fff);
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-background, #ffffff);
   color: inherit;
+  transition: border-color var(--pub-motion);
+}
+
+.pub-field input:hover,
+.pub-field select:hover,
+.pub-field textarea:hover {
+  border-color: var(--pub-color-text, #0f172a);
+}
+
+.pub-field textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.pub-field [aria-invalid="true"] {
+  border-color: var(--pub-status-danger);
+  border-width: 2px;
 }
 
 .pub-field :focus-visible,
 .pub-contact-submit button:focus-visible,
 .pub-office-actions a:focus-visible {
-  outline: 3px solid var(--pub-accent, #f59e0b);
+  outline: 3px solid var(--pub-color-accent, #f59e0b);
   outline-offset: 2px;
 }
 
+/* Хато: хати чапи сурх + матн — ҳеҷ гоҳ танҳо ранг. */
 .pub-contact-error {
-  border: 1px solid var(--pub-danger, #dc2626);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  margin-bottom: 1rem;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--pub-line);
+  border-left: 3px solid var(--pub-status-danger);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-surface, #f8fafc);
+  font-weight: 600;
 }
 
 .pub-contact-success {
-  border: 1px solid var(--pub-primary, #1d4ed8);
-  border-radius: 0.75rem;
-  padding: 1.25rem;
+  padding: 24px;
+  border: 1px solid var(--pub-line);
+  border-left: 3px solid var(--pub-status-available);
+  border-radius: var(--pub-radius-lg);
+  background: var(--pub-color-surface, #f8fafc);
+}
+
+.pub-contact-success h3 {
+  margin: 0 0 8px;
+  font-size: var(--pub-text-title);
+}
+
+/* Тугмаи «аз нав» дар блоки муваффақият — дуюмдараҷа. */
+.pub-contact-success > button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 18px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-background, #ffffff);
+  color: var(--pub-color-text, #0f172a);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pub-contact-success > button:hover {
+  background: var(--pub-hover);
 }
 
 .pub-contact-reference code {
-  font-size: 1.05rem;
-  letter-spacing: 0.05em;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
 }
 
 .pub-contact-submit {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 14px;
   flex-wrap: wrap;
+  margin: 4px 0 0;
 }
 
 .pub-contact-submit button[disabled] {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
@@ -230,19 +327,24 @@
 /* --- саҳифаи «Дар бораи мо» ------------------------------------------------ */
 .pub-about-values {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  margin: 1rem 0 2rem;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  margin: 0;
 }
 
 .pub-about-value {
-  background: var(--pub-surface, #f8fafc);
-  border: 1px solid var(--pub-border, #e2e8f0);
-  border-radius: 0.75rem;
-  padding: 1rem;
+  background: var(--pub-color-background, #ffffff);
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  padding: 22px;
 }
 
 .pub-about-value h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1rem;
+  margin: 0 0 8px;
+  font-size: var(--pub-text-title);
+}
+
+.pub-about-value p {
+  margin: 0;
+  color: var(--pub-ink-muted);
 }

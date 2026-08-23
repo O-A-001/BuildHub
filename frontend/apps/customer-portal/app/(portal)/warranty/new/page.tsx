@@ -31,6 +31,7 @@ import {
   type CustomerPropertyListItem,
   type WarrantyRequestCategory,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { uploadPortalFile } from "../../../components/portalUpload";
 import { portalErrorKey } from "../../../errors";
@@ -132,6 +133,10 @@ export default function NewWarrantyRequestPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/warranty">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{t("customerPortal.warranty.form.title")}</h1>
         <p className="muted">{t("customerPortal.warranty.form.hint")}</p>
       </section>
@@ -234,10 +239,6 @@ export default function NewWarrantyRequestPage() {
           </button>
         </form>
       </section>
-
-      <Link className="row-link" href="/warranty">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

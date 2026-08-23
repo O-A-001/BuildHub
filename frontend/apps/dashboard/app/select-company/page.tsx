@@ -3,8 +3,19 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
-import { Button, Card } from "@buildhub/ui";
+import { Button } from "@buildhub/ui";
+import { AuthFrame } from "../components/AuthFrame";
 import { useLocale } from "../locale";
+
+/** Ҳарфҳои аввали ду калимаи аввали ном — барои аватари ширкат. */
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+}
 
 export default function SelectCompanyPage() {
   const { me, loading, selectCompany } = useAuth();
@@ -20,29 +31,46 @@ export default function SelectCompanyPage() {
     router.replace("/dashboard");
   }
 
-  if (loading || !me) return <div className="center">{t("common.loading")}</div>;
+  if (loading || !me) {
+    return (
+      <AuthFrame title={t("auth.selectCompany")}>
+        <p role="status" className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {t("common.loading")}
+        </p>
+        <div aria-hidden="true" style={{ display: "grid", gap: 8 }}>
+          <span className="bh-auth-skeleton" style={{ height: 58 }} />
+          <span className="bh-auth-skeleton" style={{ height: 58 }} />
+        </div>
+      </AuthFrame>
+    );
+  }
 
   return (
-    <div className="center">
-      <div style={{ width: 420 }}>
-        <Card title={t("auth.selectCompany")}>
-          <div className="stack">
-            {me.companies.length === 0 ? (
-              <div className="muted">{t("auth.noCompanies")}</div>
-            ) : (
-              me.companies.map((c) => (
-                <div key={c.id} className="row" style={{ justifyContent: "space-between" }}>
-                  <div>
-                    <strong>{c.name}</strong>
-                    <div className="muted">{c.job_title || c.slug}</div>
-                  </div>
-                  <Button onClick={() => choose(c.id)}>{t("auth.chooseCompany")}</Button>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
-    </div>
+    <AuthFrame title={t("auth.selectCompany")}>
+      {me.companies.length === 0 ? (
+        <p className="muted" style={{ margin: 0 }}>
+          {t("auth.noCompanies")}
+        </p>
+      ) : (
+        <ul className="bh-auth-list">
+          {me.companies.map((c) => (
+            <li key={c.id}>
+              <span className="bh-auth-avatar" aria-hidden="true">
+                {initialsOf(c.name)}
+              </span>
+              <div className="bh-auth-list-text">
+                <strong>{c.name}</strong>
+                <span>{c.job_title || c.slug}</span>
+              </div>
+              {/* Амали дуюмдараҷа: дар ин саҳифа ҳеҷ «амали асосии ягона» нест —
+                  ҳар сатр интихоби баробар аст. */}
+              <Button variant="secondary" onClick={() => choose(c.id)}>
+                {t("auth.chooseCompany")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </AuthFrame>
   );
 }

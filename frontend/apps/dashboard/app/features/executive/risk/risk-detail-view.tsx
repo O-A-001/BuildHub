@@ -465,7 +465,7 @@ export function ExecutiveRiskDetailView() {
             void assess.mutate({ probability, impact, comment });
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.assessTitle")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.risks.assessTitle")}</h2>
           <div className="bhx-grid-3">
             <label className="stack" style={{ gap: 4 }}>
               <span style={{ fontSize: 13, fontWeight: 600 }}>
@@ -509,7 +509,7 @@ export function ExecutiveRiskDetailView() {
             </label>
           </div>
           <div className="row" style={{ gap: 8, alignItems: "center" }}>
-            <button type="submit" className="bhx-focusable" disabled={assess.loading}>
+            <button type="submit" className="bh-btn" data-variant="primary" disabled={assess.loading}>
               {t("executive.risks.assessAction")}
             </button>
             <span className="muted" style={{ fontSize: 12 }}>
@@ -526,7 +526,7 @@ export function ExecutiveRiskDetailView() {
 
       {canManage && current !== null ? (
         <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.transitionTitle")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.risks.transitionTitle")}</h2>
           {allowed.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
               {t("executive.risks.transitionEmpty")}
@@ -613,7 +613,7 @@ export function ExecutiveRiskDetailView() {
       ) : null}
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.mitigationsTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.risks.mitigationsTitle")}</h2>
         {canManage ? (
           <form
             className="row"
@@ -634,7 +634,7 @@ export function ExecutiveRiskDetailView() {
                 style={controlStyle(false)}
               />
             </label>
-            <button type="submit" className="bhx-focusable" disabled={addMitigation.loading}>
+            <button type="submit" className="bh-btn" data-variant="secondary" disabled={addMitigation.loading}>
               {t("executive.risks.mitigationAdd")}
             </button>
           </form>
@@ -658,7 +658,7 @@ export function ExecutiveRiskDetailView() {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.assessmentsTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.risks.assessmentsTitle")}</h2>
         <ExecutiveSectionState
           loading={assessments.loading}
           error={assessments.error}
@@ -678,7 +678,7 @@ export function ExecutiveRiskDetailView() {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.reviewsTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.risks.reviewsTitle")}</h2>
         <ExecutiveSectionState
           loading={reviews.loading}
           error={reviews.error}
@@ -698,7 +698,7 @@ export function ExecutiveRiskDetailView() {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.risks.historyTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.risks.historyTitle")}</h2>
         <ExecutiveSectionState
           loading={history.loading}
           error={history.error}

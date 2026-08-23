@@ -17,21 +17,17 @@ import type {
   CompanyDomainDto,
   CompanyDomainType,
 } from "@buildhub/types";
+import { Badge, Button, IconAdd, Panel, type BhTone } from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { usePublicSiteStyles } from "./styles";
 
-const sectionStyle: React.CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 8,
-  padding: "1rem",
-  marginBottom: "1rem",
-};
-
-const codeStyle: React.CSSProperties = {
-  fontFamily: "ui-monospace, monospace",
-  background: "#f1f5f9",
-  padding: "0.1rem 0.3rem",
-  borderRadius: 4,
-  wordBreak: "break-all",
+/** Оҳанги ҳолати домейн — ранг танҳо матни ҳолатро такрор мекунад. */
+const DOMAIN_STATUS_TONES: Readonly<Record<string, BhTone>> = {
+  pending: "neutral",
+  verified: "info",
+  active: "success",
+  failed: "danger",
+  disabled: "muted",
 };
 
 const DOMAIN_TYPES: readonly CompanyDomainType[] = ["custom", "subdomain", "path"];
@@ -56,6 +52,7 @@ export function DomainsSection({
   busy,
 }: DomainsSectionProps) {
   const { t } = useLocale();
+  usePublicSiteStyles();
   const [domain, setDomain] = useState("");
   const [domainType, setDomainType] = useState<CompanyDomainType>("custom");
   const domainId = useId();
@@ -75,61 +72,84 @@ export function DomainsSection({
   );
 
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.domains")}>
-      <h2>{t("websiteSettings.domains")}</h2>
+    <Panel as="section" aria-label={t("websiteSettings.domains")} style={{ display: "grid", gap: 14 }}>
+      <h2 className="bhcms-section-title">{t("websiteSettings.domains")}</h2>
 
       {domains.length === 0 ? (
-        <p>{t("websiteSettings.domain.empty")}</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {t("websiteSettings.domain.empty")}
+        </p>
       ) : (
-        <div className="table-wrap">
-          <table>
+        <div className="bhcms-table-wrap">
+          <table className="bhcms-table">
             <thead>
               <tr>
-                <th>{t("websiteSettings.domain.name")}</th>
-                <th>{t("websiteSettings.domain.type")}</th>
-                <th>{t("websiteSettings.domain.state")}</th>
-                <th>{t("websiteSettings.domain.tls")}</th>
-                <th>{t("websiteSettings.domain.primary")}</th>
-                <th>{t("common.actions")}</th>
+                <th scope="col">{t("websiteSettings.domain.name")}</th>
+                <th scope="col">{t("websiteSettings.domain.type")}</th>
+                <th scope="col">{t("websiteSettings.domain.state")}</th>
+                <th scope="col">{t("websiteSettings.domain.tls")}</th>
+                <th scope="col">{t("websiteSettings.domain.primary")}</th>
+                <th scope="col">{t("common.actions")}</th>
               </tr>
             </thead>
             <tbody>
               {domains.map((row) => (
                 <tr key={row.id}>
-                  <td>{row.domain}</td>
-                  <td>{t(`websiteSettings.domain.type.${row.domain_type}`)}</td>
                   <td>
-                    {t(`websiteSettings.domain.status.${row.status}`)}
-                    {row.failure_reason !== "" ? (
-                      <>
-                        {" — "}
-                        <span>{t(`websiteSettings.domain.reason.${row.failure_reason}`)}</span>
-                      </>
-                    ) : null}
+                    <CellLabel>{t("websiteSettings.domain.name")}</CellLabel>
+                    <strong style={{ overflowWrap: "anywhere" }}>{row.domain}</strong>
                   </td>
-                  <td>{t(`websiteSettings.domain.tls.${row.tls_status}`)}</td>
-                  <td>{row.is_primary ? t("common.yes") : t("common.no")}</td>
                   <td>
-                    {canManage && (row.status === "pending" || row.status === "failed") ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={`${t("websiteSettings.domain.verify")}: ${row.domain}`}
-                        onClick={() => onVerify(row.id)}
-                      >
-                        {t("websiteSettings.domain.verify")}
-                      </button>
-                    ) : null}
-                    {canManage && row.status === "verified" ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={`${t("websiteSettings.domain.activate")}: ${row.domain}`}
-                        onClick={() => onActivate(row.id)}
-                      >
-                        {t("websiteSettings.domain.activate")}
-                      </button>
-                    ) : null}
+                    <CellLabel>{t("websiteSettings.domain.type")}</CellLabel>
+                    <span>{t(`websiteSettings.domain.type.${row.domain_type}`)}</span>
+                  </td>
+                  <td>
+                    <CellLabel>{t("websiteSettings.domain.state")}</CellLabel>
+                    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                      <Badge tone={DOMAIN_STATUS_TONES[row.status] ?? "neutral"} withDot>
+                        {t(`websiteSettings.domain.status.${row.status}`)}
+                      </Badge>
+                      {row.failure_reason !== "" ? (
+                        <span className="muted" style={{ fontSize: 12 }}>
+                          {t(`websiteSettings.domain.reason.${row.failure_reason}`)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td>
+                    <CellLabel>{t("websiteSettings.domain.tls")}</CellLabel>
+                    <span>{t(`websiteSettings.domain.tls.${row.tls_status}`)}</span>
+                  </td>
+                  <td>
+                    <CellLabel>{t("websiteSettings.domain.primary")}</CellLabel>
+                    <span>{row.is_primary ? t("common.yes") : t("common.no")}</span>
+                  </td>
+                  <td>
+                    <CellLabel>{t("common.actions")}</CellLabel>
+                    <span className="bhcms-toolbar">
+                      {canManage && (row.status === "pending" || row.status === "failed") ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={busy}
+                          aria-label={`${t("websiteSettings.domain.verify")}: ${row.domain}`}
+                          onClick={() => onVerify(row.id)}
+                        >
+                          {t("websiteSettings.domain.verify")}
+                        </Button>
+                      ) : null}
+                      {canManage && row.status === "verified" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          aria-label={`${t("websiteSettings.domain.activate")}: ${row.domain}`}
+                          onClick={() => onActivate(row.id)}
+                        >
+                          {t("websiteSettings.domain.activate")}
+                        </Button>
+                      ) : null}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -139,49 +159,55 @@ export function DomainsSection({
       )}
 
       {needSetup.length > 0 ? (
-        <div style={{ marginTop: "0.75rem" }}>
+        <div style={{ display: "grid", gap: 8 }}>
           {needSetup.map((row) => {
             const dns = row.dns_instructions;
             if (dns === null) return null;
             return (
-              <details key={row.id} style={{ marginBottom: "0.5rem" }}>
-                <summary>{`${t("websiteSettings.domain.dnsTitle")}: ${row.domain}`}</summary>
-                <p>{t("websiteSettings.domain.dnsHint")}</p>
-                <ol>
+              <details key={row.id} className="bhcms-note" data-kind="info">
+                <summary style={{ fontWeight: 600 }}>
+                  {`${t("websiteSettings.domain.dnsTitle")}: ${row.domain}`}
+                </summary>
+                <p className="muted" style={{ margin: "8px 0" }}>
+                  {t("websiteSettings.domain.dnsHint")}
+                </p>
+                <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 10 }}>
                   <li>
-                    <p>{t("websiteSettings.domain.dns.txtStep")}</p>
-                    <dl>
-                      <dt>{t("websiteSettings.domain.dns.recordType")}</dt>
-                      <dd style={codeStyle}>{dns.txt_record_type}</dd>
-                      <dt>{t("websiteSettings.domain.dns.recordName")}</dt>
-                      <dd style={codeStyle}>{dns.txt_record_name}</dd>
-                      <dt>{t("websiteSettings.domain.dns.recordValue")}</dt>
-                      <dd style={codeStyle}>{dns.txt_record_value}</dd>
-                    </dl>
+                    <p style={{ margin: "0 0 4px", fontWeight: 600 }}>
+                      {t("websiteSettings.domain.dns.txtStep")}
+                    </p>
+                    <DnsRecords
+                      type={dns.txt_record_type}
+                      name={dns.txt_record_name}
+                      value={dns.txt_record_value}
+                    />
                   </li>
                   <li>
-                    <p>{t("websiteSettings.domain.dns.targetStep")}</p>
-                    <dl>
-                      <dt>{t("websiteSettings.domain.dns.recordType")}</dt>
-                      <dd style={codeStyle}>{dns.target_record_type}</dd>
-                      <dt>{t("websiteSettings.domain.dns.recordName")}</dt>
-                      <dd style={codeStyle}>{dns.target_record_name}</dd>
-                      <dt>{t("websiteSettings.domain.dns.recordValue")}</dt>
-                      <dd style={codeStyle}>{dns.target_record_value}</dd>
-                    </dl>
+                    <p style={{ margin: "0 0 4px", fontWeight: 600 }}>
+                      {t("websiteSettings.domain.dns.targetStep")}
+                    </p>
+                    <DnsRecords
+                      type={dns.target_record_type}
+                      name={dns.target_record_name}
+                      value={dns.target_record_value}
+                    />
                     {dns.apex_requires_a_record ? (
-                      <p>{t("websiteSettings.domain.dns.apexWarning")}</p>
+                      <p style={{ margin: "6px 0 0" }}>{t("websiteSettings.domain.dns.apexWarning")}</p>
                     ) : null}
                   </li>
                 </ol>
-                <p>{t("websiteSettings.domain.dns.propagationHint")}</p>
-                <p>
+                <p className="muted" style={{ margin: "8px 0 0" }}>
+                  {t("websiteSettings.domain.dns.propagationHint")}
+                </p>
+                <p className="muted" style={{ margin: "4px 0 0" }}>
                   {row.last_checked_at === null
                     ? t("websiteSettings.domain.notChecked")
                     : `${t("websiteSettings.domain.lastChecked")}: ${row.last_checked_at}`}
                 </p>
                 {row.status === "verified" ? (
-                  <p>{t("websiteSettings.domain.activateWarning")}</p>
+                  <p style={{ margin: "6px 0 0", fontWeight: 600 }}>
+                    {t("websiteSettings.domain.activateWarning")}
+                  </p>
                 ) : null}
               </details>
             );
@@ -190,8 +216,17 @@ export function DomainsSection({
       ) : null}
 
       {canManage ? (
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "flex-end", marginTop: "0.75rem" }}>
-          <span style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            alignItems: "flex-end",
+            flexWrap: "wrap",
+            paddingTop: 12,
+            borderTop: "1px solid var(--bh-border)",
+          }}
+        >
+          <span className="bhcms-field" style={{ flex: "1 1 220px" }}>
             <label htmlFor={domainId}>{t("websiteSettings.domain.name")}</label>
             <input
               id={domainId}
@@ -201,7 +236,7 @@ export function DomainsSection({
               onChange={(event) => setDomain(event.target.value)}
             />
           </span>
-          <span style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+          <span className="bhcms-field" style={{ flex: "0 1 200px" }}>
             <label htmlFor={typeId}>{t("websiteSettings.domain.type")}</label>
             <select
               id={typeId}
@@ -216,11 +251,49 @@ export function DomainsSection({
               ))}
             </select>
           </span>
-          <button type="button" disabled={busy || domain.trim() === ""} onClick={submit}>
+          <Button
+            variant="secondary"
+            icon={<IconAdd size={16} />}
+            disabled={busy || domain.trim() === ""}
+            onClick={submit}
+          >
             {t("websiteSettings.domain.add")}
-          </button>
+          </Button>
         </div>
       ) : null}
-    </section>
+    </Panel>
+  );
+}
+
+/** Тамғаи ячейка барои намуди КОРТӢ (≤720px); дар миз пинҳон аст. */
+function CellLabel({ children }: { children: string }) {
+  return (
+    <span className="bhcms-cell-label" aria-hidden="true">
+      {children}
+    </span>
+  );
+}
+
+/** Се сабти DNS — навъ, ном, қимат — ҳамчун рӯйхати тавсифӣ бо мономатн. */
+function DnsRecords({ type, name, value }: { type: string; name: string; value: string }) {
+  const { t } = useLocale();
+  const rows: ReadonlyArray<[string, string]> = [
+    [t("websiteSettings.domain.dns.recordType"), type],
+    [t("websiteSettings.domain.dns.recordName"), name],
+    [t("websiteSettings.domain.dns.recordValue"), value],
+  ];
+  return (
+    <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "4px 12px" }}>
+      {rows.map(([label, text]) => (
+        <React.Fragment key={label}>
+          <dt className="muted" style={{ fontSize: 12 }}>
+            {label}
+          </dt>
+          <dd style={{ margin: 0 }}>
+            <code className="bhcms-mono">{text}</code>
+          </dd>
+        </React.Fragment>
+      ))}
+    </dl>
   );
 }

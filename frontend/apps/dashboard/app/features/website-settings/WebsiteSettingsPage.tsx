@@ -23,6 +23,7 @@ import type {
   UUID,
 } from "@buildhub/types";
 import { PermissionGate } from "@buildhub/permissions";
+import { Badge, Button, EmptyState, IconLock, PageHeader, Panel, type BhTone } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   PUBLIC_SITE_MANAGE_DOMAIN_PERMISSION,
@@ -49,6 +50,16 @@ import {
 } from "./FormSections";
 import { DomainsSection } from "./DomainsSection";
 import { NavigationSection } from "./NavigationSection";
+import { usePublicSiteStyles } from "./styles";
+
+/** Оҳанги ҳолати сомона — ранг танҳо матни ҳолатро такрор мекунад. */
+const SITE_STATUS_TONES: Readonly<Record<string, BhTone>> = {
+  draft: "neutral",
+  ready: "info",
+  published: "success",
+  unpublished: "warning",
+  disabled: "muted",
+};
 
 /** Тартиби устувори бандҳои навигатсия: аз рӯи `order`, баъд `id`. */
 function sortNavItems(items: readonly PublicNavigationItemDto[]): PublicNavigationItemDto[] {
@@ -71,6 +82,7 @@ export interface WebsiteSettingsPageProps {
 export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
   const { t, locale } = useLocale();
   const { client, hasPermission } = useAuth();
+  usePublicSiteStyles();
 
   const canView = hasPermission(PUBLIC_SITE_VIEW_PERMISSION);
   const canManage = hasPermission(PUBLIC_SITE_MANAGE_PERMISSION);
@@ -335,59 +347,100 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
   // --- render ----------------------------------------------------------------
   if (!canView) {
     return (
-      <main>
-        <h1>{t("websiteSettings.deniedTitle")}</h1>
-        <p>{t("websiteSettings.deniedText")}</p>
-      </main>
+      <div className="stack">
+        <PageHeader title={t("websiteSettings.title")} />
+        <Panel>
+          <EmptyState
+            icon={<IconLock size={22} />}
+            title={t("websiteSettings.deniedTitle")}
+            hint={t("websiteSettings.deniedText")}
+          />
+        </Panel>
+      </div>
     );
   }
 
   if (loading) {
     return (
-      <main>
-        <h1>{t("websiteSettings.title")}</h1>
-        <p>{t("common.loading")}</p>
-      </main>
+      <div className="stack">
+        <PageHeader title={t("websiteSettings.title")} />
+        <div role="status" aria-live="polite" aria-busy="true" className="stack" style={{ gap: 10 }}>
+          <span className="bhcms-skeleton" aria-hidden="true" style={{ height: 14 }} />
+          <span className="bhcms-skeleton" aria-hidden="true" style={{ height: 14, width: "60%" }} />
+          <span className="muted" style={{ fontSize: 12 }}>
+            {t("common.loading")}
+          </span>
+        </div>
+      </div>
     );
   }
 
   if (loadFailed || settings === null || form === null) {
     return (
-      <main>
-        <h1>{t("websiteSettings.title")}</h1>
-        <p role="alert">{t("websiteSettings.loadFailed")}</p>
-        <button type="button" onClick={() => void load()}>
-          {t("common.retry")}
-        </button>
-      </main>
+      <div className="stack">
+        <PageHeader title={t("websiteSettings.title")} />
+        <div role="alert" className="bhcms-note" data-kind="danger" style={{ display: "grid", gap: 10 }}>
+          <span style={{ fontWeight: 600 }}>{t("websiteSettings.loadFailed")}</span>
+          <div>
+            <Button variant="secondary" onClick={() => void load()}>
+              {t("common.retry")}
+            </Button>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <main>
-      <h1>{t("websiteSettings.title")}</h1>
-      <p>{t("websiteSettings.hint")}</p>
-      {!canManage ? <p>{t("websiteSettings.readOnly")}</p> : null}
+    <div className="stack" style={{ gap: 16 }}>
+      <PageHeader
+        title={t("websiteSettings.title")}
+        subtitle={t("websiteSettings.hint")}
+        badges={
+          <Badge tone={SITE_STATUS_TONES[settings.status] ?? "neutral"} withDot>
+            {t(`websiteSettings.state.${settings.status}`)}
+          </Badge>
+        }
+        meta={
+          <>
+            {!canManage ? <span>{t("websiteSettings.readOnly")}</span> : null}
+            {settings.published_at !== null ? (
+              <span>
+                {t("websiteSettings.publishedAt")}: {settings.published_at}
+              </span>
+            ) : null}
+          </>
+        }
+      />
 
       {banner !== null ? (
-        <p role={banner.kind === "error" ? "alert" : "status"}>{banner.text}</p>
+        <p
+          role={banner.kind === "error" ? "alert" : "status"}
+          className="bhcms-note"
+          data-kind={banner.kind === "error" ? "danger" : "success"}
+          style={{ fontWeight: 600 }}
+        >
+          {banner.text}
+        </p>
       ) : null}
 
       {/* --- ҳолат ва нашр --- */}
-      <section
-        aria-label={t("websiteSettings.state")}
-        style={{ border: "1px solid #e2e8f0", borderRadius: 8, padding: "1rem", marginBottom: "1rem" }}
-      >
-        <h2>{t("websiteSettings.state")}</h2>
-        <p>
-          {t("websiteSettings.state")}: <strong>{t(`websiteSettings.state.${settings.status}`)}</strong>
-        </p>
-        {settings.published_at !== null ? (
-          <p>
-            {t("websiteSettings.publishedAt")}: {settings.published_at}
-          </p>
-        ) : null}
-        <span style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+      <Panel as="section" aria-label={t("websiteSettings.state")} style={{ display: "grid", gap: 12 }}>
+        <div className="bhcms-section-head">
+          <h2 className="bhcms-section-title">{t("websiteSettings.state")}</h2>
+          <PermissionGate code={PUBLIC_SITE_PUBLISH_PERMISSION}>
+            {settings.status === "published" ? (
+              <Button variant="secondary" disabled={busy} onClick={() => setConfirmAction("unpublish")}>
+                {t("websiteSettings.unpublish")}
+              </Button>
+            ) : (
+              <Button variant="outline" disabled={busy} onClick={() => setConfirmAction("publish")}>
+                {t("websiteSettings.publish")}
+              </Button>
+            )}
+          </PermissionGate>
+        </div>
+        <span className="bhcms-check">
           <input
             id="ws-enabled"
             type="checkbox"
@@ -398,31 +451,17 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
           <label htmlFor="ws-enabled">{t("websiteSettings.enabled")}</label>
         </span>
 
-        <PermissionGate code={PUBLIC_SITE_PUBLISH_PERMISSION}>
-          <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
-            {settings.status === "published" ? (
-              <button type="button" disabled={busy} onClick={() => setConfirmAction("unpublish")}>
-                {t("websiteSettings.unpublish")}
-              </button>
-            ) : (
-              <button type="button" disabled={busy} onClick={() => setConfirmAction("publish")}>
-                {t("websiteSettings.publish")}
-              </button>
-            )}
-          </div>
-        </PermissionGate>
-
         {publishIssues.length > 0 ? (
-          <div role="alert">
-            <p>{t("websiteSettings.publishFailed")}</p>
-            <ul>
+          <div role="alert" className="bhcms-note" data-kind="danger">
+            <p style={{ margin: 0, fontWeight: 600 }}>{t("websiteSettings.publishFailed")}</p>
+            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
               {publishIssues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
             </ul>
           </div>
         ) : null}
-      </section>
+      </Panel>
 
       <BrandingSection
         form={form}
@@ -437,9 +476,11 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
       <AddressingSection form={form} onChange={onFormChange} disabled={!canManage || busy} />
 
       <PermissionGate code={PUBLIC_SITE_MANAGE_PERMISSION}>
-        <button type="button" disabled={busy} onClick={() => void onSave()}>
-          {t("common.save")}
-        </button>
+        <div className="row">
+          <Button variant="primary" disabled={busy} onClick={() => void onSave()}>
+            {t("common.save")}
+          </Button>
+        </div>
       </PermissionGate>
 
       <DomainsSection
@@ -478,6 +519,6 @@ export function WebsiteSettingsPage({ uploadLogo }: WebsiteSettingsPageProps) {
       />
 
       <StaleVersionDialog open={stale} onReload={onStaleReload} onClose={() => setStale(false)} />
-    </main>
+    </div>
   );
 }

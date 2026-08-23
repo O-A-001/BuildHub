@@ -87,7 +87,7 @@ export default function OpportunitiesPage() {
 
   const createButton = (
     <CrmPermissionGuard permission={OPPORTUNITY_PERMISSIONS.create} fallback={null}>
-      <Link href={opportunityNewHref()} className="primary crm-focusable">
+      <Link href={opportunityNewHref()} className="bh-btn crm-focusable" data-variant="primary">
         {t("crm.opportunities.new")}
       </Link>
     </CrmPermissionGuard>

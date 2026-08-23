@@ -7,6 +7,7 @@
 // (`shortId` танҳо fallback аст, вақте сабт дар рӯйхат нест).
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import {
   PURCHASE_ORDER_STATUSES,
   type PurchaseOrder,
@@ -28,7 +29,6 @@ import {
   controlStyle,
   dateText,
   nameResolver,
-  procurementColors,
   procurementRoutes,
   shortId,
   supplierLabel,
@@ -105,16 +105,10 @@ function OrdersContent() {
           canCreate ? (
             <Link
               href={procurementRoutes.orderNew}
-              className="bhp-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhp-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("procurement.orders.createTitle")}
             </Link>
           ) : null

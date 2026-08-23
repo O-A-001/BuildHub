@@ -50,6 +50,20 @@ import {
   isExportInFlight,
   retainedEntries,
 } from "@buildhub/types";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconDownload,
+  IconInbox,
+  IconRefresh,
+  PageHeader,
+  Panel,
+  bhColors,
+  bhRadius,
+  moduleCss,
+  useInjectedStyles,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   COMPLIANCE_PERMISSION_CODES,
@@ -63,49 +77,36 @@ import {
 } from "./constants";
 
 // =============================================================================
-// Услубҳо — inline, бе вобастагӣ ба варақаи домени дигар
+// Услубҳо — варақаи ХУДИ модул (`bhcp-`), на варақаи домени SaaS
 // =============================================================================
 //
 // Саҳифа қасдан ба `useSaasSharedStyles` такя намекунад: он варақаи домени
-// SaaS аст ва тағйири он набояд саҳифаи ҳуқуқии корбарро шиканад.
+// SaaS аст ва тағйири он набояд саҳифаи ҳуқуқии корбарро шиканад. Қоидаҳои
+// умумӣ (ҷадвал → корт дар экрани танг, скелет) аз `moduleCss` меоянд.
 
-const CARD: React.CSSProperties = {
-  border: "1px solid rgba(128,128,128,0.35)",
-  borderRadius: 8,
-  padding: 16,
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
-};
+const COMPLIANCE_STYLE_ELEMENT_ID = "compliance-shared-styles";
+const COMPLIANCE_CSS = `${moduleCss("bhcp")}
+.bhcp-note { margin: 0; border: 1px solid ${bhColors.border}; border-left: 3px solid ${bhColors.warning}; border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; padding: 10px 14px; font-size: 13px; color: ${bhColors.text}; display: grid; gap: 4px; }
+.bhcp-note[data-kind="danger"] { border-left-color: ${bhColors.danger}; }
+.bhcp-note code { word-break: break-all; }
+.bhcp-sub { font-size: 11px; color: ${bhColors.textMuted}; margin-top: 2px; }
+`;
 
-const NOTE: React.CSSProperties = {
-  border: "1px solid rgba(200,140,0,0.5)",
-  borderRadius: 6,
-  padding: 10,
-  fontSize: 13,
-  margin: 0,
-};
+function useComplianceStyles(): void {
+  useInjectedStyles(COMPLIANCE_STYLE_ELEMENT_ID, COMPLIANCE_CSS);
+}
 
-/*
- * Обёрткаи ҷадвал — пешгирии overflow-и УФУҚИИ САҲИФА дар экрани танг.
- *
- * `width: 100%`-и `TABLE` ҳадди БОЛОӢ нест: қуттии ҷадвал аз паҳнои
- * `min-content`-и худ (ин ҷо 396px) танг намешавад ва дар viewport-и 390px
- * тамоми ҳуҷҷатро то 425px мекашад. `overflow-x: auto` ҷадвалро ба scroll-и
- * МАҲАЛЛӢ мебандад — контент бурида намешавад, вале саҳифа дигар намелағжад.
- *
- * Ин ҳамон намунаест, ки дар `globals.css` бо номи `.table-wrap` эълон шуда;
- * ин ҷо ба сабки inline-и худи файл риоя мешавад (дар ин view `className`
- * умуман истифода намешавад).
- */
-const TABLE_WRAP: React.CSSProperties = { overflowX: "auto" };
+const TITLE: React.CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600 };
+const MUTED: React.CSSProperties = { margin: 0, fontSize: 13, color: bhColors.textMuted };
 
-const TABLE: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: 13 };
-const CELL: React.CSSProperties = {
-  borderBottom: "1px solid rgba(128,128,128,0.25)",
-  padding: "6px 8px",
-  textAlign: "left",
-};
+/** Тамғаи ячейка барои намуди КОРТӢ (≤720px); дар миз пинҳон аст. */
+function CellLabel({ children }: { children: string }): React.JSX.Element {
+  return (
+    <span className="bhcp-cell-label" aria-hidden="true">
+      {children}
+    </span>
+  );
+}
 
 // =============================================================================
 // Ҳолатҳои муштарак
@@ -120,10 +121,12 @@ const CELL: React.CSSProperties = {
 function ForbiddenNote({ code }: { code: string }): React.JSX.Element {
   const { t } = useLocale();
   return (
-    <p role="note" data-testid="compliance-forbidden" style={NOTE}>
-      <strong>{t("compliance.common.forbidden")}</strong>
-      {" · "}
-      {t("compliance.common.requiredPermission")}: <code>{code}</code>
+    <p role="note" data-testid="compliance-forbidden" className="bhcp-note">
+      <span>
+        <strong>{t("compliance.common.forbidden")}</strong>
+        {" · "}
+        {t("compliance.common.requiredPermission")}: <code>{code}</code>
+      </span>
     </p>
   );
 }
@@ -142,8 +145,8 @@ function ErrorNote({
   const required = requiredPermissionOf(error);
 
   return (
-    <div role="alert" data-testid={testId} style={NOTE}>
-      <div>{complianceErrorMessage(locale, errorCodeOf(error))}</div>
+    <div role="alert" data-testid={testId} className="bhcp-note" data-kind="danger">
+      <div style={{ fontWeight: 600 }}>{complianceErrorMessage(locale, errorCodeOf(error))}</div>
       {required !== null ? (
         <div>
           {t("compliance.common.requiredPermission")}: <code>{required}</code>
@@ -155,9 +158,11 @@ function ErrorNote({
         </div>
       ) : null}
       {onRetry !== undefined ? (
-        <button type="button" onClick={onRetry} style={{ marginTop: 8 }}>
-          {t("compliance.common.retry")}
-        </button>
+        <div style={{ marginTop: 6 }}>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            {t("compliance.common.retry")}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -170,6 +175,7 @@ function ErrorNote({
 export function ComplianceView(): React.JSX.Element {
   const { client, hasPermission } = useAuth();
   const { locale, t } = useLocale();
+  useComplianceStyles();
 
   const [exportRows, setExportRows] = useState<DataExportJob[] | null>(null);
   const [deletionRows, setDeletionRows] = useState<AccountDeletionRequest[] | null>(null);
@@ -333,7 +339,7 @@ export function ComplianceView(): React.JSX.Element {
   // ---------------------------------------------------------------------------
   if (loading) {
     return (
-      <p role="status" data-testid="compliance-loading">
+      <p role="status" data-testid="compliance-loading" style={MUTED}>
         {t("compliance.common.loading")}
       </p>
     );
@@ -343,8 +349,8 @@ export function ComplianceView(): React.JSX.Element {
   // гуфта бошад, матн бояд ҳамон рамзро нишон диҳад, на «Хатогӣ».
   if (loadError !== null) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 18 }}>{t("compliance.common.title")}</h1>
+      <div className="stack" style={{ gap: 16 }}>
+        <PageHeader title={t("compliance.common.title")} />
         {isPermissionError(loadError) ? (
           <ForbiddenNote code={requiredPermissionOf(loadError) ?? "compliance"} />
         ) : null}
@@ -357,15 +363,18 @@ export function ComplianceView(): React.JSX.Element {
   const deletions = deletionRows ?? [];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <header style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <nav aria-label={t("compliance.nav.compliance")} style={{ fontSize: 12, opacity: 0.7 }}>
-          {t("compliance.nav.settings")} / {t("compliance.nav.company")} /{" "}
-          {t("compliance.nav.compliance")}
-        </nav>
-        <h1 style={{ margin: 0, fontSize: 18 }}>{t("compliance.common.title")}</h1>
-        <p style={{ margin: 0, opacity: 0.8 }}>{t("compliance.common.subtitle")}</p>
-      </header>
+    <div className="stack" style={{ gap: 16 }}>
+      <PageHeader
+        title={t("compliance.common.title")}
+        subtitle={t("compliance.common.subtitle")}
+        breadcrumbLabel={t("compliance.nav.compliance")}
+        // Зинаҳо БЕ истинод — ҳамон матни пешина, ҳеҷ роҳи нав.
+        breadcrumbs={[
+          { label: t("compliance.nav.settings") },
+          { label: t("compliance.nav.company") },
+          { label: t("compliance.nav.compliance") },
+        ]}
+      />
 
       {actionError !== null ? (
         <ErrorNote error={actionError} testId="compliance-action-error" />
@@ -374,27 +383,26 @@ export function ComplianceView(): React.JSX.Element {
       {/* =====================================================================
           СОДИРОТИ МАЪЛУМОТ
           ================================================================== */}
-      <section style={CARD} aria-labelledby="compliance-exports-heading">
-        <div>
-          <h2 id="compliance-exports-heading" style={{ margin: 0, fontSize: 15 }}>
+      <Panel as="section" aria-labelledby="compliance-exports-heading" style={{ display: "grid", gap: 14 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <h2 id="compliance-exports-heading" style={TITLE}>
             {t("compliance.exports.title")}
           </h2>
-          <p style={{ margin: "4px 0 0", opacity: 0.8 }}>
-            {t("compliance.exports.description")}
-          </p>
+          <p style={MUTED}>{t("compliance.exports.description")}</p>
           {/* Қарзи ОШКОР: `get_queryset` бе ҳеҷ шарт `created_by=request.user`
               мекунад — ҳатто соҳиби ширкат job-и ҳамкорашро намебинад. */}
-          <p style={{ margin: "4px 0 0", opacity: 0.7, fontSize: 12 }}>
-            {t("compliance.exports.onlyOwn")}
-          </p>
+          <p style={{ ...MUTED, fontSize: 12 }}>{t("compliance.exports.onlyOwn")}</p>
         </div>
 
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <label htmlFor="compliance-scope">{t("compliance.exports.column.scope")}</label>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <label htmlFor="compliance-scope" style={{ fontSize: 13, fontWeight: 600 }}>
+            {t("compliance.exports.column.scope")}
+          </label>
           <select
             id="compliance-scope"
             data-testid="compliance-scope"
             value={scope}
+            style={{ width: "auto", minWidth: 180 }}
             onChange={(event) => setScope(event.target.value as ExportScope)}
           >
             <option value="user">{t("compliance.scope.self")}</option>
@@ -404,17 +412,22 @@ export function ComplianceView(): React.JSX.Element {
               <option value="company">{t("compliance.scope.company")}</option>
             ) : null}
           </select>
-          <button
-            type="button"
+          <Button
+            variant="primary"
             data-testid="compliance-create-export"
             disabled={creating}
             onClick={() => void createExport()}
           >
             {creating ? t("compliance.exports.creating") : t("compliance.exports.create")}
-          </button>
-          <button type="button" data-testid="compliance-refresh" onClick={reload}>
+          </Button>
+          <Button
+            variant="ghost"
+            icon={<IconRefresh size={16} />}
+            data-testid="compliance-refresh"
+            onClick={reload}
+          >
             {t("compliance.common.refresh")}
-          </button>
+          </Button>
         </div>
 
         {!canExportCompany ? (
@@ -423,48 +436,77 @@ export function ComplianceView(): React.JSX.Element {
 
         {exports.length === 0 ? (
           <div data-testid="compliance-exports-empty">
-            <p style={{ margin: 0 }}>{t("compliance.exports.empty")}</p>
-            <p style={{ margin: "4px 0 0", opacity: 0.7, fontSize: 12 }}>
-              {t("compliance.exports.emptyHint")}
-            </p>
+            <EmptyState
+              compact
+              icon={<IconInbox size={22} />}
+              title={t("compliance.exports.empty")}
+              hint={t("compliance.exports.emptyHint")}
+            />
           </div>
         ) : (
-          <div style={TABLE_WRAP}>
-            <table style={TABLE} data-testid="compliance-exports-table">
+          <div className="bhcp-table-wrap">
+            <table className="bhcp-table" data-testid="compliance-exports-table">
               <thead>
                 <tr>
-                  <th style={CELL}>{t("compliance.exports.column.created")}</th>
-                  <th style={CELL}>{t("compliance.exports.column.scope")}</th>
-                  <th style={CELL}>{t("compliance.exports.column.status")}</th>
-                  <th style={CELL}>{t("compliance.exports.column.rows")}</th>
-                  <th style={CELL}>{t("compliance.exports.column.expires")}</th>
-                  <th style={CELL}>{t("compliance.exports.column.actions")}</th>
+                  <th scope="col">{t("compliance.exports.column.created")}</th>
+                  <th scope="col">{t("compliance.exports.column.scope")}</th>
+                  <th scope="col">{t("compliance.exports.column.status")}</th>
+                  <th scope="col" data-numeric="1">{t("compliance.exports.column.rows")}</th>
+                  <th scope="col">{t("compliance.exports.column.expires")}</th>
+                  <th scope="col">{t("compliance.exports.column.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {exports.map((job) => (
                   <tr key={job.id} data-testid={`compliance-export-${job.id}`}>
-                    <td style={CELL}>{complianceDateText(locale, job.created_at)}</td>
-                    <td style={CELL}>{complianceScopeLabel(locale, job.scope)}</td>
-                    <td style={CELL}>
-                      {exportStatusLabel(locale, job.status)}
-                      {job.truncated ? (
-                        <div style={{ fontSize: 11, opacity: 0.85 }}>
-                          {t("compliance.exports.truncated")}
-                        </div>
-                      ) : null}
-                      {job.error_note !== "" ? (
-                        <div style={{ fontSize: 11, opacity: 0.85 }}>
-                          {t("compliance.exports.errorNote")}: {job.error_note}
-                        </div>
-                      ) : null}
+                    <td>
+                      <CellLabel>{t("compliance.exports.column.created")}</CellLabel>
+                      <span>{complianceDateText(locale, job.created_at)}</span>
                     </td>
-                    <td style={CELL}>{job.row_count}</td>
-                    <td style={CELL}>{complianceDateText(locale, job.expires_at)}</td>
-                    <td style={CELL}>
+                    <td>
+                      <CellLabel>{t("compliance.exports.column.scope")}</CellLabel>
+                      <span>{complianceScopeLabel(locale, job.scope)}</span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("compliance.exports.column.status")}</CellLabel>
+                      <span>
+                        <Badge
+                          tone={
+                            isExportDownloadable(job.status)
+                              ? "success"
+                              : isExportInFlight(job.status)
+                                ? "info"
+                                : "neutral"
+                          }
+                          withDot
+                        >
+                          {exportStatusLabel(locale, job.status)}
+                        </Badge>
+                        {job.truncated ? (
+                          <div className="bhcp-sub">{t("compliance.exports.truncated")}</div>
+                        ) : null}
+                        {job.error_note !== "" ? (
+                          <div className="bhcp-sub">
+                            {t("compliance.exports.errorNote")}: {job.error_note}
+                          </div>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td data-numeric="1">
+                      <CellLabel>{t("compliance.exports.column.rows")}</CellLabel>
+                      <span>{job.row_count}</span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("compliance.exports.column.expires")}</CellLabel>
+                      <span>{complianceDateText(locale, job.expires_at)}</span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("compliance.exports.column.actions")}</CellLabel>
                       {isExportDownloadable(job.status) ? (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<IconDownload size={14} />}
                           data-testid={`compliance-download-${job.id}`}
                           disabled={downloadingId === job.id}
                           onClick={() => void download(job)}
@@ -472,11 +514,11 @@ export function ComplianceView(): React.JSX.Element {
                           {downloadingId === job.id
                             ? t("compliance.exports.downloading")
                             : t("compliance.exports.download")}
-                        </button>
+                        </Button>
                       ) : (
                         // Тугмаи ҒАЙРИФАЪОЛ намесозем: матни рост фаҳмотар аст
                         // аз тугмае, ки ба 409/410 мебарад.
-                        <span style={{ opacity: 0.7 }}>
+                        <span style={{ color: bhColors.textMuted }}>
                           {isExportInFlight(job.status)
                             ? t("compliance.exports.inFlight")
                             : t("compliance.exports.notReady")}
@@ -489,23 +531,21 @@ export function ComplianceView(): React.JSX.Element {
             </table>
           </div>
         )}
-      </section>
+      </Panel>
 
       {/* =====================================================================
           БАСТАНИ ҲИСОБ
           ================================================================== */}
-      <section style={CARD} aria-labelledby="compliance-deletion-heading">
-        <div>
-          <h2 id="compliance-deletion-heading" style={{ margin: 0, fontSize: 15 }}>
+      <Panel as="section" aria-labelledby="compliance-deletion-heading" style={{ display: "grid", gap: 14 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <h2 id="compliance-deletion-heading" style={TITLE}>
             {t("compliance.deletion.title")}
           </h2>
-          <p style={{ margin: "4px 0 0", opacity: 0.8 }}>
-            {t("compliance.deletion.description")}
-          </p>
+          <p style={MUTED}>{t("compliance.deletion.description")}</p>
         </div>
 
         {disclosure === null ? (
-          <p role="note" data-testid="compliance-disclosure-missing" style={NOTE}>
+          <p role="note" data-testid="compliance-disclosure-missing" className="bhcp-note">
             {t("compliance.deletion.disclosureUnavailable")}
           </p>
         ) : null}
@@ -520,9 +560,9 @@ export function ComplianceView(): React.JSX.Element {
             `pending` мемонд. Саҳифа ҳолати ВОҚЕИРО мегӯяд ва ҳеҷ сана ваъда
             намедиҳад. */}
         {disclosure !== null && !disclosure.execution_enabled ? (
-          <div role="note" data-testid="compliance-deletion-unavailable" style={NOTE}>
-            <div>{t("compliance.deletion.unavailable")}</div>
-            <div style={{ marginTop: 4, opacity: 0.85 }}>
+          <div role="note" data-testid="compliance-deletion-unavailable" className="bhcp-note">
+            <div style={{ fontWeight: 600 }}>{t("compliance.deletion.unavailable")}</div>
+            <div style={{ color: bhColors.textMuted }}>
               {t("compliance.deletion.unavailableHint")}
             </div>
           </div>
@@ -530,8 +570,8 @@ export function ComplianceView(): React.JSX.Element {
 
         {!confirmOpen ? (
           <div>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               data-testid="compliance-open-deletion"
               // Ду шарт, ҳарду ҳатмӣ:
               //   * бе ошкорнома тасдиқ кушода намешавад — диалоги бе матн
@@ -542,7 +582,7 @@ export function ComplianceView(): React.JSX.Element {
               onClick={() => setConfirmOpen(true)}
             >
               {t("compliance.deletion.request")}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -551,9 +591,17 @@ export function ComplianceView(): React.JSX.Element {
             role="dialog"
             aria-labelledby="compliance-confirm-heading"
             data-testid="compliance-confirm"
-            style={{ ...CARD, borderColor: "rgba(200,60,60,0.6)" }}
+            className="stack"
+            style={{
+              gap: 12,
+              padding: 16,
+              border: `1px solid ${bhColors.border}`,
+              borderLeft: `3px solid ${bhColors.danger}`,
+              borderRadius: bhRadius.lg,
+              background: bhColors.surfaceMuted,
+            }}
           >
-            <h3 id="compliance-confirm-heading" style={{ margin: 0, fontSize: 14 }}>
+            <h3 id="compliance-confirm-heading" style={TITLE}>
               {t("compliance.deletion.confirmTitle")}
             </h3>
             <p style={{ margin: 0 }}>{t("compliance.deletion.confirmIntro")}</p>
@@ -568,7 +616,7 @@ export function ComplianceView(): React.JSX.Element {
             {/* `grace_days` вақте ки иҷрокунанда хомӯш аст `null` меояд —
                 рақами мушаххас дар он ҳолат ваъдаи бе пушт мебуд. */}
             {disclosure.grace_days !== null ? (
-              <p style={{ margin: 0, fontSize: 12, opacity: 0.85 }}>
+              <p style={{ ...MUTED, fontSize: 12 }}>
                 {t("compliance.deletion.graceLabel")}: {disclosure.grace_days}
               </p>
             ) : null}
@@ -586,7 +634,7 @@ export function ComplianceView(): React.JSX.Element {
               </ul>
             </div>
 
-            <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 14 }}>
               <input
                 type="checkbox"
                 data-testid="compliance-acknowledge"
@@ -596,7 +644,7 @@ export function ComplianceView(): React.JSX.Element {
               <span>{t("compliance.deletion.acknowledge")}</span>
             </label>
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+            <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 600, color: bhColors.textStrong }}>
               <span>{t("compliance.deletion.reasonLabel")}</span>
               <textarea
                 data-testid="compliance-reason"
@@ -605,14 +653,14 @@ export function ComplianceView(): React.JSX.Element {
                 rows={2}
                 onChange={(event) => setReason(event.target.value)}
               />
-              <span style={{ fontSize: 11, opacity: 0.7 }}>
+              <span style={{ fontSize: 12, fontWeight: 400, color: bhColors.textMuted }}>
                 {t("compliance.deletion.reasonOptional")}
               </span>
             </label>
 
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                type="button"
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                variant="danger"
                 data-testid="compliance-submit-deletion"
                 // Тасдиқи НАКАРДА тугмаро мебандад: serializer бе он 400
                 // медиҳад ва дархости кафолатан ноком фиристодан бемаъност.
@@ -622,9 +670,9 @@ export function ComplianceView(): React.JSX.Element {
                 {submitting
                   ? t("compliance.deletion.requesting")
                   : t("compliance.deletion.submit")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
                 data-testid="compliance-abort-deletion"
                 onClick={() => {
                   setConfirmOpen(false);
@@ -632,68 +680,87 @@ export function ComplianceView(): React.JSX.Element {
                 }}
               >
                 {t("compliance.deletion.abort")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}
 
         {deletions.length === 0 ? (
           <div data-testid="compliance-deletions-empty">
-            <p style={{ margin: 0 }}>{t("compliance.deletion.empty")}</p>
-            <p style={{ margin: "4px 0 0", opacity: 0.7, fontSize: 12 }}>
-              {t("compliance.deletion.emptyHint")}
-            </p>
+            <EmptyState
+              compact
+              icon={<IconInbox size={22} />}
+              title={t("compliance.deletion.empty")}
+              hint={t("compliance.deletion.emptyHint")}
+            />
           </div>
         ) : (
-          <div style={TABLE_WRAP}>
-            <table style={TABLE} data-testid="compliance-deletions-table">
+          <div className="bhcp-table-wrap">
+            <table className="bhcp-table" data-testid="compliance-deletions-table">
               <thead>
                 <tr>
-                  <th style={CELL}>{t("compliance.deletion.column.created")}</th>
-                  <th style={CELL}>{t("compliance.deletion.column.scope")}</th>
-                  <th style={CELL}>{t("compliance.deletion.column.status")}</th>
-                  <th style={CELL}>{t("compliance.deletion.column.planned")}</th>
-                  <th style={CELL}>{t("compliance.deletion.column.actions")}</th>
+                  <th scope="col">{t("compliance.deletion.column.created")}</th>
+                  <th scope="col">{t("compliance.deletion.column.scope")}</th>
+                  <th scope="col">{t("compliance.deletion.column.status")}</th>
+                  <th scope="col">{t("compliance.deletion.column.planned")}</th>
+                  <th scope="col">{t("compliance.deletion.column.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {deletions.map((row) => (
                   <tr key={row.id} data-testid={`compliance-deletion-${row.id}`}>
-                    <td style={CELL}>{complianceDateText(locale, row.created_at)}</td>
-                    <td style={CELL}>{complianceScopeLabel(locale, row.scope)}</td>
-                    <td style={CELL}>
-                      {deletionStatusLabel(locale, row.status)}
-                      {/* ==========================================================
-                          ГЕЙТИ ҲАҚИҚАТ — ниг. сарлавҳаи файл, қоидаи 1.
-                          ========================================================= */}
-                      {deletionExecutionIsProven(row) ? (
-                        <div
-                          data-testid={`compliance-proven-${row.id}`}
-                          style={{ fontSize: 11, opacity: 0.85 }}
-                        >
-                          {t("compliance.deletion.executionProven")}
-                        </div>
-                      ) : (
-                        <div
-                          data-testid={`compliance-unproven-${row.id}`}
-                          style={{ fontSize: 11, opacity: 0.85 }}
-                        >
-                          {row.status === "pending"
-                            ? t("compliance.deletion.notExecutedYet")
-                            : t("compliance.deletion.executionUnproven")}
-                        </div>
-                      )}
+                    <td>
+                      <CellLabel>{t("compliance.deletion.column.created")}</CellLabel>
+                      <span>{complianceDateText(locale, row.created_at)}</span>
                     </td>
-                    <td style={CELL}>
-                      {complianceDateText(locale, row.execute_after)}
-                      <div style={{ fontSize: 11, opacity: 0.75 }}>
-                        {t("compliance.deletion.plannedHint")}
-                      </div>
+                    <td>
+                      <CellLabel>{t("compliance.deletion.column.scope")}</CellLabel>
+                      <span>{complianceScopeLabel(locale, row.scope)}</span>
                     </td>
-                    <td style={CELL}>
+                    <td>
+                      <CellLabel>{t("compliance.deletion.column.status")}</CellLabel>
+                      <span>
+                        <Badge
+                          tone={
+                            deletionExecutionIsProven(row)
+                              ? "success"
+                              : row.status === "pending"
+                                ? "warning"
+                                : "neutral"
+                          }
+                          withDot
+                        >
+                          {deletionStatusLabel(locale, row.status)}
+                        </Badge>
+                        {/* ========================================================
+                            ГЕЙТИ ҲАҚИҚАТ — ниг. сарлавҳаи файл, қоидаи 1.
+                            ======================================================= */}
+                        {deletionExecutionIsProven(row) ? (
+                          <div data-testid={`compliance-proven-${row.id}`} className="bhcp-sub">
+                            {t("compliance.deletion.executionProven")}
+                          </div>
+                        ) : (
+                          <div data-testid={`compliance-unproven-${row.id}`} className="bhcp-sub">
+                            {row.status === "pending"
+                              ? t("compliance.deletion.notExecutedYet")
+                              : t("compliance.deletion.executionUnproven")}
+                          </div>
+                        )}
+                      </span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("compliance.deletion.column.planned")}</CellLabel>
+                      <span>
+                        {complianceDateText(locale, row.execute_after)}
+                        <div className="bhcp-sub">{t("compliance.deletion.plannedHint")}</div>
+                      </span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("compliance.deletion.column.actions")}</CellLabel>
                       {isDeletionCancellable(row.status) ? (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           data-testid={`compliance-cancel-${row.id}`}
                           disabled={cancellingId === row.id}
                           onClick={() => void cancelDeletion(row)}
@@ -701,9 +768,9 @@ export function ComplianceView(): React.JSX.Element {
                           {cancellingId === row.id
                             ? t("compliance.deletion.cancelling")
                             : t("compliance.deletion.cancelRequest")}
-                        </button>
+                        </Button>
                       ) : (
-                        <span style={{ opacity: 0.7 }}>
+                        <span style={{ color: bhColors.textMuted }}>
                           {row.status === "processing"
                             ? t("compliance.deletion.notCancellable")
                             : EMPTY_TEXT}
@@ -716,7 +783,7 @@ export function ComplianceView(): React.JSX.Element {
             </table>
           </div>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

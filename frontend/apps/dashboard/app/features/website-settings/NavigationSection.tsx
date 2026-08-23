@@ -7,14 +7,9 @@
 import React from "react";
 import type { PublicNavigationItemDto } from "@buildhub/types";
 import type { Locale } from "@buildhub/i18n";
+import { Badge, Button, IconDown, IconUp, Panel } from "@buildhub/ui";
 import { useLocale } from "../../locale";
-
-const sectionStyle: React.CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 8,
-  padding: "1rem",
-  marginBottom: "1rem",
-};
+import { usePublicSiteStyles } from "./styles";
 
 /** Нишонаи банд бо забони ҶОРИИ dashboard (на забони сомона). */
 export function navItemLabel(item: PublicNavigationItemDto, locale: Locale): string {
@@ -43,47 +38,58 @@ export function NavigationSection({
   busy,
 }: NavigationSectionProps) {
   const { t, locale } = useLocale();
+  usePublicSiteStyles();
 
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.navigation")}>
-      <h2>{t("websiteSettings.navigation")}</h2>
+    <Panel
+      as="section"
+      aria-label={t("websiteSettings.navigation")}
+      style={{ display: "grid", gap: 12 }}
+    >
+      <h2 className="bhcms-section-title">{t("websiteSettings.navigation")}</h2>
       {items.length === 0 ? (
-        <p>{t("websiteSettings.nav.empty")}</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {t("websiteSettings.nav.empty")}
+        </p>
       ) : (
-        <ol>
+        <ol className="bhcms-list">
           {items.map((item, index) => {
             const label = navItemLabel(item, locale);
             return (
-              <li
-                key={item.id}
-                style={{ display: "flex", gap: "0.5rem", alignItems: "center", padding: "0.25rem 0" }}
-              >
-                <span>{label}</span>
-                <span>
+              <li key={item.id} className="bhcms-item">
+                <span className="bhcms-item-index" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span style={{ flex: "1 1 160px", minWidth: 0, fontWeight: 600 }}>{label}</span>
+                {/* Намоён/пинҳон — плейт бо матн; ранг танҳо тақвият аст. */}
+                <Badge tone={item.is_visible ? "success" : "muted"} withDot>
                   {item.is_visible
                     ? t("websiteSettings.nav.visible")
                     : t("websiteSettings.nav.hidden")}
-                </span>
+                </Badge>
                 {canManage ? (
-                  <>
-                    <button
-                      type="button"
+                  <span className="bhcms-toolbar" style={{ marginLeft: "auto" }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon={<IconUp size={16} />}
                       disabled={busy || index === 0}
                       aria-label={`${t("websiteSettings.nav.moveUp")}: ${label}`}
                       onClick={() => onMove(item.id, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon={<IconDown size={16} />}
                       disabled={busy || index === items.length - 1}
                       aria-label={`${t("websiteSettings.nav.moveDown")}: ${label}`}
                       onClick={() => onMove(item.id, 1)}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={busy}
                       aria-label={`${
                         item.is_visible
@@ -95,14 +101,14 @@ export function NavigationSection({
                       {item.is_visible
                         ? t("websiteSettings.nav.hide")
                         : t("websiteSettings.nav.show")}
-                    </button>
-                  </>
+                    </Button>
+                  </span>
                 ) : null}
               </li>
             );
           })}
         </ol>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -172,15 +172,8 @@ function DowntimeContent() {
           canManage ? (
             <button
               type="button"
-              className="bhe-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: equipmentColors.accent,
-                border: `1px solid ${equipmentColors.accent}`,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              className="bh-btn bhe-focusable"
+              data-variant="primary"
               onClick={() => setCreateOpen(true)}
             >
               {t("equipment.downtimes.createTitle")}

@@ -59,7 +59,7 @@ export function CustomerListView() {
       key: "customer_number",
       header: ct("customers.field.customerNumber"),
       render: (row) => (
-        <Link href={customersRoutes.customer(row.id)} className="bhc-focusable">
+        <Link href={customersRoutes.customer(row.id)} className="bhcu-focusable">
           {row.customer_number}
         </Link>
       ),
@@ -98,7 +98,7 @@ export function CustomerListView() {
       key: "actions",
       header: ct("customers.field.actions"),
       render: (row) => (
-        <Link href={customersRoutes.customer(row.id)} className="bhc-focusable">
+        <Link href={customersRoutes.customer(row.id)} className="bhcu-focusable">
           {ct("customers.common.action.open")}
         </Link>
       ),
@@ -135,7 +135,7 @@ export function CustomerListView() {
         subtitle={ct("customers.common.subtitle")}
         actions={
           canManageProgress ? (
-            <Link href={customersRoutes.progressPublications} className="bhc-focusable">
+            <Link href={customersRoutes.progressPublications} className="bh-btn" data-variant="secondary">
               {ct("customers.list.progressLink")}
             </Link>
           ) : null

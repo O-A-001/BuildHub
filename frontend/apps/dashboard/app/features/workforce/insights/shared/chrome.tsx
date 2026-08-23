@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconFilter } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   WORKFORCE_STATUS_TONES,
@@ -12,6 +13,7 @@ import {
   badgeStyle,
   numericStyle,
   toneFromMap,
+  useWorkforceSharedStyles,
   workforceColors,
   type WorkforceTone,
 } from "./styles";
@@ -39,38 +41,57 @@ export function WorkforcePageHeader({
   style,
 }: WorkforcePageHeaderProps) {
   const { t } = useLocale();
+  useWorkforceSharedStyles();
 
   return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${workforceColors.border}`,
-        ...style,
-      }}
-    >
+    <header className="bh-page-header" style={style}>
       {backHref ? (
-        <Link href={backHref} className="bhwi-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhwi-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: workforceColors.textMuted,
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? t("common.back")}
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>{title}</h1>
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <h1>{title}</h1>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: workforceColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -78,8 +99,13 @@ export function WorkforcePageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: workforceColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: workforceColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -108,6 +134,7 @@ export function WorkforceFilters({
   style,
 }: WorkforceFiltersProps) {
   const { t } = useLocale();
+  useWorkforceSharedStyles();
   const hasActive = activeCount > 0;
 
   return (
@@ -118,12 +145,39 @@ export function WorkforceFilters({
       style={{
         gap: 12,
         border: `1px solid ${workforceColors.border}`,
-        borderRadius: 10,
-        background: workforceColors.surface,
-        padding: "12px 12px",
+        borderRadius: 8,
+        background: workforceColors.surfaceMuted,
+        padding: "12px 14px",
         ...style,
       }}
     >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 13,
+          fontWeight: 600,
+          color: workforceColors.textStrong,
+        }}
+      >
+        <IconFilter size={16} style={{ color: workforceColors.textMuted }} />
+        <span>{t("common.filter")}</span>
+        {hasActive ? (
+          <span
+            aria-hidden="true"
+            style={{
+              ...badgeStyle,
+              background: WORKFORCE_TONES.accent.background,
+              color: WORKFORCE_TONES.accent.color,
+              borderColor: WORKFORCE_TONES.accent.border,
+            }}
+          >
+            {activeCount}
+          </span>
+        ) : null}
+      </div>
+
       <div className="bhwi-grid-3">{children}</div>
 
       {onClear || actions ? (
@@ -131,7 +185,9 @@ export function WorkforceFilters({
           {onClear ? (
             <button
               type="button"
-              className="bhwi-focusable"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
               onClick={onClear}
               disabled={!hasActive}
             >
@@ -155,7 +211,16 @@ export interface WorkforceFilterFieldProps {
 export function WorkforceFilterField({ label, children, style }: WorkforceFilterFieldProps) {
   return (
     <label className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
+      <span
+        style={{
+          fontSize: 13,
+          fontWeight: 600,
+          color: workforceColors.textStrong,
+          lineHeight: "18px",
+        }}
+      >
+        {label}
+      </span>
       {children}
     </label>
   );
@@ -211,8 +276,8 @@ export function WorkforceStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",
@@ -237,7 +302,11 @@ export interface WorkforceStatCardProps {
   style?: CSSProperties;
 }
 
-/** Як рақами калон бо номи он; `value` ҳамеша аллакай форматшуда меояд. */
+/**
+ * Як рақами калон бо номи он; `value` ҳамеша аллакай форматшуда меояд.
+ * Тасмаи 3px дар чап оҳангро такрор мекунад (аксент — бе оҳанг); матни
+ * тамға ҳамеша ҳаст, бинобар ин ранг танҳо тақвият аст.
+ */
 export function WorkforceStatCard({
   label,
   value,
@@ -246,43 +315,51 @@ export function WorkforceStatCard({
   href,
   style,
 }: WorkforceStatCardProps) {
+  useWorkforceSharedStyles();
   const palette = tone ? WORKFORCE_TONES[tone] : null;
 
   const body = (
     <>
       <span
         style={{
-          ...numericStyle,
-          fontSize: 22,
-          fontWeight: 700,
-          color: palette ? palette.color : workforceColors.text,
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: workforceColors.textMuted,
+          overflowWrap: "anywhere",
         }}
       >
+        {label}
+      </span>
+      <span className="bh-kpi-value" style={numericStyle}>
         {value}
       </span>
-      <span style={{ fontSize: 13, color: workforceColors.textMuted }}>{label}</span>
-      {hint ? <span style={{ fontSize: 11, color: workforceColors.textMuted }}>{hint}</span> : null}
+      {hint ? <span style={{ fontSize: 12, color: workforceColors.textMuted }}>{hint}</span> : null}
     </>
   );
 
   const cardStyle: CSSProperties = {
-    display: "grid",
-    gap: 4,
-    padding: 16,
-    border: `1px solid ${palette ? palette.border : workforceColors.border}`,
-    borderRadius: 12,
-    background: palette ? palette.background : workforceColors.surface,
-    minWidth: 0,
+    borderLeft: `3px solid ${palette ? palette.dot : workforceColors.accent}`,
+    color: workforceColors.text,
     ...style,
   };
 
   if (href) {
     return (
-      <Link href={href} className="bhwi-focusable" style={{ ...cardStyle, textDecoration: "none" }}>
+      <Link
+        href={href}
+        className="bh-panel bh-kpi bhwi-stat bhwi-focusable"
+        style={{ ...cardStyle, textDecoration: "none" }}
+      >
         {body}
       </Link>
     );
   }
 
-  return <div style={cardStyle}>{body}</div>;
+  return (
+    <div className="bh-panel bh-kpi bhwi-stat" style={cardStyle}>
+      {body}
+    </div>
+  );
 }

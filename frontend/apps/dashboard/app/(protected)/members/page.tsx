@@ -5,11 +5,23 @@ import { useAuth } from "@buildhub/auth";
 import type { Membership } from "@buildhub/types";
 import { ApiClientError } from "@buildhub/api-client";
 import { enumLabel, errorMessage } from "@buildhub/i18n";
+import { Badge } from "@buildhub/ui";
+import { useCoreSharedStyles } from "../../components/coreStyles";
 import { useLocale } from "../../locale";
+import { ErrorBox, Loading, PageHeader, TableEmpty } from "../projects/_shared/state";
+
+function CellLabel({ label }: { label: string }) {
+  return (
+    <span className="bhcore-cell-label" aria-hidden="true">
+      {label}
+    </span>
+  );
+}
 
 export default function MembersPage() {
   const { client } = useAuth();
   const { t, locale } = useLocale();
+  useCoreSharedStyles();
   const [rows, setRows] = useState<Membership[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,14 +40,28 @@ export default function MembersPage() {
     };
   }, [client, locale]);
 
-  if (loading) return <div>{t("common.loading")}</div>;
-  if (error) return <div role="alert" className="error">{error}</div>;
+  if (loading) return <Loading rows={4} />;
+  if (error) {
+    return (
+      <div className="stack">
+        <PageHeader title={t("nav.members")} />
+        <ErrorBox message={error} />
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
-      <h1>{t("nav.members")}</h1>
-      <div className="table-wrap">
-        <table>
+      <PageHeader
+        title={t("nav.members")}
+        meta={
+          <span>
+            {t("common.total")}: {rows.length}
+          </span>
+        }
+      />
+      <div className="bhcore-table-wrap">
+        <table className="bhcore-table">
           <thead>
             <tr>
               <th>{t("field.user")}</th>
@@ -46,11 +72,29 @@ export default function MembersPage() {
           <tbody>
             {rows.map((m) => (
               <tr key={m.id}>
-                <td>{m.user.full_name || m.user.email}</td>
-                <td>{m.roles.join(", ")}</td>
-                <td>{enumLabel(locale, "membershipStatus", m.status)}</td>
+                <td style={{ fontWeight: 500 }}>
+                  <CellLabel label={t("field.user")} />
+                  {m.user.full_name || m.user.email}
+                </td>
+                <td>
+                  <CellLabel label={t("field.roles")} />
+                  <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+                    {m.roles.map((role) => (
+                      <Badge key={role} tone="neutral">
+                        {role}
+                      </Badge>
+                    ))}
+                  </span>
+                </td>
+                <td>
+                  <CellLabel label={t("field.status")} />
+                  <Badge tone={m.status === "active" ? "success" : "muted"}>
+                    {enumLabel(locale, "membershipStatus", m.status)}
+                  </Badge>
+                </td>
               </tr>
             ))}
+            {rows.length === 0 && <TableEmpty colSpan={3} />}
           </tbody>
         </table>
       </div>

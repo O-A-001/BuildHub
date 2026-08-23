@@ -27,6 +27,7 @@ import {
   WEBHOOK_DELIVERY_STATUSES,
   WEBHOOK_FAILED_STATUSES,
 } from "@buildhub/types";
+import { Button, IconRefresh } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { integrationNavTrail } from "../navigation";
 import {
@@ -234,16 +235,18 @@ export function IntegrationDeliveriesView({ endpointId }: { endpointId: string }
       header: t("integrations.deliveries.replay"),
       render: (row) =>
         FAILED.has(row.status) ? (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             className="bhin-focusable"
+            icon={<IconRefresh size={14} />}
             data-action="replay"
             data-delivery={row.id}
             disabled={replayMutation.loading}
             onClick={() => void replayMutation.mutate(row.id)}
           >
             {t("integrations.deliveries.replay")}
-          </button>
+          </Button>
         ) : (
           <span className="muted">{EMPTY_TEXT}</span>
         ),
@@ -295,9 +298,9 @@ export function IntegrationDeliveriesView({ endpointId }: { endpointId: string }
           message={replayed}
           hint={t("integrations.deliveries.replayHint")}
           action={
-            <button type="button" className="bhin-focusable" onClick={() => setReplayed(null)}>
+            <Button variant="ghost" size="sm" className="bhin-focusable" onClick={() => setReplayed(null)}>
               {t("integrations.common.action.close")}
-            </button>
+            </Button>
           }
         />
       )}
@@ -355,9 +358,9 @@ export function IntegrationDeliveriesView({ endpointId }: { endpointId: string }
         </label>
 
         {list.hasActiveFilters ? (
-          <button type="button" className="bhin-focusable" onClick={list.clearFilters}>
+          <Button variant="ghost" size="sm" className="bhin-focusable" onClick={list.clearFilters}>
             {t("integrations.common.clearFilters")}
-          </button>
+          </Button>
         ) : null}
       </div>
 

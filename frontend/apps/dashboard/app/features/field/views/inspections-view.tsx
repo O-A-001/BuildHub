@@ -44,6 +44,7 @@ import {
   FieldPageHeader,
   fieldColors,
   fieldCardStyle,
+  fieldStripeStyle,
 } from "../shared";
 import {
   FieldApiMissing,
@@ -51,6 +52,7 @@ import {
   FieldSection,
   FieldStatusBadge,
   fieldDayBounds,
+  fieldStatusTone,
   resolveFieldInspectionsApi,
   useFieldErrorText,
   useFieldProjectOptions,
@@ -149,10 +151,10 @@ export function FieldInspectionsView() {
           ва ҳолати фаъол бояд ҳам бо матн, ҳам бо `aria-pressed` эълон шавад —
           ранг ягона аломат нест (§28).
         */}
-        <div style={{ display: "grid", gridAutoFlow: "column", gap: 8 }}>
+        <div className="bhfl-segment" role="group" aria-label={t("field.reporting.select")}>
           <button
             type="button"
-            className={todayOnly ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
+            className="bhfl-btn"
             aria-pressed={todayOnly}
             onClick={() => setTodayOnly(true)}
           >
@@ -160,7 +162,7 @@ export function FieldInspectionsView() {
           </button>
           <button
             type="button"
-            className={todayOnly ? "bhfl-btn" : "bhfl-btn bhfl-btn-primary"}
+            className="bhfl-btn"
             aria-pressed={!todayOnly}
             onClick={() => setTodayOnly(false)}
           >
@@ -185,17 +187,11 @@ export function FieldInspectionsView() {
             <li key={row.id}>
               <Link
                 href={`/field/inspections/${row.id}`}
-                className="bhfl-touch"
-                style={{
-                  ...fieldCardStyle,
-                  display: "grid",
-                  gap: 6,
-                  color: fieldColors.text,
-                  textDecoration: "none",
-                }}
+                className="bhfl-touch bhfl-card-link"
+                style={{ ...fieldCardStyle, ...fieldStripeStyle(fieldStatusTone(row.status)), gap: 6 }}
               >
                 <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                  <strong className="bhfl-clamp-2" style={{ fontSize: 16 }}>
+                  <strong className="bhfl-clamp-2" style={{ fontSize: 16, minWidth: 0 }}>
                     {row.title}
                   </strong>
                   <FieldStatusBadge code={row.status} namespace="field.inspection.status" />

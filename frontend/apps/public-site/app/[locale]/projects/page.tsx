@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE, type Locale } from "@buildhub/i18n";
 import { fetchBootstrap, publicRequestContext } from "../../../lib/bootstrap";
 import { fetchProjects } from "../../../lib/projects";
 import { isPublicLocale } from "../../../lib/tenant";
+import { IconArrowLeft, IconArrowRight } from "../../components/icons";
 import { ProjectCard } from "../../components/ProjectCard";
 
 interface PageProps {
@@ -236,7 +237,9 @@ export default async function ProjectsPage({
           <Link href={base}>{text.clear}</Link>
         </form>
       </section>
-      <main
+      {/* `<section>`, на `<main>`: саҳифа аллакай `main#main-content`-и
+          қабати PublicShell-ро дорад ва ду `main` дар як ҳуҷҷат манъ аст. */}
+      <section
         className="pub-container project-results"
         id="projects-results"
         tabIndex={-1}
@@ -268,24 +271,26 @@ export default async function ProjectsPage({
           <nav className="project-pagination" aria-label="Pagination">
             {catalog.previous ? (
               <Link href={`${base}${catalog.previous}`} rel="prev">
-                ← {text.previous}
+                <IconArrowLeft size={16} />
+                {text.previous}
               </Link>
             ) : (
               <span />
             )}
-            <span>
+            <span className="project-pagination-state">
               {catalog.page} / {catalog.total_pages}
             </span>
             {catalog.next ? (
               <Link href={`${base}${catalog.next}`} rel="next">
-                {text.next} →
+                {text.next}
+                <IconArrowRight size={16} />
               </Link>
             ) : (
               <span />
             )}
           </nav>
         ) : null}
-      </main>
+      </section>
     </div>
   );
 }

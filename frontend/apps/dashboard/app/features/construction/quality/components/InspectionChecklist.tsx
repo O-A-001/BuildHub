@@ -54,19 +54,14 @@ export interface InspectionChecklistProps {
 
 const labelStyle: CSSProperties = {
   display: "block",
-  fontSize: 12,
+  fontSize: 13,
   fontWeight: 600,
-  color: constructionColors.textMuted,
-  marginBottom: 4,
+  color: constructionColors.textStrong,
+  marginBottom: 6,
 };
 
-const inputStyle: CSSProperties = {
-  width: "100%",
-  padding: "8px 10px",
-  borderRadius: 8,
-  border: `1px solid ${constructionColors.borderStrong}`,
-  fontSize: 14,
-};
+/** Назорат — ҳошия/радиус аз `globals.css`; ин ҷо танҳо бари пурра. */
+const inputStyle: CSSProperties = { width: "100%" };
 
 /** Ҷавоби холӣ — банди ҳанӯз даст нарасида. */
 export const EMPTY_ANSWER: ChecklistAnswer = {
@@ -152,7 +147,14 @@ export function InspectionChecklist({
             >
               <div style={{ minWidth: 0 }}>
                 <p style={{ margin: 0, fontWeight: 600 }}>{item.title}</p>
-                <p style={{ margin: "2px 0 0", fontSize: 12, color: constructionColors.textMuted }}>
+                <p
+                  style={{
+                    margin: "2px 0 0",
+                    fontSize: 12,
+                    color: constructionColors.textMuted,
+                    fontVariantNumeric: "tabular-nums",
+                  }}
+                >
                   {item.item_key}
                 </p>
               </div>
@@ -231,10 +233,9 @@ export function InspectionChecklist({
                         ))}
                       </select>
                     </label>
-                    <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 22 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 24 }}>
                       <input
                         type="checkbox"
-                        style={{ margin: 0 }}
                         checked={answer.corrective_action_required}
                         disabled={disabled}
                         onChange={(event) =>
@@ -263,7 +264,10 @@ export function InspectionChecklist({
                 </label>
 
                 {fieldError === undefined ? null : (
-                  <p role="alert" style={{ margin: 0, fontSize: 13, color: constructionColors.danger }}>
+                  <p
+                    role="alert"
+                    style={{ margin: 0, fontSize: 12, fontWeight: 600, color: constructionColors.danger }}
+                  >
                     {fieldError}
                   </p>
                 )}
@@ -289,17 +293,9 @@ export function InspectionChecklist({
             {failed && onCreateDefect !== undefined ? (
               <button
                 type="button"
-                className="bhc-focusable"
-                style={{
-                  marginTop: 10,
-                  padding: "8px 14px",
-                  borderRadius: 8,
-                  border: `1px solid ${constructionColors.danger}`,
-                  background: constructionColors.surface,
-                  color: constructionColors.danger,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
+                className="bh-btn"
+                data-variant="secondary"
+                style={{ marginTop: 10, color: constructionColors.danger, borderColor: constructionColors.danger }}
                 onClick={() => onCreateDefect(item)}
               >
                 {t("construction.defects.createTitle")}

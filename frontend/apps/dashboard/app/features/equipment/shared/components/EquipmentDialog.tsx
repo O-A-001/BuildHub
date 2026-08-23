@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { IconWarning, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { equipmentColors, srOnly, useEquipmentSharedStyles } from "../styles";
 
@@ -151,16 +152,17 @@ export function EquipmentDialog({
         maxWidth: 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${equipmentColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: equipmentColors.surface,
         color: equipmentColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2
+          id={titleId}
+          style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600, lineHeight: 1.3 }}
+        >
           {title}
         </h2>
 
@@ -171,8 +173,21 @@ export function EquipmentDialog({
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
-            {t("equipment.common.irreversible")}
+          <p
+            className="error"
+            style={{
+              margin: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontWeight: 600,
+              padding: "8px 12px",
+              borderRadius: 6,
+              background: equipmentColors.dangerSoft,
+            }}
+          >
+            <IconWarning size={16} />
+            <span>{t("equipment.common.irreversible")}</span>
           </p>
         ) : null}
 
@@ -188,11 +203,20 @@ export function EquipmentDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 6,
+            borderTop: `1px solid ${equipmentColors.border}`,
+          }}
+        >
           <button
             ref={cancelRef}
             type="button"
-            className="bhe-focusable"
+            className="bh-btn bhe-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -201,15 +225,11 @@ export function EquipmentDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhe-focusable"
+              className="bh-btn bhe-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? equipmentColors.danger : equipmentColors.accent,
-                borderColor: danger ? equipmentColors.danger : equipmentColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              aria-busy={pending || undefined}
             >
               {pending
                 ? t("equipment.common.saving")

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import { formatDecimal } from "@buildhub/i18n";
 import { PROJECT_STATUSES, type Project } from "@buildhub/types";
+import { IconAdd, IconFilter, IconSearch, bhColors, bhRadius } from "@buildhub/ui";
 import Pagination from "../../components/Pagination";
 import { useT } from "../../components/i18nExtra";
 import { pageFromQuery, useQueryState } from "../../components/useQueryState";
@@ -96,32 +97,61 @@ function ProjectsList() {
     );
   }
 
+  const filtered = values.q !== "" || values.status !== "" || values.archived !== "";
+
   return (
     <div className="stack">
       <PageHeader title={t("nav.projects")}>
-        {canCreate && <Link href="/projects/new">{t("dialog.createProjectTitle")}</Link>}
+        {canCreate && (
+          <Link href="/projects/new" className="bh-btn" data-variant="primary">
+            <IconAdd size={16} />
+            {t("dialog.createProjectTitle")}
+          </Link>
+        )}
       </PageHeader>
 
       <form
-        className="row"
         onSubmit={(event) => {
           event.preventDefault();
           setValues({ q: search, page: "1" });
         }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-end",
+          gap: 10,
+          padding: 12,
+          border: `1px solid ${bhColors.border}`,
+          borderRadius: bhRadius.lg,
+          background: bhColors.surfaceMuted,
+        }}
       >
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t("common.search")}
-          aria-label={t("common.search")}
-          style={{ maxWidth: 240 }}
-        />
-        <label className="row" style={{ gap: 6 }}>
-          <span className="muted">{t("field.status")}</span>
+        <div style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
+          <IconSearch
+            size={16}
+            style={{
+              position: "absolute",
+              left: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: bhColors.textMuted,
+              pointerEvents: "none",
+            }}
+          />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("common.search")}
+            aria-label={t("common.search")}
+            style={{ paddingLeft: 32 }}
+          />
+        </div>
+        <label style={{ display: "grid", gap: 4, fontSize: 12, color: bhColors.textMuted }}>
+          <span>{t("field.status")}</span>
           <select
             value={values.status}
             onChange={(event) => setValues({ status: event.target.value, page: "1" })}
-            style={{ maxWidth: 200 }}
+            style={{ width: "auto", minWidth: 160 }}
           >
             <option value="">{t("common.all")}</option>
             {PROJECT_STATUSES.map((status) => (
@@ -131,27 +161,39 @@ function ProjectsList() {
             ))}
           </select>
         </label>
-        <label className="row" style={{ gap: 6 }}>
+        <label
+          className="row"
+          style={{ gap: 8, minHeight: 36, alignSelf: "flex-end", fontSize: 13 }}
+        >
           <input
             type="checkbox"
             checked={values.archived === "1"}
             onChange={(event) =>
               setValues({ archived: event.target.checked ? "1" : "", page: "1" })
             }
-            style={{ width: "auto" }}
           />
-          <span className="muted">{t("filter.includeArchived")}</span>
+          <span>{t("filter.includeArchived")}</span>
         </label>
-        <button type="submit">{t("common.apply")}</button>
-        <button type="button" onClick={() => setValues({ q: "", status: "", archived: "", page: "1" })}>
-          {t("common.reset")}
-        </button>
+        <div className="row" style={{ gap: 8 }}>
+          <button type="submit" className="bh-btn" data-variant="secondary">
+            <IconFilter size={16} />
+            {t("common.apply")}
+          </button>
+          <button
+            type="button"
+            className="bh-btn"
+            data-variant="ghost"
+            onClick={() => setValues({ q: "", status: "", archived: "", page: "1" })}
+          >
+            {t("common.reset")}
+          </button>
+        </div>
       </form>
 
       <ErrorBox message={error} onRetry={() => void load()} />
 
       {loading ? (
-        <Loading />
+        <Loading rows={4} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -162,25 +204,31 @@ function ProjectsList() {
                 <th>{t("field.type")}</th>
                 <th>{t("field.city")}</th>
                 <th>{t("field.status")}</th>
-                <th>{t("count.buildings")}</th>
+                <th style={{ textAlign: "right" }}>{t("count.buildings")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((project) => (
                 <tr key={project.id}>
-                  <td>
+                  <td style={{ fontWeight: 500 }}>
                     <Link href={`/projects/${project.id}`}>{project.name}</Link>
                   </td>
-                  <td>{project.code}</td>
+                  <td>
+                    <code>{project.code}</code>
+                  </td>
                   <td>{t(`projectType.${project.project_type}`)}</td>
                   <td>{project.city || "—"}</td>
                   <td>
                     <StatusBadge kind="project" status={project.status} />
                   </td>
-                  <td>{formatDecimal(locale, String(project.buildings_count), 0)}</td>
+                  <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                    {formatDecimal(locale, String(project.buildings_count), 0)}
+                  </td>
                 </tr>
               ))}
-              {rows.length === 0 && <TableEmpty colSpan={6} />}
+              {rows.length === 0 && (
+                <TableEmpty colSpan={6} variant={filtered ? "noResults" : "empty"} />
+              )}
             </tbody>
           </table>
         </div>

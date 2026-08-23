@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { IconCheck, IconShare } from "./icons";
+
 export function ProjectShare({
   label,
   title,
@@ -34,7 +36,8 @@ export function ProjectShare({
       aria-live="polite"
       data-analytics-event="project_social_click"
     >
-      {copied ? "✓" : "↗"} {label}
+      {copied ? <IconCheck size={16} /> : <IconShare size={16} />}
+      {label}
     </button>
   );
 }

@@ -4,53 +4,42 @@
 //
 // ЧАРО ПАЛИТРАИ ҶУДОГОНА. `BADGE_TONES`-и муштарак барои НИШОНА сохта шудааст:
 // заминаи равшан + матни торик. Сутуни диаграмма баръакс — майдони пури ранг, ва
-// заминаи равшани нишона дар он ноаён мешуд. Ин ҷо ҳамон оилаи рангҳо, вале дар
-// дараҷаи сершиддат.
+// заминаи равшани нишона дар он ноаён мешуд. Ин ҷо палитраи силсилаи
+// `@buildhub/ui` (графит, норинҷӣ, пӯлод, мос, амбар, шифер) — ҳамон шаш ранге,
+// ки ҳар диаграммаи маҳсулот истифода мебарад.
 //
 // ҚОИДАИ ДАСТРАСӢ: ранг ҲЕҶ ГОҲ ягона манбаи маъно нест. Ҳар диаграмма ҷадвали
 // матнии худро дорад, ва ҳар сутун дар паҳлӯи худ қимати рақамиро бо матн
 // нишон медиҳад — корбари фарқнакунандаи ранг ҳеҷ чиз гум намекунад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
-import { crmColors } from "../shared/components";
+import { SERIES_COLORS, bhColors, bhMotion, bhRadius, useInjectedStyles } from "@buildhub/ui";
 
 /**
  * Рангҳои силсилаи диаграмма — тартиби устувор.
  *
- * Даҳ ранг кофист: дарозтарин силсилаи мо марҳилаҳои қубур ва манбаъҳост, ва
- * агар сатрҳо аз даҳ зиёд шаванд, ранг такрор мешавад — ин мушкил нест, зеро
- * маънои сатр аз матни он меояд, на аз ранг.
+ * Шаш ранг кофист: агар сатрҳо аз шаш зиёд шаванд, ранг давравӣ такрор мешавад
+ * — ин мушкил нест, зеро маънои сатр аз матни он меояд, на аз ранг.
  */
-export const CHART_COLORS: readonly string[] = [
-  "#2563eb",
-  "#16a34a",
-  "#f59e0b",
-  "#7c3aed",
-  "#0891b2",
-  "#dc2626",
-  "#65a30d",
-  "#db2777",
-  "#0f766e",
-  "#9333ea",
-];
+export const CHART_COLORS: readonly string[] = SERIES_COLORS;
 
 /** Ранги силсила аз рӯи рақами сатр (такрори давравӣ). */
 export function chartColor(index: number): string {
   const safe = Number.isFinite(index) && index >= 0 ? Math.floor(index) : 0;
-  return CHART_COLORS[safe % CHART_COLORS.length] ?? crmColors.accent;
+  return CHART_COLORS[safe % CHART_COLORS.length] ?? bhColors.textStrong;
 }
 
 /** Тӯри кортҳои метрика: бе media query — `auto-fit` худаш мутобиқ мешавад. */
 export const metricGridStyle: CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-  gap: 12,
+  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+  gap: 16,
 };
 
+/** Трек (заминаи) сутуни диаграмма — сатҳи фурӯрафта, радиуси хурд. */
 export const chartTrackStyle: CSSProperties = {
-  background: "#f1f5f9",
-  borderRadius: 6,
+  background: bhColors.surfaceSunken,
+  borderRadius: bhRadius.sm,
   overflow: "hidden",
   display: "block",
   width: "100%",
@@ -63,30 +52,24 @@ export const ANALYTICS_STYLE_ELEMENT_ID = "crm-analytics-styles";
  * CSS-и хоси таҳлил.
  *
  * Танҳо он чизе ин ҷост, ки бо `style`-и inline имконнопазир аст: ҳолати
- * интихобшудаи tab, фокуси намоён ва рафтори чопи ҷадвал. Ҳама чизи дигар
- * inline мемонад — ҳамон қоидаи лоиҳа.
+ * интихобшудаи tab (хати зерини норинҷӣ — ҳамон шакли tab-ҳои тамоми маҳсулот),
+ * фокуси намоён ва шабакаи мутобиқшавандаи сатри диаграмма.
  */
 export const ANALYTICS_CSS = `
-.crm-analytics-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.crm-analytics-tab { border: 1px solid ${crmColors.border}; background: ${crmColors.surface}; color: ${crmColors.text}; border-radius: 999px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
-.crm-analytics-tab:hover { background: ${crmColors.surfaceMuted}; }
-.crm-analytics-tab[aria-selected="true"] { background: #dbeafe; border-color: #bfdbfe; color: #1e40af; font-weight: 600; }
-.crm-analytics-tab:focus-visible { outline: 2px solid ${crmColors.accent}; outline-offset: 2px; }
+.crm-analytics-tabs { display: flex; gap: 2px; border-bottom: 1px solid ${bhColors.border}; overflow-x: auto; }
+.crm-analytics-tab { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; padding: 10px 14px; min-height: 40px; color: ${bhColors.textMuted}; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color ${bhMotion.fast} ${bhMotion.ease}, border-color ${bhMotion.fast} ${bhMotion.ease}; }
+.crm-analytics-tab:hover { color: ${bhColors.text}; background: transparent; border-color: transparent; border-bottom-color: ${bhColors.borderStrong}; }
+.crm-analytics-tab[aria-selected="true"] { color: ${bhColors.text}; border-bottom-color: ${bhColors.accent}; font-weight: 600; }
+.crm-analytics-tab:focus-visible { outline: 2px solid ${bhColors.focus}; outline-offset: -2px; }
 .crm-analytics-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, 3fr) auto; gap: 10px; align-items: center; }
 @media (max-width: 560px) {
   .crm-analytics-row { grid-template-columns: minmax(0, 1fr) auto; }
   .crm-analytics-row > .crm-analytics-track { grid-column: 1 / -1; }
 }
+@media (prefers-reduced-motion: reduce) { .crm-analytics-tab { transition: none; } }
 `;
 
 /** Варақаро як маротиба ба `document.head` мегузорад (ҳамон усули қабати муштарак). */
 export function useAnalyticsStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(ANALYTICS_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = ANALYTICS_STYLE_ELEMENT_ID;
-    element.textContent = ANALYTICS_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useInjectedStyles(ANALYTICS_STYLE_ELEMENT_ID, ANALYTICS_CSS);
 }

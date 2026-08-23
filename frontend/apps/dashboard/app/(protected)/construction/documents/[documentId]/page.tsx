@@ -23,6 +23,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { IconEdit } from "@buildhub/ui";
 import {
   CONSTRUCTION_DOCUMENT_CONFIDENTIALITIES,
   CONSTRUCTION_DOCUMENT_DISCIPLINES,
@@ -48,6 +49,7 @@ import {
   panelStyle,
   useConstructionError,
   useConstructionMutation,
+  constructionColors,
 } from "../../../../features/construction/shared";
 import {
   CodeSelect,
@@ -238,7 +240,8 @@ export default function ConstructionDocumentDetailPage() {
           <>
             <DocumentWorkflow document={row} onChanged={reloadAll} />
             {canManage && !editing ? (
-              <button type="button" className="bhc-focusable" onClick={startEditing}>
+              <button type="button" className="bh-btn" data-variant="primary" onClick={startEditing}>
+                <IconEdit size={16} />
                 {t("construction.common.edit")}
               </button>
             ) : null}
@@ -345,14 +348,15 @@ export default function ConstructionDocumentDetailPage() {
             ) : null}
 
             <div className="row" style={{ gap: 8 }}>
-              <button type="submit" className="bhc-focusable" disabled={save.loading}>
+              <button type="submit" className="bh-btn" data-variant="primary" disabled={save.loading}>
                 {save.loading
                   ? t("construction.common.saving")
                   : dt("construction.documents.action.saveMetadata")}
               </button>
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={save.loading}
                 onClick={() => setEditing(false)}
               >
@@ -477,7 +481,7 @@ export default function ConstructionDocumentDetailPage() {
 function Pair({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="stack" style={{ gap: 2 }}>
-      <dt style={{ fontSize: 12, color: "#64748b" }}>{term}</dt>
+      <dt style={{ fontSize: 12, color: constructionColors.textMuted }}>{term}</dt>
       <dd style={{ margin: 0, fontSize: 14 }}>{children}</dd>
     </div>
   );

@@ -63,10 +63,11 @@ import type {
   ConstructionTaskAttachmentKind,
 } from "@buildhub/types";
 
+import { IconPhoto } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
-import { FIELD_TOUCH_TARGET_MIN } from "./constants";
 import { FieldBadge } from "./primitives";
-import { fieldColors, useFieldSharedStyles } from "./styles";
+import { fieldColors, useFieldSharedStyles, type FieldTone } from "./styles";
 
 // =============================================================================
 // 1. Ҳадҳо — оинаи backend
@@ -430,6 +431,14 @@ const REJECTION_KEYS: Readonly<Record<FieldMediaRejection, string>> = {
  * Компонент ҳолати ХУДРО дорад ва ҳеҷ чиз ба навбати офлайн намегузорад — ниг.
  * банди 3-и сарлавҳа.
  */
+/** Оҳанги плейти ҳолати акс — танҳо ранг; матн аз `photoStatusLabel` меояд. */
+const PHOTO_STATUS_TONES: Readonly<Record<FieldPhotoItem["status"], FieldTone>> = {
+  ready: "neutral",
+  uploading: "info",
+  done: "success",
+  failed: "danger",
+};
+
 export function FieldPhotoPicker({
   uploader,
   online,
@@ -440,6 +449,20 @@ export function FieldPhotoPicker({
 }: FieldPhotoPickerProps) {
   const { t } = useLocale();
   useFieldSharedStyles();
+
+  /** Матни ҳолат — ҳеҷ гоҳ аз ҳақиқат пеш намеравад («бор шуд» танҳо пас аз `complete`). */
+  const photoStatusLabel = (item: FieldPhotoItem): string => {
+    switch (item.status) {
+      case "uploading":
+        return `${t("field.common.media.uploading")} ${item.percent}%`;
+      case "done":
+        return t("field.common.media.done");
+      case "failed":
+        return item.error === null ? t("field.common.media.uploadFailed") : t(item.error);
+      default:
+        return t("field.common.media.queued");
+    }
+  };
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [items, setItems] = useState<readonly FieldPhotoItem[]>([]);
@@ -525,8 +548,9 @@ export function FieldPhotoPicker({
 
   return (
     <section style={{ display: "grid", gap: 12, ...style }} data-testid="field-photo-picker">
-      <label htmlFor={inputId} className="bhfl-btn bhfl-touch" style={{ display: "block" }}>
-        {t("field.common.media.add")}
+      <label htmlFor={inputId} className="bhfl-btn bhfl-touch">
+        <IconPhoto size={18} />
+        <span>{t("field.common.media.add")}</span>
       </label>
       <input
         id={inputId}
@@ -548,7 +572,11 @@ export function FieldPhotoPicker({
       />
 
       {rejection === null ? null : (
-        <p role="alert" data-testid="field-photo-rejection" style={{ margin: 0, fontSize: 14, color: fieldColors.danger }}>
+        <p
+          role="alert"
+          data-testid="field-photo-rejection"
+          style={{ margin: 0, fontSize: 14, fontWeight: 600, color: fieldColors.danger }}
+        >
           {t(REJECTION_KEYS[rejection])}
         </p>
       )}
@@ -561,47 +589,66 @@ export function FieldPhotoPicker({
               data-testid="field-photo-item"
               data-status={item.status}
               style={{
-                display: "flex",
+                display: "grid",
+                gridTemplateColumns: "auto 1fr",
                 gap: 12,
                 alignItems: "center",
                 border: `1px solid ${fieldColors.border}`,
-                borderRadius: 12,
+                borderRadius: 8,
+                background: fieldColors.surface,
                 padding: 8,
               }}
             >
-              {item.previewUrl === null ? null : (
+              {item.previewUrl === null ? (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 6,
+                    display: "grid",
+                    placeItems: "center",
+                    background: fieldColors.surfaceSunken,
+                    color: fieldColors.textMuted,
+                  }}
+                >
+                  <IconPhoto size={24} />
+                </span>
+              ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={item.previewUrl}
                   alt=""
-                  width={56}
-                  height={56}
-                  style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }}
+                  width={64}
+                  height={64}
+                  style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 6 }}
                 />
               )}
-              <div style={{ flex: "1 1 auto", minWidth: 0, display: "grid", gap: 4 }}>
+              <div style={{ minWidth: 0, display: "grid", gap: 6 }}>
                 <span className="bhfl-clamp-2" style={{ fontSize: 14, fontWeight: 600 }}>
                   {item.name}
                 </span>
-                <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
-                  {item.status === "uploading"
-                    ? `${t("field.common.media.uploading")} ${item.percent}%`
-                    : null}
-                  {item.status === "done" ? t("field.common.media.done") : null}
-                  {item.status === "failed" && item.error !== null ? t(item.error) : null}
-                  {item.status === "ready" ? t("field.common.media.queued") : null}
+                <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                  <FieldBadge tone={PHOTO_STATUS_TONES[item.status]} label={photoStatusLabel(item)} withDot={false} />
+                  {item.converted ? (
+                    <FieldBadge tone="neutral" label={t("field.common.media.converted")} withDot={false} />
+                  ) : null}
                 </span>
-                {item.converted ? (
-                  <FieldBadge tone="info" label={t("field.common.media.converted")} />
-                ) : null}
               </div>
 
-              <div style={{ display: "flex", gap: 8, flex: "0 0 auto" }}>
+              <div
+                style={{
+                  gridColumn: "1 / -1",
+                  display: "flex",
+                  gap: 8,
+                  justifyContent: "flex-end",
+                  flexWrap: "wrap",
+                }}
+              >
                 {item.status === "failed" ? (
                   <button
                     type="button"
-                    className="bhfl-touch"
-                    style={{ minWidth: FIELD_TOUCH_TARGET_MIN, fontSize: 13, fontWeight: 600 }}
+                    className="bhfl-btn bhfl-btn-inline"
                     onClick={() => void send(item)}
                   >
                     {t("field.common.action.retry")}
@@ -609,8 +656,7 @@ export function FieldPhotoPicker({
                 ) : null}
                 <button
                   type="button"
-                  className="bhfl-touch"
-                  style={{ minWidth: FIELD_TOUCH_TARGET_MIN, fontSize: 13, fontWeight: 600 }}
+                  className="bhfl-btn bhfl-btn-inline"
                   onClick={() => remove(item.key)}
                 >
                   {t("field.common.media.remove")}

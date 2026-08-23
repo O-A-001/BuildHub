@@ -9,8 +9,10 @@
 import React, { useId } from "react";
 import type { PublicSiteLocale } from "@buildhub/types";
 import { PUBLIC_SITE_LOCALES } from "@buildhub/types";
+import { Button, IconClose, Panel } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import { fontOptions, pathSlugUrl, subdomainUrl, type SettingsFormState } from "./form";
+import { usePublicSiteStyles } from "./styles";
 
 export type FormPatch = Partial<SettingsFormState>;
 
@@ -21,25 +23,35 @@ export interface SectionProps {
   disabled: boolean;
 }
 
-const sectionStyle: React.CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 8,
-  padding: "1rem",
-  marginBottom: "1rem",
-};
-
 const gridStyle: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-  gap: "0.75rem",
+  gap: 14,
 };
 
-const labelStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.25rem",
-  fontSize: "0.9rem",
-};
+const sectionStyle: React.CSSProperties = { display: "grid", gap: 14 };
+
+/** Бахши форма — панел бо сарлавҳаи 15px. */
+function Section({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  usePublicSiteStyles();
+  return (
+    <Panel as="section" aria-label={label} style={sectionStyle}>
+      <h2 className="bhcms-section-title">{label}</h2>
+      {children}
+    </Panel>
+  );
+}
+
+/** Зерсарлавҳа дар дохили бахш — uppercase 12px. */
+function Subtitle({ children }: { children: string }) {
+  return <h3 className="bhcms-subtitle">{children}</h3>;
+}
 
 function TextField({
   label,
@@ -56,7 +68,7 @@ function TextField({
 }) {
   const id = useId();
   return (
-    <span style={labelStyle}>
+    <span className="bhcms-field">
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
@@ -82,7 +94,7 @@ function CheckboxField({
 }) {
   const id = useId();
   return (
-    <span style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+    <span className="bhcms-check">
       <input
         id={id}
         type="checkbox"
@@ -113,11 +125,12 @@ function ColorField({
   // қимати ҷориро нигоҳ медорем, вагарна браузер онро ба сиёҳ мепартофт.
   const pickerValue = /^#[0-9a-fA-F]{6}$/.test(value) ? value : "#000000";
   return (
-    <span style={labelStyle}>
+    <span className="bhcms-field">
       <label htmlFor={id}>{label}</label>
-      <span style={{ display: "flex", gap: "0.4rem" }}>
+      <span style={{ display: "flex", gap: 8 }}>
         <input
           type="color"
+          style={{ width: 44, flex: "0 0 auto", padding: 4 }}
           aria-label={`${label} — ${t("websiteSettings.colorPicker")}`}
           value={pickerValue}
           disabled={disabled}
@@ -148,7 +161,7 @@ function FontField({
 }) {
   const id = useId();
   return (
-    <span style={labelStyle}>
+    <span className="bhcms-field">
       <label htmlFor={id}>{label}</label>
       <select
         id={id}
@@ -180,8 +193,7 @@ export function BrandingSection({
   const { t } = useLocale();
   const uploadId = useId();
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.branding")}>
-      <h2>{t("websiteSettings.branding")}</h2>
+    <Section label={t("websiteSettings.branding")}>
       <div style={gridStyle}>
         <TextField
           label={t("websiteSettings.siteName")}
@@ -197,7 +209,7 @@ export function BrandingSection({
         />
       </div>
 
-      <h3>{t("websiteSettings.colors")}</h3>
+      <Subtitle>{t("websiteSettings.colors")}</Subtitle>
       <div style={gridStyle}>
         <ColorField
           label={t("websiteSettings.color.primary")}
@@ -237,7 +249,7 @@ export function BrandingSection({
         />
       </div>
 
-      <h3>{t("websiteSettings.fonts")}</h3>
+      <Subtitle>{t("websiteSettings.fonts")}</Subtitle>
       <div style={gridStyle}>
         <FontField
           label={t("websiteSettings.font.heading")}
@@ -253,10 +265,9 @@ export function BrandingSection({
         />
       </div>
 
-      <h3>{t("websiteSettings.logo")}</h3>
-      <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-        <span>{form.logo ?? t("websiteSettings.logoNone")}</span>
-        <span style={labelStyle}>
+      <Subtitle>{t("websiteSettings.logo")}</Subtitle>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <span className="bhcms-field" style={{ flex: "1 1 220px" }}>
           <label htmlFor={uploadId}>{t("websiteSettings.logoUpload")}</label>
           <input
             id={uploadId}
@@ -271,22 +282,33 @@ export function BrandingSection({
             }}
           />
         </span>
+        <span className="muted" style={{ fontSize: 13, overflowWrap: "anywhere" }}>
+          {form.logo ?? t("websiteSettings.logoNone")}
+        </span>
         {form.logo !== null && !disabled ? (
-          <button type="button" onClick={() => onChange({ logo: null })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<IconClose size={14} />}
+            onClick={() => onChange({ logo: null })}
+          >
             {t("websiteSettings.logoClear")}
-          </button>
+          </Button>
         ) : null}
-        {uploadError ? <span role="alert">{uploadError}</span> : null}
+        {uploadError ? (
+          <span role="alert" className="error" style={{ fontWeight: 600, fontSize: 12 }}>
+            {uploadError}
+          </span>
+        ) : null}
       </div>
-    </section>
+    </Section>
   );
 }
 
 export function ContactsSection({ form, onChange, disabled }: SectionProps) {
   const { t } = useLocale();
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.contacts")}>
-      <h2>{t("websiteSettings.contacts")}</h2>
+    <Section label={t("websiteSettings.contacts")}>
       <div style={gridStyle}>
         <TextField
           label={t("websiteSettings.contact.phone")}
@@ -337,7 +359,7 @@ export function ContactsSection({ form, onChange, disabled }: SectionProps) {
           onChange={(value) => onChange({ youtube: value })}
         />
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -362,9 +384,8 @@ export function LocalesSection({ form, onChange, disabled }: SectionProps) {
   };
 
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.locales")}>
-      <h2>{t("websiteSettings.locales")}</h2>
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+    <Section label={t("websiteSettings.locales")}>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         {PUBLIC_SITE_LOCALES.map((code) => {
           const checked = form.supportedLocales.includes(code);
           const lastOne = checked && form.supportedLocales.length === 1;
@@ -379,8 +400,10 @@ export function LocalesSection({ form, onChange, disabled }: SectionProps) {
           );
         })}
       </div>
-      <p>{t("websiteSettings.localeRequired")}</p>
-      <span style={labelStyle}>
+      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        {t("websiteSettings.localeRequired")}
+      </p>
+      <span className="bhcms-field" style={{ maxWidth: 280 }}>
         <label htmlFor={defaultId}>{t("websiteSettings.defaultLocale")}</label>
         <select
           id={defaultId}
@@ -395,15 +418,14 @@ export function LocalesSection({ form, onChange, disabled }: SectionProps) {
           ))}
         </select>
       </span>
-    </section>
+    </Section>
   );
 }
 
 export function SeoSection({ form, onChange, disabled }: SectionProps) {
   const { t } = useLocale();
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.seo")}>
-      <h2>{t("websiteSettings.seo")}</h2>
+    <Section label={t("websiteSettings.seo")}>
       <div style={gridStyle}>
         <TextField
           label={t("websiteSettings.seo.title")}
@@ -424,7 +446,7 @@ export function SeoSection({ form, onChange, disabled }: SectionProps) {
           onChange={(value) => onChange({ seoKeywords: value })}
         />
       </div>
-      <div style={{ display: "flex", gap: "1rem", marginTop: "0.5rem" }}>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <CheckboxField
           label={t("websiteSettings.seo.robotsIndex")}
           checked={form.robotsIndex}
@@ -438,7 +460,7 @@ export function SeoSection({ form, onChange, disabled }: SectionProps) {
           onChange={(value) => onChange({ robotsFollow: value })}
         />
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -447,8 +469,7 @@ export function AddressingSection({ form, onChange, disabled }: SectionProps) {
   const subUrl = subdomainUrl(form.subdomain);
   const pathUrl = pathSlugUrl(form.pathSlug);
   return (
-    <section style={sectionStyle} aria-label={t("websiteSettings.addressing")}>
-      <h2>{t("websiteSettings.addressing")}</h2>
+    <Section label={t("websiteSettings.addressing")}>
       <div style={gridStyle}>
         <TextField
           label={t("websiteSettings.subdomain")}
@@ -464,10 +485,10 @@ export function AddressingSection({ form, onChange, disabled }: SectionProps) {
         />
       </div>
       {/* URL-и пурра — танҳо намоиш, то маъмур бидонад сомона дар куҷо мебарояд. */}
-      <p>
+      <p className="muted" style={{ margin: 0, fontSize: 13, overflowWrap: "anywhere" }}>
         {t("websiteSettings.fullUrl")}: {subUrl !== "" ? <code>{subUrl}</code> : null}{" "}
         {pathUrl !== "" ? <code>{pathUrl}</code> : null}
       </p>
-    </section>
+    </Section>
   );
 }

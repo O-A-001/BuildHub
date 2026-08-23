@@ -18,15 +18,16 @@
 // мешаванд.
 //
 // *** ЧАРО ШУМОРАИ ФИЛТРҲО ҲАМ МАТН АСТ ***
-// §28: ҳолат ҳеҷ гоҳ танҳо бо ранг. Нишонаи кабуди «филтр ҳаст» бе рақам ва бе
-// матн барои корбари даркнокунандаи ранг ноаён мемонад. Барои ҳамин нишона
+// §28: ҳолат ҳеҷ гоҳ танҳо бо ранг. Нишонаи норинҷии «филтр ҳаст» бе рақам ва
+// бе матн барои корбари даркнокунандаи ранг ноаён мемонад. Барои ҳамин нишона
 // ҲАМЕША «Филтрҳои фаъол: N»-ро менависад, ва `<summary>` дар `aria-label`
 // ҳамон рақамро такрор мекунад.
 
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { Button, IconFilter, bhColors, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { DOCUMENT_TONES, badgeStyle, documentColors } from "./styles";
+import { DOCUMENT_TONES, badgeStyle, useDocumentStyles } from "./styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
 
 export interface DocumentFiltersProps {
@@ -67,6 +68,7 @@ export function DocumentFilters({
 
   const [open, setOpen] = useState(defaultOpen);
   const hydrated = useHydrated();
+  useDocumentStyles();
 
   const hasActive = activeCount > 0;
   const summaryText = summary ?? t("documents.common.filters");
@@ -91,10 +93,10 @@ export function DocumentFilters({
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
-          border: `1px solid ${documentColors.border}`,
-          borderRadius: 10,
-          background: documentColors.surface,
-          padding: "8px 12px",
+          border: `1px solid ${bhColors.border}`,
+          borderRadius: bhRadius.lg,
+          background: bhColors.surfaceMuted,
+          padding: "10px 14px",
         }}
       >
         <summary
@@ -102,16 +104,28 @@ export function DocumentFilters({
           // Матни ҳамроҳшуда: бе он screen reader танҳо «Филтрҳо» мешунид ва
           // намедонист, ки чанд филтр фаъол аст.
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 24,
+            fontSize: 13,
+            fontWeight: 600,
+            color: bhColors.textStrong,
+          }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <span style={{ display: "inline-flex", color: bhColors.textMuted }}>
+            <IconFilter size={16} />
+          </span>
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               style={{
                 ...badgeStyle,
-                background: DOCUMENT_TONES.info.background,
-                color: DOCUMENT_TONES.info.color,
-                borderColor: DOCUMENT_TONES.info.border,
+                background: DOCUMENT_TONES.accent.background,
+                color: DOCUMENT_TONES.accent.color,
+                borderColor: DOCUMENT_TONES.accent.border,
               }}
             >
               {activeText}
@@ -127,14 +141,15 @@ export function DocumentFilters({
           {onClear || actions ? (
             <div className="row" style={{ gap: 8 }}>
               {onClear ? (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   className="bhd-focusable"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
                   {t("documents.common.clearFilters")}
-                </button>
+                </Button>
               ) : null}
               {actions}
             </div>

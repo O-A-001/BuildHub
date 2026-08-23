@@ -28,6 +28,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import type { OnboardingState, OnboardingStep } from "@buildhub/types";
+import { Button, IconCheck, Panel, bhColors, bhRadius, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   SAAS_NAMESPACES,
@@ -43,6 +44,7 @@ import {
   useSaasError,
   useSaasMutation,
   useSaasQuery,
+  useSaasSharedStyles,
 } from "../../features/saas/shared";
 import { ONBOARDING_STATUS_TONES } from "../../features/saas/shared/styles";
 
@@ -61,6 +63,7 @@ function OnboardingBody() {
   const { t, locale } = useLocale();
   const router = useRouter();
   const errors = useSaasError();
+  useSaasSharedStyles();
 
   const query = useSaasQuery<OnboardingState>(() => client.saas.onboarding.state(), {
     keepPreviousData: true,
@@ -158,17 +161,21 @@ function OnboardingBody() {
             withDot
           />
         }
-        actions={<Link href={saasRoutes.settings}>{t("saas.company.settingsTitle")}</Link>}
+        actions={
+          <Link className="bh-btn" data-variant="secondary" href={saasRoutes.settings}>
+            {t("saas.company.settingsTitle")}
+          </Link>
+        }
         meta={
           // «2 / 8» — матни ТАРКИБӢ аз ҷузъҳо, бе шаблон (қоидаи луғати модул).
-          <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <span data-testid="onboarding-progress">
+          <span className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+            <span data-testid="onboarding-progress" style={numericStyle}>
               {t("saas.onboarding.progress")}: {countText(locale, data.completed_count)}{" "}
               {t("saas.onboarding.of")} {countText(locale, data.total)}
             </span>
-            <span className="muted">{countText(locale, data.progress_percent)}%</span>
+            <span style={numericStyle}>{countText(locale, data.progress_percent)}%</span>
             {data.completed_at === null ? null : (
-              <span className="muted">
+              <span>
                 {t("saas.onboarding.completed")}: {dateText(locale, data.completed_at)}
               </span>
             )}
@@ -176,46 +183,55 @@ function OnboardingBody() {
         }
       />
 
-      {/* Навори пешрафт: `aria-valuemax` ҳудуди ВОҚЕӢ аст (8), на 100 — барои
-          экранхон «2 аз 8» аз «25%» хеле фаҳмотар аст. */}
-      <div
-        role="progressbar"
-        aria-label={t("saas.onboarding.progress")}
-        aria-valuenow={data.completed_count}
-        aria-valuemin={0}
-        aria-valuemax={data.total}
-        aria-valuetext={`${data.completed_count} ${t("saas.onboarding.of")} ${data.total}`}
-        style={{ height: 8, borderRadius: 999, background: "#e5e7eb", overflow: "hidden" }}
-      >
-        <span
-          aria-hidden="true"
-          data-testid="onboarding-fill"
+      <Panel as="section" style={{ display: "grid", gap: 4 }}>
+        {/* Навори пешрафт: `aria-valuemax` ҳудуди ВОҚЕӢ аст (8), на 100 — барои
+            экранхон «2 аз 8» аз «25%» хеле фаҳмотар аст. */}
+        <div
+          role="progressbar"
+          aria-label={t("saas.onboarding.progress")}
+          aria-valuenow={data.completed_count}
+          aria-valuemin={0}
+          aria-valuemax={data.total}
+          aria-valuetext={`${data.completed_count} ${t("saas.onboarding.of")} ${data.total}`}
           style={{
-            display: "block",
-            height: "100%",
-            width: `${Math.min(100, Math.max(0, data.progress_percent))}%`,
-            background: "#2563eb",
+            height: 8,
+            borderRadius: bhRadius.sm,
+            background: bhColors.surfaceSunken,
+            overflow: "hidden",
           }}
-        />
-      </div>
-
-      <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 12 }}>
-        {data.steps.map((step) => (
-          <StepRow
-            key={step.code}
-            step={step}
-            busy={busy}
-            disabled={completed}
-            error={actionError?.step === step.code ? actionError.error : null}
-            onComplete={() => void runStep(step.code, "complete")}
-            onSkip={() => void runStep(step.code, "skip")}
+        >
+          <span
+            aria-hidden="true"
+            data-testid="onboarding-fill"
+            style={{
+              display: "block",
+              height: "100%",
+              width: `${Math.min(100, Math.max(0, data.progress_percent))}%`,
+              background: bhColors.accent,
+              borderRadius: bhRadius.sm,
+            }}
           />
-        ))}
-      </ol>
+        </div>
 
-      <section className="stack" style={{ gap: 8 }}>
+        <ol className="bhsa-stepper">
+          {data.steps.map((step, index) => (
+            <StepRow
+              key={step.code}
+              index={index + 1}
+              step={step}
+              busy={busy}
+              disabled={completed}
+              error={actionError?.step === step.code ? actionError.error : null}
+              onComplete={() => void runStep(step.code, "complete")}
+              onSkip={() => void runStep(step.code, "skip")}
+            />
+          ))}
+        </ol>
+      </Panel>
+
+      <Panel as="section" tone="sunken" style={{ display: "grid", gap: 10 }}>
         {!canFinish ? (
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
             {t("saas.onboarding.finishBlocked")} {t("saas.onboarding.pendingSteps")}:{" "}
             {pendingRequired.map((step) => stepTitle(t, step.code)).join(", ")}
           </p>
@@ -226,8 +242,9 @@ function OnboardingBody() {
         ) : null}
 
         <div className="row">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            icon={<IconCheck size={16} />}
             data-testid="onboarding-finish"
             // Ҳамон шарти `_finish_ready`-и backend; бе он тугма ҳамеша 422
             // мегирифт ва корбар сабабро намедид.
@@ -235,15 +252,15 @@ function OnboardingBody() {
             onClick={() => void runFinish()}
           >
             {finish.loading ? t("saas.common.saving") : t("saas.onboarding.finish")}
-          </button>
+          </Button>
         </div>
 
         {completed ? (
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
             {t("saas.onboarding.completedHint")}
           </p>
         ) : null}
-      </section>
+      </Panel>
     </div>
   );
 }
@@ -253,6 +270,8 @@ function OnboardingBody() {
 // =============================================================================
 
 interface StepRowProps {
+  /** Рақами тартибии қадам (аз 1) — дар доираи графитӣ. */
+  index: number;
   step: OnboardingStep;
   busy: boolean;
   disabled: boolean;
@@ -261,69 +280,84 @@ interface StepRowProps {
   onSkip: () => void;
 }
 
-function StepRow({ step, busy, disabled, error, onComplete, onSkip }: StepRowProps) {
+/**
+ * Як зинаи степпер: доираи рақамӣ дар чап (норинҷӣ бо тик = шарт қонеъ шуд),
+ * сарлавҳа + плейти ҳолат, изоҳ ва тугмаҳо. Ҳолат ҳеҷ гоҳ танҳо ранг нест:
+ * плейт матн дорад ва `data-satisfied`/`data-status` дар DOM мемонанд.
+ */
+function StepRow({ index, step, busy, disabled, error, onComplete, onSkip }: StepRowProps) {
   const { t } = useLocale();
+  const hint = stepHint(t, step.code);
 
   return (
     <li
-      className="stack"
+      className="bhsa-step"
       data-step={step.code}
       data-status={step.status}
       data-satisfied={step.satisfied ? "true" : "false"}
-      style={{ gap: 6, border: "1px solid #e5e7eb", borderRadius: 10, padding: 12 }}
     >
-      <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <strong>{stepTitle(t, step.code)}</strong>
-        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <span className="muted" style={{ fontSize: 12 }}>
-            {step.required ? t("saas.onboarding.required") : t("saas.onboarding.optional")}
+      <span className="bhsa-step-index" aria-hidden="true">
+        {step.satisfied ? <IconCheck size={16} strokeWidth={2.5} /> : index}
+      </span>
+
+      <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+        <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <strong style={{ fontSize: 15 }}>{stepTitle(t, step.code)}</strong>
+          <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {step.required ? t("saas.onboarding.required") : t("saas.onboarding.optional")}
+            </span>
+            <SaasStatusBadge
+              code={step.status}
+              namespace={SAAS_NAMESPACES.onboardingStatus}
+              toneMap={ONBOARDING_STATUS_TONES}
+              withDot
+            />
           </span>
-          <SaasStatusBadge
-            code={step.status}
-            namespace={SAAS_NAMESPACES.onboardingStatus}
-            toneMap={ONBOARDING_STATUS_TONES}
-            withDot
-          />
-        </span>
-      </div>
+        </div>
 
-      <p className="muted" style={{ margin: 0 }}>
-        {stepHint(t, step.code)}
-      </p>
-
-      {/* Шарти ЗИНДА ҳамеша дар DOM аст — корбар мебинад, ки чаро тугма баста. */}
-      {!step.satisfied ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("saas.onboarding.notSatisfied")}
-        </p>
-      ) : null}
-
-      {error !== null ? <OnboardingActionError error={error} /> : null}
-
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <button
-          type="button"
-          data-testid={`onboarding-complete-${step.code}`}
-          // `satisfied` дарвозаи ягона: бе он ҳар клик 422 мегирифт.
-          disabled={disabled || busy || !step.satisfied || step.status === "completed"}
-          onClick={onComplete}
-        >
-          {t("saas.onboarding.markDone")}
-        </button>
-
-        {/* «Гузаштан» ТАНҲО барои қадами ғайриҳатмӣ вуҷуд дорад — сервер
-            қадами ҳатмиро 422 `step_is_required` мекунад ва тугмаи ҳамеша
-            ноком роҳи бадтарин мебуд. */}
-        {step.required ? null : (
-          <button
-            type="button"
-            data-testid={`onboarding-skip-${step.code}`}
-            disabled={disabled || busy || step.status === "skipped"}
-            onClick={onSkip}
-          >
-            {t("saas.onboarding.skip")}
-          </button>
+        {hint === "" ? null : (
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {hint}
+          </p>
         )}
+
+        {/* Шарти ЗИНДА ҳамеша дар DOM аст — корбар мебинад, ки чаро тугма баста. */}
+        {!step.satisfied ? (
+          <p style={{ margin: 0, fontSize: 12, fontWeight: 500, color: bhColors.warning }}>
+            {t("saas.onboarding.notSatisfied")}
+          </p>
+        ) : null}
+
+        {error !== null ? <OnboardingActionError error={error} /> : null}
+
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`onboarding-complete-${step.code}`}
+            // `satisfied` дарвозаи ягона: бе он ҳар клик 422 мегирифт.
+            disabled={disabled || busy || !step.satisfied || step.status === "completed"}
+            onClick={onComplete}
+          >
+            {t("saas.onboarding.markDone")}
+          </Button>
+
+          {/* «Гузаштан» ТАНҲО барои қадами ғайриҳатмӣ вуҷуд дорад — сервер
+              қадами ҳатмиро 422 `step_is_required` мекунад ва тугмаи ҳамеша
+              ноком роҳи бадтарин мебуд. */}
+          {step.required ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid={`onboarding-skip-${step.code}`}
+              disabled={disabled || busy || step.status === "skipped"}
+              onClick={onSkip}
+            >
+              {t("saas.onboarding.skip")}
+            </Button>
+          )}
+        </div>
       </div>
     </li>
   );

@@ -52,6 +52,7 @@ import { useAuth } from "@buildhub/auth";
 import { notificationEventTitle } from "@buildhub/i18n";
 import type { Notification } from "@buildhub/types";
 import { NOTIFICATION_STATUSES } from "@buildhub/types";
+import { Button, IconCheck, IconFilter, bhColors, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { REALTIME_NOTIFICATION_PREFIX, useRealtimeEvent } from "../../realtime";
 import {
@@ -69,7 +70,6 @@ import {
   dateTimeText,
   useUnreadCount,
   monoStyle,
-  notificationColors,
   notificationControlStyle,
   notificationRoutes,
   setUnreadCount,
@@ -226,7 +226,7 @@ export function NotificationListView() {
         subtitle={t("notifications.list.subtitle")}
         actions={
           <>
-            <Link href={notificationRoutes.settings} className="bhm-focusable">
+            <Link href={notificationRoutes.settings} className="bh-btn bhm-focusable" data-variant="secondary">
               {t("notifications.nav.settings")}
             </Link>
             {/*
@@ -240,14 +240,16 @@ export function NotificationListView() {
             {hasPermission(NOTIFICATION_PERMISSIONS.sendBulk) ? (
               <Link
                 href={notificationRoutes.announcement}
-                className="bhm-focusable"
+                className="bh-btn bhm-focusable"
+                data-variant="secondary"
               >
                 {t("notifications.nav.announcement")}
               </Link>
             ) : null}
-            <button
-              type="button"
+            <Button
+              variant="primary"
               className="bhm-focusable"
+              icon={<IconCheck size={16} />}
               disabled={busy || nothingToRead}
               onClick={() => {
                 setReadAllNote(null);
@@ -255,7 +257,7 @@ export function NotificationListView() {
               }}
             >
               {t("notifications.list.action.readAll")}
-            </button>
+            </Button>
           </>
         }
         meta={<span>{t("notifications.list.readAllHint")}</span>}
@@ -271,12 +273,14 @@ export function NotificationListView() {
         className="stack"
         style={{
           gap: 12,
-          border: `1px solid ${notificationColors.border}`,
-          borderRadius: 10,
-          padding: 12,
+          border: `1px solid ${bhColors.border}`,
+          borderRadius: bhRadius.lg,
+          background: bhColors.surfaceMuted,
+          padding: "10px 14px 14px",
         }}
       >
-        <legend style={{ fontSize: 13, fontWeight: 600 }}>
+        <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px", display: "inline-flex", alignItems: "center", gap: 6, color: bhColors.textStrong }}>
+          <IconFilter size={14} />
           {t("notifications.common.filters")}
         </legend>
 
@@ -327,15 +331,16 @@ export function NotificationListView() {
             )}
           </NotificationField>
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             className="bhm-focusable"
             disabled={!filtersActive}
             onClick={() => list.clearFilters()}
             style={{ alignSelf: "flex-end" }}
           >
             {t("notifications.common.clearFilters")}
-          </button>
+          </Button>
         </div>
       </fieldset>
 
@@ -401,7 +406,7 @@ export function NotificationListView() {
                         <span
                           style={{
                             ...monoStyle,
-                            color: notificationColors.textMuted,
+                            color: bhColors.textMuted,
                           }}
                           title={`${t("notifications.list.targetHint")} ${target.value}`}
                         >
@@ -442,8 +447,9 @@ export function NotificationListView() {
                 header: t("notifications.list.column.actions"),
                 render: (row) =>
                   row.status === "unread" ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       className="bhm-focusable"
                       disabled={busy}
                       onClick={() => {
@@ -451,7 +457,7 @@ export function NotificationListView() {
                       }}
                     >
                       {t("notifications.list.action.read")}
-                    </button>
+                    </Button>
                   ) : (
                     <span className="muted" style={{ fontSize: 12 }}>
                       {dateTimeText(locale, row.read_at)}

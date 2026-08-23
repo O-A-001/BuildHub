@@ -9,6 +9,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { useInventoryStyles } from "../../../components/coreStyles";
+import { PageHeader } from "../../projects/_shared/state";
 import { statusLabel } from "@buildhub/i18n";
 import type { BulkUpdateBody, BulkUpdateResult } from "@buildhub/types";
 import { UNIT_STATUSES } from "@buildhub/types";
@@ -17,7 +20,7 @@ import { readSelection } from "../../../components/unit/selection";
 import { useApiError } from "../../../components/unit/useApiError";
 import { useHierarchy } from "../../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../../components/unit/unitI18n";
-import { LabeledField, Section } from "../../../components/unit/ui";
+import { Card, ErrorBanner, LabeledField, Section } from "../../../components/unit/ui";
 
 /** Амалҳои иҷозатдодаи backend (`_ALLOWED_CHANGE_KEYS` бе `reason`). */
 const OPERATIONS = [
@@ -34,6 +37,7 @@ type OperationKey = (typeof OPERATIONS)[number]["key"];
 export default function BulkUpdatePage() {
   const { client, hasPermission } = useAuth();
   const { t, locale } = useUnitLocale();
+  useInventoryStyles();
   const { error, setError, fail } = useApiError();
 
   const [selection, setSelection] = useState<string[]>([]);
@@ -127,41 +131,48 @@ export default function BulkUpdatePage() {
   };
 
   if (!hasPermission("unit.bulk_update")) {
-    return <div className="error">{t("error.permission_denied")}</div>;
+    return <ErrorBanner message={t("error.permission_denied")} />;
   }
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{t("dialog.bulkUpdateTitle")}</h1>
-        <Link href="/units">{t("units.common.backToList")}</Link>
-      </div>
+      <PageHeader
+        title={t("dialog.bulkUpdateTitle")}
+        breadcrumbs={[{ href: "/units", label: t("nav.units") }]}
+      >
+        <Link href="/units" className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("units.common.backToList")}
+        </Link>
+      </PageHeader>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBanner message={error} />
 
       <Section title={t("units.bulkUpdate.scope")}>
-        <div className="row">
+        <div className="bhinv-tabs" role="tablist">
           <button
             type="button"
+            className="bhinv-tab" role="tab"
+            aria-selected={scope === "selection"}
             disabled={scope === "selection"}
             onClick={() => setScope("selection")}
           >
             {t("units.bulkUpdate.bySelection")}
           </button>
-          <button type="button" disabled={scope === "filters"} onClick={() => setScope("filters")}>
+          <button type="button" className="bhinv-tab" role="tab" aria-selected={scope === "filters"} disabled={scope === "filters"} onClick={() => setScope("filters")}>
             {t("units.bulkUpdate.byFilters")}
           </button>
-          <span className="muted">
-            {t("units.bulkUpdate.selectionCount")}: {selection.length}
-          </span>
         </div>
+        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          {t("units.bulkUpdate.selectionCount")}: {selection.length}
+        </p>
 
         {scope === "selection" && selection.length === 0 && (
           <p className="error">{t("units.bulkUpdate.selectionEmpty")}</p>
         )}
 
         {scope === "filters" && (
-          <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="bhinv-form-grid">
             <LabeledField label={t("field.project")} htmlFor="bh-bu-project">
               <select
                 id="bh-bu-project"
@@ -270,7 +281,7 @@ export default function BulkUpdatePage() {
       </Section>
 
       <Section title={t("units.bulkUpdate.operation")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={t("units.bulkUpdate.operation")} htmlFor="bh-bu-op">
             <select
               id="bh-bu-op"
@@ -325,11 +336,13 @@ export default function BulkUpdatePage() {
       </Section>
 
       <div className="row">
-        <button type="button" onClick={() => void run("preview")} disabled={busy}>
+        <button type="button" className="bh-btn" data-variant="secondary" onClick={() => void run("preview")} disabled={busy}>
           {t("common.preview")}
         </button>
         <button
           type="button"
+          className="bh-btn"
+          data-variant="primary"
           onClick={() => void run("commit")}
           disabled={busy || !preview || !preview.valid}
         >
@@ -340,14 +353,8 @@ export default function BulkUpdatePage() {
       {preview && (
         <Section title={t("common.preview")}>
           <div className="cards">
-            <div className="card">
-              <div className="k">{t("units.bulkUpdate.matched")}</div>
-              <div className="v">{preview.matched}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("units.bulkUpdate.invalidRows")}</div>
-              <div className="v">{preview.errors.length}</div>
-            </div>
+            <Card k={t("units.bulkUpdate.matched")} v={String(preview.matched)} />
+            <Card k={t("units.bulkUpdate.invalidRows")} v={String(preview.errors.length)} />
           </div>
           {preview.errors.length > 0 && (
             <div className="table-wrap">
@@ -381,10 +388,7 @@ export default function BulkUpdatePage() {
       {committed && (
         <Section title={t("units.bulkUpdate.updated")}>
           <div className="cards">
-            <div className="card">
-              <div className="k">{t("units.bulkUpdate.updated")}</div>
-              <div className="v">{committed.updated}</div>
-            </div>
+            <Card k={t("units.bulkUpdate.updated")} v={String(committed.updated)} />
           </div>
           <p>{t("success.bulkUpdated")}</p>
           <Link href="/units">{t("units.common.backToList")}</Link>

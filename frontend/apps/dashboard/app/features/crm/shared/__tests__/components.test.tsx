@@ -936,7 +936,8 @@ describe("CrmPageHeader", () => {
   it("истиноди бозгашт бо матни пешфарз", () => {
     renderWithLocale(<CrmPageHeader title="Таҳрир" backHref="/crm/leads" />);
 
-    const link = screen.getByRole("link", { name: `← ${t("crm.common.back")}` });
+    // Тирчаи «←» акнун икони `aria-hidden` аст — номи дастрас танҳо матн мемонад.
+    const link = screen.getByRole("link", { name: t("crm.common.back") });
     expect(link).toHaveAttribute("href", "/crm/leads");
   });
 

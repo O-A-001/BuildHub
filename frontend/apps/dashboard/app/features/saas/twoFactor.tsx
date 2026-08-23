@@ -32,6 +32,7 @@
 import React, { useCallback, useState } from "react";
 import { ApiClientError } from "@buildhub/api-client";
 import type { TotpSetupResponse } from "@buildhub/types";
+import { Button, Panel, bhFont, monoStyle } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import { SaasField, saasControlStyle } from "./shared";
 
@@ -71,7 +72,7 @@ function Secret({ label, value, testId }: { label: string; value: string; testId
       </span>
       <code
         data-testid={testId}
-        style={{ userSelect: "all", wordBreak: "break-all", fontSize: 13 }}
+        style={{ ...monoStyle, userSelect: "all", wordBreak: "break-all", fontSize: 13 }}
       >
         {value}
       </code>
@@ -155,13 +156,15 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
   }, [api, disablePassword]);
 
   return (
-    <div className="stack" style={{ gap: 16 }} data-testid="twofactor-panel">
-      <section className="stack" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.security.twoFactor")}</h2>
+    <Panel as="section" style={{ display: "grid", gap: 16 }} data-testid="twofactor-panel">
+      <div className="stack" style={{ gap: 4 }}>
+        <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>
+          {t("saas.security.twoFactor")}
+        </h2>
         <p className="muted" style={{ margin: 0 }}>
           {t("saas.security.twoFactorHint")}
         </p>
-      </section>
+      </div>
 
       {/* --- Қадами 1: оғози танзим --- */}
       {setup === null && recovery === null ? (
@@ -189,8 +192,8 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
             )}
           </SaasField>
           <div className="row">
-            <button
-              type="button"
+            <Button
+              variant="primary"
               data-testid="twofactor-start"
               disabled={busy !== ""}
               onClick={() => {
@@ -198,7 +201,7 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
               }}
             >
               {busy === "setup" ? t("saas.security.starting") : t("saas.security.start")}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -236,8 +239,8 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
             )}
           </SaasField>
           <div className="row" style={{ gap: 8 }}>
-            <button
-              type="button"
+            <Button
+              variant="primary"
               data-testid="twofactor-confirm"
               disabled={busy !== ""}
               onClick={() => {
@@ -245,10 +248,9 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
               }}
             >
               {busy === "confirm" ? t("saas.security.confirming") : t("saas.security.confirm")}
-            </button>
-            <button
-              type="button"
-              className="muted"
+            </Button>
+            <Button
+              variant="ghost"
               data-testid="twofactor-cancel"
               disabled={busy !== ""}
               onClick={() => {
@@ -262,7 +264,7 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
               }}
             >
               {t("saas.security.cancel")}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -285,13 +287,13 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
             ))}
           </ul>
           <div className="row">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               data-testid="twofactor-recovery-done"
               onClick={() => setRecovery(null)}
             >
               {t("saas.security.recoveryDone")}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -318,8 +320,8 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
           )}
         </SaasField>
         <div className="row">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             data-testid="twofactor-disable"
             disabled={busy !== ""}
             onClick={() => {
@@ -327,7 +329,7 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
             }}
           >
             {t("saas.security.twoFactorDisable")}
-          </button>
+          </Button>
         </div>
         {disabled ? (
           <p role="status" style={{ margin: 0 }} data-testid="twofactor-disabled">
@@ -341,6 +343,6 @@ export function TwoFactorPanel({ api }: { api: TwoFactorApi }) {
           {t(errorKey)}
         </p>
       ) : null}
-    </div>
+    </Panel>
   );
 }

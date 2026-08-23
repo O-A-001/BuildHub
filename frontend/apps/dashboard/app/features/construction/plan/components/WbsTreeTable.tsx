@@ -25,11 +25,11 @@
 import { useState } from "react";
 import type { CSSProperties, DragEvent } from "react";
 import type { WbsNode } from "@buildhub/types/src/construction";
+import { IconChevronDown, IconChevronRight, IconDown, IconUp } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   ConstructionEmptyState,
   ConstructionStatusBadge,
-  constructionColors,
   useConstructionSharedStyles,
 } from "../../shared";
 import type { WbsRow } from "../tree";
@@ -61,18 +61,10 @@ export interface WbsTreeTableProps {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = { padding: "8px 10px", borderBottom: `1px solid ${constructionColors.border}` };
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
-};
-
 /** Ҳамон сатри `data-label`, ки CSS-и мобилӣ ҳамчун сарлавҳаи ҳуҷайра мебарорад. */
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <td style={cellStyle}>
+    <td>
       <span className="bhc-cell-label">{label}</span>
       <span style={{ minWidth: 0 }}>{children}</span>
     </td>
@@ -154,30 +146,30 @@ export function WbsTreeTable({
       >
         <thead>
           <tr>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.code")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.name")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.nodeType")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.status")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.responsibleUser")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.wbs.field.weight")}
             </th>
             {isTree ? null : (
-              <th scope="col" style={headStyle}>
+              <th scope="col">
                 {t("construction.wbs.field.path")}
               </th>
             )}
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.common.actions")}
             </th>
           </tr>
@@ -207,10 +199,8 @@ export function WbsTreeTable({
                 onDragOver={(event) => handleDragOver(event, row)}
                 onDrop={(event) => handleDrop(event, row)}
                 onDragEnd={() => setDragId(null)}
-                style={{
-                  background: selected ? "#eff6ff" : undefined,
-                  opacity: archived ? 0.6 : 1,
-                }}
+                // Заминаи интихобшуда аз `moduleCss` (`tr[aria-selected="true"]`).
+                style={{ opacity: archived ? 0.6 : 1 }}
               >
                 <Cell label={t("construction.wbs.field.code")}>
                   <span
@@ -226,7 +216,10 @@ export function WbsTreeTable({
                     {isTree && row.hasChildren ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="ghost"
+                        data-size="sm"
+                        data-icon-only="true"
                         onClick={() => onToggle(node.id)}
                         aria-expanded={row.expanded}
                         aria-label={
@@ -234,25 +227,17 @@ export function WbsTreeTable({
                             ? t("construction.wbs.action.collapseAll")
                             : t("construction.wbs.action.expandAll")
                         }
-                        style={{ padding: "0 6px", minWidth: 24 }}
                       >
-                        <span aria-hidden="true">{row.expanded ? "−" : "+"}</span>
+                        {row.expanded ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
                       </button>
                     ) : isTree ? (
-                      <span aria-hidden="true" style={{ display: "inline-block", width: 24 }} />
+                      <span aria-hidden="true" style={{ display: "inline-block", width: 28 }} />
                     ) : null}
                     <button
                       type="button"
-                      className="bhc-focusable"
+                      className="bhc-link-btn"
                       onClick={() => onSelect(node)}
-                      style={{
-                        background: "none",
-                        border: 0,
-                        padding: 0,
-                        color: constructionColors.accent,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
+                      style={{ fontVariantNumeric: "tabular-nums" }}
                     >
                       {node.code}
                     </button>
@@ -280,36 +265,46 @@ export function WbsTreeTable({
                     : node.responsible_user_name}
                 </Cell>
 
-                <Cell label={t("construction.wbs.field.weight")}>{node.weight}</Cell>
+                <Cell label={t("construction.wbs.field.weight")}>
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>{node.weight}</span>
+                </Cell>
 
                 {isTree ? null : <Cell label={t("construction.wbs.field.path")}>{node.path}</Cell>}
 
-                <td style={cellStyle}>
+                <td>
                   <span className="bhc-cell-label">{t("construction.common.actions")}</span>
                   <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     {canPlan ? (
                       <>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
+                          data-icon-only="true"
                           disabled={busy || row.indexInParent === 0}
                           onClick={() => onReorder(node.parent ?? null, node.id, -1)}
                           aria-label={`${t("construction.wbs.action.moveUp")}: ${node.code}`}
                         >
-                          <span aria-hidden="true">{"↑"}</span>
+                          <IconUp size={14} />
                         </button>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
+                          data-icon-only="true"
                           disabled={busy || row.indexInParent >= row.siblingCount - 1}
                           onClick={() => onReorder(node.parent ?? null, node.id, 1)}
                           aria-label={`${t("construction.wbs.action.moveDown")}: ${node.code}`}
                         >
-                          <span aria-hidden="true">{"↓"}</span>
+                          <IconDown size={14} />
                         </button>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
                           disabled={busy}
                           onClick={() => onAddChild(node)}
                         >
@@ -317,7 +312,9 @@ export function WbsTreeTable({
                         </button>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
                           disabled={busy}
                           onClick={() => onEdit(node)}
                         >
@@ -325,7 +322,9 @@ export function WbsTreeTable({
                         </button>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
                           disabled={busy}
                           onClick={() => onMove(node)}
                         >
@@ -333,7 +332,9 @@ export function WbsTreeTable({
                         </button>
                         <button
                           type="button"
-                          className="bhc-focusable"
+                          className="bh-btn"
+                          data-variant="secondary"
+                          data-size="sm"
                           disabled={busy}
                           onClick={() => onChangeStatus(node)}
                         >
@@ -344,7 +345,9 @@ export function WbsTreeTable({
                     {canArchive && !archived ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="ghost"
+                        data-size="sm"
                         disabled={busy}
                         onClick={() => onArchive(node)}
                       >

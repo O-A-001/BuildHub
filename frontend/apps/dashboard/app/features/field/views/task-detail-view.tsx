@@ -43,6 +43,8 @@ import type {
   TaskComment,
 } from "@buildhub/types";
 
+import { IconCheck, IconClock, IconSend, IconWarning } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FieldBadge,
@@ -56,6 +58,7 @@ import {
   createFieldTaskSenders,
   fieldCardStyle,
   fieldColors,
+  fieldSectionTitleStyle,
   useFieldOutbox,
   useOnline,
   type FieldPhotoUploader,
@@ -220,19 +223,13 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
           title={t("field.tasks.conflict.title")}
           message={t("field.tasks.conflict.hint")}
           action={
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                type="button"
-                className="bhfl-btn bhfl-btn-primary"
-                style={{ width: "auto" }}
-                onClick={reload}
-              >
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className="bhfl-btn bhfl-btn-inline" onClick={reload}>
                 {t("field.tasks.conflict.reload")}
               </button>
               <button
                 type="button"
-                className="bhfl-btn"
-                style={{ width: "auto" }}
+                className="bhfl-btn bhfl-btn-inline"
                 onClick={() => conflicts.forEach((entry) => outbox.discard(entry.id))}
               >
                 {t("field.common.outbox.discard")}
@@ -252,14 +249,18 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
       ) : null}
 
       {actionError === null ? null : (
-        <p role="alert" data-testid="field-task-action-error" style={{ margin: "0 0 12px", fontSize: 14, color: fieldColors.danger }}>
+        <p
+          role="alert"
+          data-testid="field-task-action-error"
+          style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: fieldColors.danger }}
+        >
           {actionError}
         </p>
       )}
 
       {/* --- Амалҳо: АЙНАН аз сервер --------------------------------------- */}
       <article style={{ ...fieldCardStyle, marginBottom: 12 }}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+        <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
           {t("field.tasks.detail.actions")}
         </h2>
         <TaskTransitions
@@ -286,7 +287,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
 
       {/* --- Фоизи иҷро ------------------------------------------------------ */}
       <article style={{ ...fieldCardStyle, marginBottom: 12 }}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+        <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
           {t("field.tasks.detail.progress")}
         </h2>
         <div style={{ display: "grid", gap: 10 }}>
@@ -323,7 +324,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
 
       {/* --- Рӯйхати санҷиш -------------------------------------------------- */}
       <article style={{ ...fieldCardStyle, marginBottom: 12 }}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+        <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
           {t("field.tasks.detail.checklist")}
         </h2>
         {task.checklist_items.length === 0 ? (
@@ -336,6 +337,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
               <li
                 key={item.id}
                 data-testid="field-task-checklist-item"
+                className="bhfl-divider"
                 style={{ display: "flex", alignItems: "center", gap: 10 }}
               >
                 <span className="bhfl-clamp-2" style={{ flex: "1 1 auto", fontSize: 14 }}>
@@ -346,8 +348,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
                 ) : (
                   <button
                     type="button"
-                    className="bhfl-touch"
-                    style={{ fontSize: 13, fontWeight: 600, color: fieldColors.accent }}
+                    className="bhfl-btn bhfl-btn-inline"
                     onClick={() =>
                       enqueue({
                         action: "task.checklistComplete",
@@ -358,7 +359,8 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
                       })
                     }
                   >
-                    {t("field.tasks.detail.checklistComplete")}
+                    <IconCheck size={16} />
+                    <span>{t("field.tasks.detail.checklistComplete")}</span>
                   </button>
                 )}
               </li>
@@ -369,7 +371,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
 
       {/* --- Аксҳо ----------------------------------------------------------- */}
       <article style={{ ...fieldCardStyle, marginBottom: 12 }}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+        <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
           {t("field.tasks.detail.attachments")}
         </h2>
         <FieldPhotoPicker uploader={uploader} online={online} onUploaded={reload} />
@@ -377,7 +379,7 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
 
       {/* --- Эзоҳҳо ---------------------------------------------------------- */}
       <article style={fieldCardStyle}>
-        <h2 style={{ margin: "0 0 10px", fontSize: 16, fontWeight: 700 }}>
+        <h2 style={{ ...fieldSectionTitleStyle, marginBottom: 10 }}>
           {t("field.tasks.detail.comments")}
         </h2>
 
@@ -406,7 +408,8 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
               if (done) setCommentDraft("");
             }}
           >
-            {t("field.tasks.detail.commentSend")}
+            <IconSend size={18} />
+            <span>{t("field.tasks.detail.commentSend")}</span>
           </button>
         </div>
 
@@ -417,11 +420,11 @@ export function FieldTaskDetailView({ taskId }: FieldTaskDetailViewProps) {
         ) : (
           <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
             {comments.map((comment) => (
-              <li key={comment.id} style={{ display: "grid", gap: 2 }}>
-                <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+              <li key={comment.id} className="bhfl-divider" style={{ display: "grid", gap: 2 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: fieldColors.textMuted }}>
                   {comment.author_name}
                 </span>
-                <span style={{ fontSize: 14 }}>{comment.body}</span>
+                <span style={{ fontSize: 14, overflowWrap: "anywhere" }}>{comment.body}</span>
               </li>
             ))}
           </ul>
@@ -477,8 +480,8 @@ function TaskTransitions({
   return (
     <div style={{ display: "grid", gap: 10 }}>
       {needsReason ? (
-        <label style={{ display: "grid", gap: 4, fontSize: 13, color: fieldColors.textMuted }}>
-          {t("field.tasks.detail.reason")}
+        <label style={{ display: "grid", gap: 6 }}>
+          <span className="bhfl-label" style={{ marginBottom: 0 }}>{t("field.tasks.detail.reason")}</span>
           <input
             className="bhfl-input"
             data-testid="field-task-reason"
@@ -516,52 +519,75 @@ interface OutboxStripProps {
   onDiscard: (id: string) => void;
 }
 
-/** Ҳолати навбат барои ҲАМИН вазифа — ростқавлона, бе «сабт шуд»-и дурӯғ. */
+/**
+ * Ҳолати навбат барои ҲАМИН вазифа — ростқавлона, бе «сабт шуд»-и дурӯғ.
+ *
+ * «Дар навбат» плейти кабуд бо соат аст, на сабзи «сабт шуд»: сатр ҳанӯз ба
+ * сервер нарасидааст. Ҳар сатри афтода ду тугмаи ВОҚЕИИ 48px дорад — дар
+ * дасткаш истиноди матнии 13px ҳадафи номумкин буд.
+ */
 function OutboxStrip({ pending, failures, onRetry, onDiscard }: OutboxStripProps) {
   const { t } = useLocale();
   return (
     <div
       data-testid="field-task-outbox"
       style={{
-        border: `1px solid ${fieldColors.border}`,
-        borderRadius: 12,
+        ...fieldCardStyle,
         padding: 12,
         marginBottom: 12,
         display: "grid",
-        gap: 8,
+        gap: 10,
       }}
     >
       {pending.length > 0 ? (
-        <p style={{ margin: 0, fontSize: 14 }}>
-          <FieldBadge tone="info" label={t("field.common.outbox.pending")} />{" "}
-          <span data-testid="field-task-outbox-pending">{pending.length}</span>
+        <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+          <FieldBadge
+            tone="info"
+            icon={<IconClock size={14} />}
+            label={t("field.common.outbox.pending")}
+          />
+          <strong
+            data-testid="field-task-outbox-pending"
+            style={{ fontVariantNumeric: "tabular-nums" }}
+          >
+            {pending.length}
+          </strong>
         </p>
       ) : null}
 
       {failures.map((entry) => (
-        <p
+        <div
           key={entry.id}
-          style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}
+          className="bhfl-divider"
+          style={{ display: "grid", gap: 8, fontSize: 13 }}
         >
-          <FieldBadge tone="danger" label={t("field.common.outbox.failed")} />
-          <span style={{ flex: "1 1 auto" }}>{entry.error?.message ?? ""}</span>
-          <button
-            type="button"
-            className="bhfl-touch"
-            style={{ fontSize: 13, fontWeight: 600, color: fieldColors.accent }}
-            onClick={() => onRetry(entry.id)}
-          >
-            {t("field.common.outbox.retry")}
-          </button>
-          <button
-            type="button"
-            className="bhfl-touch"
-            style={{ fontSize: 13, fontWeight: 600 }}
-            onClick={() => onDiscard(entry.id)}
-          >
-            {t("field.common.outbox.discard")}
-          </button>
-        </p>
+          <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <FieldBadge
+              tone="danger"
+              icon={<IconWarning size={14} />}
+              label={t("field.common.outbox.failed")}
+            />
+            <span style={{ flex: "1 1 160px", minWidth: 0, overflowWrap: "anywhere" }}>
+              {entry.error?.message ?? ""}
+            </span>
+          </p>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="bhfl-btn bhfl-btn-inline"
+              onClick={() => onRetry(entry.id)}
+            >
+              {t("field.common.outbox.retry")}
+            </button>
+            <button
+              type="button"
+              className="bhfl-btn bhfl-btn-inline"
+              onClick={() => onDiscard(entry.id)}
+            >
+              {t("field.common.outbox.discard")}
+            </button>
+          </div>
+        </div>
       ))}
     </div>
   );

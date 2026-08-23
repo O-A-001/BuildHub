@@ -278,34 +278,18 @@ function InspectionCreateContent() {
         <div className="bhq-actions">
           <button
             type="submit"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="primary"
+            data-size="lg"
             disabled={disabled || project === "" || form.title.trim() === ""}
-            style={{
-              padding: "10px 20px",
-              borderRadius: 8,
-              border: "none",
-              background: constructionColors.accent,
-              color: "#fff",
-              fontWeight: 700,
-              cursor: "pointer",
-              minHeight: 44,
-            }}
           >
             {disabled ? t("construction.common.saving") : t("construction.common.create")}
           </button>
           <Link
             href={qualityRoutes.inspections}
-            className="bhc-focusable"
-            style={{
-              padding: "10px 20px",
-              borderRadius: 8,
-              border: `1px solid ${constructionColors.borderStrong}`,
-              textDecoration: "none",
-              color: constructionColors.text,
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: 44,
-            }}
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="lg"
           >
             {t("construction.common.cancel")}
           </Link>

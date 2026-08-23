@@ -59,7 +59,7 @@ export function ContractorListView() {
       key: "code",
       header: t("workforce.common.field.code"),
       render: (row) => (
-        <Link href={workforcePeopleRoutes.contractor(row.id)} className="bhw-focusable">
+        <Link href={workforcePeopleRoutes.contractor(row.id)} className="bhwf-focusable">
           {row.code}
         </Link>
       ),
@@ -268,17 +268,13 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
                 <button
                   key={spec.action}
                   type="button"
-                  className="bhw-focusable"
+                  className="bh-btn"
+                  data-variant={spec.danger === true ? "danger" : "secondary"}
                   onClick={() => {
                     transition.reset();
                     setReason("");
                     setPendingAction(spec);
                   }}
-                  style={
-                    spec.danger === true
-                      ? { borderColor: "#b91c1c", color: "#b91c1c" }
-                      : undefined
-                  }
                 >
                   {t(spec.labelKey)}
                 </button>
@@ -287,7 +283,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
       />
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <div className="bhw-grid-3">
+        <div className="bhwf-grid-3">
           <div className="stack" style={{ gap: 2 }}>
             <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
               {t("workforce.contractors.specialization")}
@@ -346,7 +342,7 @@ export function ContractorDetailView({ contractorId }: { contractorId: string })
                 key: "worker",
                 header: t("workforce.common.field.worker"),
                 render: (row) => (
-                  <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhw-focusable">
+                  <Link href={workforcePeopleRoutes.worker(row.worker)} className="bhwf-focusable">
                     {row.worker_display === "" ? row.worker.slice(0, 8) : row.worker_display}
                   </Link>
                 ),

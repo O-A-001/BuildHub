@@ -22,6 +22,7 @@ import type {
   ChangeOrderLineNestedBody,
   ChangeType,
 } from "@buildhub/types/src/finance";
+import { IconAdd, IconClose } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   FINANCE_NAMESPACES,
@@ -266,7 +267,7 @@ function ChangeOrderCreateContent() {
       {/* --- сатрҳо --- */}
       <section className="stack" style={{ gap: 12, ...panelStyle }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.changeOrderLines.title")}</h2>
+          <h2 style={{ margin: 0 }}>{t("finance.changeOrderLines.title")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {t("finance.changeOrderLines.negativeRateHint")}
           </p>
@@ -365,10 +366,13 @@ function ChangeOrderCreateContent() {
 
             <button
               type="button"
-              className="bhfi-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               disabled={lines.length <= 1}
               onClick={() => setLines((current) => current.filter((_line, i) => i !== index))}
             >
+              <IconClose size={14} />
               {t("common.remove")}
             </button>
           </div>
@@ -376,9 +380,12 @@ function ChangeOrderCreateContent() {
 
         <button
           type="button"
-          className="bhfi-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           onClick={() => setLines((current) => [...current, EMPTY_LINE])}
         >
+          <IconAdd size={16} />
           {t("common.add")}
         </button>
       </section>
@@ -393,7 +400,7 @@ function ChangeOrderCreateContent() {
       ) : null}
 
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="bhfi-focusable" disabled={!canSubmit} onClick={submit}>
+        <button type="button" className="bh-btn" data-variant="primary" disabled={!canSubmit} onClick={submit}>
           {create.loading ? t("finance.common.saving") : t("finance.common.action.create")}
         </button>
         <Link className="bhfi-focusable" href={financeRoutes.changeOrders}>

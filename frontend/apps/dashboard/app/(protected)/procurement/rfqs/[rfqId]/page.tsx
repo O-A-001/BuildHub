@@ -19,6 +19,7 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementTable,
   ProcurementVersionConflictDialog,
@@ -26,8 +27,6 @@ import {
   dateText,
   isForbiddenError,
   isNotFoundError,
-  panelStyle,
-  procurementColors,
   materialLabel,
   nameResolver,
   procurementRoutes,
@@ -105,15 +104,10 @@ function RfqActions({
               <button
                 key={spec.action}
                 type="button"
-                className="bhp-focusable"
+                className="bh-btn bhp-focusable"
                 disabled={issue.loading}
                 onClick={() => void issue.mutate()}
-                style={{
-                  background: procurementColors.accent,
-                  borderColor: procurementColors.accent,
-                  color: "#fff",
-                  fontWeight: 600,
-                }}
+                data-variant="primary"
               >
                 {issue.loading ? t("procurement.common.saving") : t(spec.labelKey)}
               </button>
@@ -139,8 +133,8 @@ function RfqActions({
             <Link
               key={spec.action}
               href={procurementRoutes.comparison(rfq.id)}
-              className="bhp-focusable"
-              style={{ fontWeight: 600 }}
+              className="bh-btn bhp-focusable"
+              data-variant="secondary"
             >
               {t(spec.labelKey)}
             </Link>
@@ -356,18 +350,16 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
         </Link>
       </div>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.common.lines")}</h2>
+      <ProcurementSection title={t("procurement.common.lines")}>
         <ProcurementTable
           caption={t("procurement.common.lines")}
           columns={lineColumns}
           rows={rfq.lines}
           rowKey={(row) => row.id}
         />
-      </section>
+      </ProcurementSection>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.rfq.field.suppliers")}</h2>
+      <ProcurementSection title={t("procurement.rfq.field.suppliers")}>
         {rfq.suppliers.length === 0 ? (
           <ProcurementEmptyState compact title={t("procurement.common.emptyTitle")} hint="" />
         ) : (
@@ -378,10 +370,9 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
             rowKey={(row) => row.id}
           />
         )}
-      </section>
+      </ProcurementSection>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.quotations.title")}</h2>
+      <ProcurementSection title={t("procurement.quotations.title")}>
         {quotations.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(quotations.data?.results ?? []).length === 0 && !quotations.loading ? (
           <ProcurementEmptyState
@@ -411,7 +402,7 @@ function RfqDetailContent({ rfqId }: { rfqId: string }) {
             ))}
           </ul>
         )}
-      </section>
+      </ProcurementSection>
     </div>
   );
 }

@@ -92,6 +92,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import {
+  IconChecklist,
+  IconClock,
+  IconHome,
+  IconMore,
+  IconNotifications,
+  type BhIconProps,
+} from "@buildhub/ui";
 
 import { useLocale } from "../../../locale";
 import {
@@ -179,21 +187,15 @@ export function FieldShell({ children }: FieldShellProps) {
           title={t("field.shell.updateReady")}
           message={t("field.shell.updateHint")}
           action={
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button
                 type="button"
-                className="bhfl-btn bhfl-btn-primary"
-                style={{ width: "auto" }}
+                className="bhfl-btn bhfl-btn-primary bhfl-btn-inline"
                 onClick={applyUpdate}
               >
                 {t("field.shell.updateAction")}
               </button>
-              <button
-                type="button"
-                className="bhfl-btn"
-                style={{ width: "auto" }}
-                onClick={dismissUpdate}
-              >
+              <button type="button" className="bhfl-btn bhfl-btn-inline" onClick={dismissUpdate}>
                 {t("field.shell.updateDismiss")}
               </button>
             </div>
@@ -282,14 +284,32 @@ interface FieldNavLinkProps {
 }
 
 /**
- * Як банди навори поёнӣ.
+ * Икони банд аз рӯи суроға.
+ *
+ * Харита ИН ҶО аст, на дар реестри `navigation.ts`: реестр қарордоди роҳу
+ * иҷозат аст ва тести навигатсия онро сатр ба сатр месанҷад; икон танҳо
+ * намоиш аст. Суроғаи ношинос иконе намегирад — банд бе икон ҳамоно тамға
+ * дорад ва кор мекунад.
+ */
+const NAV_ICONS: Readonly<Record<string, (props: BhIconProps) => JSX.Element>> = {
+  [fieldRoutes.today]: IconHome,
+  [fieldRoutes.tasks]: IconChecklist,
+  [fieldRoutes.attendance]: IconClock,
+  [fieldRoutes.notifications]: IconNotifications,
+  [fieldRoutes.more]: IconMore,
+};
+
+/**
+ * Як банди навори поёнӣ: нишонаи шаклӣ + икон + тамға.
  *
  * `aria-current="page"` ҳам маънои дастрасӣ ва ҳам ҳадафи услуб аст: варақаи
  * `bhfl-` маҳз аз рӯи ҳамин атрибут рангу нишонаро мегузорад. Синфи ҷудои
  * `is-active` нусхаи дуюми ҳамон ҳақиқат мешуд ва рӯзе аз он ҷудо мегашт.
+ * Икон `aria-hidden` аст — номи банд аз тамға меояд (§28).
  */
 function FieldNavLink({ item, pathname, label }: FieldNavLinkProps) {
   const active = isFieldNavItemActive(item, pathname);
+  const Icon = NAV_ICONS[item.href];
   return (
     <Link
       href={item.href}
@@ -298,6 +318,7 @@ function FieldNavLink({ item, pathname, label }: FieldNavLinkProps) {
       data-testid={`field-nav-${item.href}`}
     >
       <span className="bhfl-nav-mark" aria-hidden="true" />
+      {Icon === undefined ? null : <Icon size={22} strokeWidth={active ? 2 : 1.75} />}
       <span>{label}</span>
     </Link>
   );

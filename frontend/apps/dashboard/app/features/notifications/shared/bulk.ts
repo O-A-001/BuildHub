@@ -18,7 +18,7 @@
 // ва қиматҳои иҷозатдодашудаи `roles`/`link_statuses` низ (ниг.
 // `_validated_choice_list`). Ин ҷо танҳо ҳисоби ҳолати саҳифа ва матн аст.
 
-import { useEffect } from "react";
+import { bhColors, bhRadius, useInjectedStyles } from "@buildhub/ui";
 import type { MessageBulkScope } from "@buildhub/types";
 import { MESSAGE_BULK_SCOPE_FIELDS } from "@buildhub/types";
 import type { NotificationTone } from "./styles";
@@ -166,22 +166,25 @@ export function announcementSendGate(input: AnnouncementSendInput): Announcement
 export const ANNOUNCEMENT_STYLE_ELEMENT_ID = "notifications-bulk-styles";
 
 /**
- * CSS-и саҳифаи партия — танҳо он чизе, ки бо `style`-и inline имконнопазир
- * аст (grid-и худтанзим ва media query).
+ * CSS-и саҳифаи партия — grid-ҳо, кортҳои рақам бо тасмаи чап, қадамҳои устод
+ * (рақами қадам аз `counter`, қадами ҷорӣ бо аксент) — ҳама бо токенҳо.
+ * Қадами ҷорӣ илова бар ранг `aria-current="step"` ва рақам дорад (§28).
  */
 export const ANNOUNCEMENT_CSS = `
 .bhbu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.bhbu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.bhbu-stat { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; background: #fff; }
-.bhbu-stat[data-emphasis="1"] { border-color: #2563eb; background: #eff6ff; }
-.bhbu-stat-value { display: block; font-size: 22px; font-weight: 700; line-height: 28px; }
-.bhbu-stat-label { display: block; font-size: 12px; color: #64748b; }
+.bhbu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.bhbu-stat { display: grid; gap: 4px; border: 1px solid ${bhColors.border}; border-left: 3px solid ${bhColors.borderStrong}; border-radius: ${bhRadius.lg}px; padding: 12px 14px; background: ${bhColors.surface}; min-width: 0; }
+.bhbu-stat[data-emphasis="1"] { border-left-color: ${bhColors.accent}; }
+.bhbu-stat-value { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: ${bhColors.text}; font-variant-numeric: tabular-nums; }
+.bhbu-stat-label { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: ${bhColors.textMuted}; overflow-wrap: anywhere; }
 .bhbu-choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.bhbu-choice { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.bhbu-steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.bhbu-step { font-size: 12px; font-weight: 600; color: #64748b; padding: 2px 10px; border-radius: 999px; border: 1px solid #e5e7eb; }
-.bhbu-step[aria-current="step"] { color: #1e40af; border-color: #bfdbfe; background: #dbeafe; }
-.bhbu-focusable:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.bhbu-choice { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.md}px; background: ${bhColors.surface}; cursor: pointer; }
+.bhbu-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; counter-reset: bhbu-step; }
+.bhbu-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: ${bhColors.textMuted}; padding: 3px 10px 3px 6px; border-radius: ${bhRadius.sm}px; border: 1px solid ${bhColors.border}; background: ${bhColors.surface}; counter-increment: bhbu-step; }
+.bhbu-step::before { content: counter(bhbu-step); display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: ${bhColors.surfaceSunken}; color: ${bhColors.textStrong}; font-size: 11px; }
+.bhbu-step[aria-current="step"] { color: ${bhColors.accentText}; border-color: ${bhColors.accent}; background: ${bhColors.accentSoft}; }
+.bhbu-step[aria-current="step"]::before { background: ${bhColors.accent}; color: ${bhColors.accentForeground}; }
+.bhbu-focusable:focus-visible { outline: 2px solid ${bhColors.focus}; outline-offset: 2px; }
 @media (max-width: 640px) {
   .bhbu-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
@@ -189,12 +192,5 @@ export const ANNOUNCEMENT_CSS = `
 
 /** Варақаи саҳифаро ЯК маротиба ба `document.head` ворид мекунад. */
 export function useAnnouncementStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(ANNOUNCEMENT_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = ANNOUNCEMENT_STYLE_ELEMENT_ID;
-    element.textContent = ANNOUNCEMENT_CSS;
-    document.head.appendChild(element);
-  }, []);
+  useInjectedStyles(ANNOUNCEMENT_STYLE_ELEMENT_ID, ANNOUNCEMENT_CSS);
 }

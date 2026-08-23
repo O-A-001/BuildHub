@@ -20,6 +20,7 @@ import { useLocale } from "../../../../locale";
 import {
   ConstructionEmptyState,
   ConstructionStatusBadge,
+  CONSTRUCTION_TONES,
   constructionColors,
   srOnly,
   useConstructionSharedStyles,
@@ -61,27 +62,17 @@ const RISK_TONE: Readonly<Record<TimelineRisk, "danger" | "warning" | "success" 
   unknown: "muted",
 };
 
+/** Ранги хат — пешрафти солим норинҷии аксент аст; хатар аз оҳангҳо меояд. */
 const BAR_COLOR: Readonly<Record<TimelineRisk, string>> = {
-  overdue: "#dc2626",
-  at_risk: "#f59e0b",
-  on_track: "#2563eb",
-  unknown: "#94a3b8",
-};
-
-const cellStyle: CSSProperties = {
-  padding: "8px 10px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-};
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
+  overdue: CONSTRUCTION_TONES.danger.dot,
+  at_risk: CONSTRUCTION_TONES.warning.dot,
+  on_track: constructionColors.accent,
+  unknown: constructionColors.textSubtle,
 };
 
 function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <td style={cellStyle}>
+    <td>
       <span className="bhc-cell-label">{label}</span>
       <span style={{ minWidth: 0 }}>{children}</span>
     </td>
@@ -233,8 +224,8 @@ export function ScheduleTimeline({
                     position: "relative",
                     flex: "1 1 auto",
                     height: 26,
-                    background: constructionColors.surfaceMuted,
-                    borderRadius: 6,
+                    background: constructionColors.surfaceSunken,
+                    borderRadius: 4,
                   }}
                 >
                   {base === null ? null : (
@@ -245,8 +236,8 @@ export function ScheduleTimeline({
                         width: `${base.widthPercent}%`,
                         top: 2,
                         height: 6,
-                        borderRadius: 3,
-                        background: "#cbd5e1",
+                        borderRadius: 2,
+                        background: constructionColors.borderStrong,
                       }}
                     />
                   )}
@@ -259,9 +250,9 @@ export function ScheduleTimeline({
                         width: `${planned.widthPercent}%`,
                         top: base === null ? 6 : 10,
                         height: 10,
-                        borderRadius: 5,
+                        borderRadius: 2,
                         background: BAR_COLOR[row.risk],
-                        opacity: 0.55,
+                        opacity: 0.4,
                       }}
                     />
                   )}
@@ -274,7 +265,7 @@ export function ScheduleTimeline({
                         width: `${actual.widthPercent}%`,
                         bottom: 3,
                         height: 6,
-                        borderRadius: 3,
+                        borderRadius: 2,
                         background: BAR_COLOR[row.risk],
                       }}
                     />
@@ -298,8 +289,8 @@ export function ScheduleTimeline({
                         left: `${todayPercent}%`,
                         top: 0,
                         bottom: 0,
-                        width: 1,
-                        background: constructionColors.accent,
+                        width: 2,
+                        background: constructionColors.primary,
                       }}
                     />
                   )}
@@ -310,7 +301,9 @@ export function ScheduleTimeline({
                     {canPlan ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="secondary"
+                        data-size="sm"
                         disabled={busy}
                         onClick={() => onEdit(row)}
                       >
@@ -320,7 +313,9 @@ export function ScheduleTimeline({
                     {canArchive ? (
                       <button
                         type="button"
-                        className="bhc-focusable"
+                        className="bh-btn"
+                        data-variant="ghost"
+                        data-size="sm"
                         disabled={busy}
                         onClick={() => onDelete(row)}
                       >
@@ -345,50 +340,50 @@ export function ScheduleTimeline({
       <table className="bhc-table" aria-label={t("construction.schedule.entry.title")}>
         <thead>
           <tr>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.nodeCode")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.nodeName")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.plannedStart")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.plannedEnd")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.actualStart")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.actualEnd")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.deadline")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.entry.field.durationDays")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.analytics.criticalPath.field.totalFloat")}
             </th>
             {baselineActive ? (
               <>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.analytics.baseline.row.baselineStart")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.analytics.baseline.row.baselineEnd")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.analytics.baseline.row.finishVariance")}
                 </th>
               </>
             ) : null}
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.schedule.risk.label")}
             </th>
-            <th scope="col" style={headStyle}>
+            <th scope="col">
               {t("construction.common.actions")}
             </th>
           </tr>
@@ -433,13 +428,15 @@ export function ScheduleTimeline({
                 </>
               ) : null}
               <Cell label={t("construction.schedule.risk.label")}>{riskBadge(row)}</Cell>
-              <td style={cellStyle}>
+              <td>
                 <span className="bhc-cell-label">{t("construction.common.actions")}</span>
                 <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {canPlan ? (
                     <button
                       type="button"
-                      className="bhc-focusable"
+                      className="bh-btn"
+                      data-variant="secondary"
+                      data-size="sm"
                       disabled={busy}
                       onClick={() => onEdit(row)}
                     >
@@ -449,7 +446,9 @@ export function ScheduleTimeline({
                   {canArchive ? (
                     <button
                       type="button"
-                      className="bhc-focusable"
+                      className="bh-btn"
+                      data-variant="ghost"
+                      data-size="sm"
                       disabled={busy}
                       onClick={() => onDelete(row)}
                     >

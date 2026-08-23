@@ -19,26 +19,24 @@ import {
   type UUID,
 } from "@buildhub/types";
 
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconAdd,
+  IconDown,
+  IconInbox,
+  IconLock,
+  IconUp,
+  PageHeader,
+  Panel,
+  bhColors,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 
-const panel: React.CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-  padding: 18,
-};
-const field: React.CSSProperties = {
-  display: "grid",
-  gap: 5,
-  marginBottom: 12,
-};
-const input: React.CSSProperties = {
-  width: "100%",
-  minHeight: 40,
-  border: "1px solid #cbd5e1",
-  borderRadius: 8,
-  padding: "8px 10px",
-};
+const panel: React.CSSProperties = cmsPanel;
+const field: React.CSSProperties = { display: "grid", gap: 6, marginBottom: 12, minWidth: 0 };
 
 const DEFAULT_LAYOUT: Record<LandingSectionType, string> = {
   hero: "text-left-image-right",
@@ -213,6 +211,7 @@ function selectorKind(
 }
 
 export function HomepageCmsPage() {
+  usePublicSiteStyles();
   const { t, locale } = useLocale();
   const { client, hasPermission } = useAuth();
   const canView = hasPermission("public_site.view");
@@ -530,105 +529,107 @@ export function HomepageCmsPage() {
     }
   };
 
+  const renderLink = (href: string, children: React.ReactNode, className?: string) => (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
+
   if (!canView)
     return (
-      <section style={panel}>
-        <h1>{t("landingCms.title")}</h1>
-        <p>{t("landingCms.denied")}</p>
-      </section>
+      <div className="stack">
+        <PageHeader title={t("landingCms.title")} />
+        <Panel>
+          <EmptyState icon={<IconLock size={22} />} title={t("landingCms.denied")} />
+        </Panel>
+      </div>
     );
-  if (loading) return <p>{t("landingCms.loading")}</p>;
-  if (!page) return <p role="alert">{error ?? t("landingCms.loadFailed")}</p>;
+  if (loading)
+    return (
+      <p role="status" className="muted">
+        {t("landingCms.loading")}
+      </p>
+    );
+  if (!page)
+    return (
+      <p role="alert" className="bhcms-note" data-kind="danger">
+        {error ?? t("landingCms.loadFailed")}
+      </p>
+    );
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <header
-        style={{
-          ...panel,
-          display: "flex",
-          gap: 16,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <div>
-          <Link href="/settings/website">← {t("landingCms.back")}</Link>
-          <h1 style={{ marginBottom: 4 }}>{t("landingCms.title")}</h1>
-          <p style={{ margin: 0 }}>{t("landingCms.hint")}</p>
-        </div>
-        <div
-          style={{
-            marginLeft: "auto",
-            display: "flex",
-            gap: 8,
-            flexWrap: "wrap",
-          }}
-        >
-          {canPreview ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void preview()}
-            >
-              {t("landingCms.preview")}
-            </button>
-          ) : null}
-          {canPublish ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void publish()}
-            >
-              {t(
-                page.status === "published"
-                  ? "landingCms.unpublish"
-                  : "landingCms.publish",
-              )}
-            </button>
-          ) : null}
-        </div>
-        <div
-          style={{ width: "100%", display: "flex", gap: 18, flexWrap: "wrap" }}
-        >
-          <span>
-            {t("landingCms.status")}:{" "}
-            <strong>{t(`landingCms.status.${page.status}`)}</strong>
-          </span>
-          {page.published_at ? (
+    <div style={{ display: "grid", gap: 16 }}>
+      <PageHeader
+        title={t("landingCms.title")}
+        subtitle={t("landingCms.hint")}
+        backHref="/settings/website"
+        backLabel={t("landingCms.back")}
+        renderLink={renderLink}
+        badges={
+          <Badge tone={page.status === "published" ? "success" : "neutral"} withDot>
+            {t(`landingCms.status.${page.status}`)}
+          </Badge>
+        }
+        actions={
+          <>
+            {canPreview ? (
+              <Button variant="secondary" disabled={busy} onClick={() => void preview()}>
+                {t("landingCms.preview")}
+              </Button>
+            ) : null}
+            {canPublish ? (
+              <Button
+                variant={page.status === "published" ? "secondary" : "primary"}
+                disabled={busy}
+                onClick={() => void publish()}
+              >
+                {t(
+                  page.status === "published"
+                    ? "landingCms.unpublish"
+                    : "landingCms.publish",
+                )}
+              </Button>
+            ) : null}
+          </>
+        }
+        meta={
+          page.published_at ? (
             <span>
               {t("landingCms.lastPublished")}:{" "}
               {new Intl.DateTimeFormat(locale).format(
                 new Date(page.published_at),
               )}
             </span>
-          ) : null}
-        </div>
-      </header>
+          ) : undefined
+        }
+      />
 
       {error ? (
-        <p role="alert" style={{ color: "#b91c1c", ...panel }}>
+        <p role="alert" className="bhcms-note" data-kind="danger" style={{ fontWeight: 600 }}>
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" style={{ color: "#166534", ...panel }}>
+        <p role="status" className="bhcms-note" data-kind="success" style={{ fontWeight: 600 }}>
           {notice}
         </p>
       ) : null}
 
       {canManage && pageEditor && currentPageTranslation ? (
         <section style={panel} aria-labelledby="homepage-seo-heading">
-          <h2 id="homepage-seo-heading">{t("landingCms.pageSeo")}</h2>
+          <h2 id="homepage-seo-heading" className="bhcms-section-title">{t("landingCms.pageSeo")}</h2>
           <div
             role="tablist"
             aria-label={t("landingCms.locale")}
-            style={{ display: "flex", gap: 6, margin: "12px 0" }}
+            className="bhcms-tabs"
+            style={{ margin: "12px 0" }}
           >
             {PUBLIC_SITE_LOCALES.map((code) => (
               <button
                 key={code}
                 type="button"
                 role="tab"
+                className="bhcms-tab"
                 aria-selected={pageLocale === code}
                 onClick={() => setPageLocale(code)}
               >
@@ -643,20 +644,18 @@ export function HomepageCmsPage() {
               gap: 12,
             }}
           >
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.sectionTitle")}</span>
               <input
-                style={input}
                 value={currentPageTranslation.title ?? ""}
                 onChange={(event) =>
                   mutatePageTranslation({ title: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.seoTitle")}</span>
               <input
-                style={input}
                 value={currentPageTranslation.seo_title ?? ""}
                 onChange={(event) =>
                   mutatePageTranslation({ seo_title: event.target.value })
@@ -664,17 +663,17 @@ export function HomepageCmsPage() {
               />
             </label>
           </div>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("landingCms.seoDescription")}</span>
             <textarea
-              style={{ ...input, minHeight: 90 }}
+              style={{ minHeight: 90 }}
               value={currentPageTranslation.seo_description ?? ""}
               onChange={(event) =>
                 mutatePageTranslation({ seo_description: event.target.value })
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("landingCms.ogImage")}</span>
             <input
               type="file"
@@ -687,50 +686,31 @@ export function HomepageCmsPage() {
             />
             {pageEditor.ogImage ? <small>{pageEditor.ogImage}</small> : null}
           </label>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={busy || uploading}
             onClick={() => void savePage()}
           >
             {t("landingCms.save")}
-          </button>
+          </Button>
         </section>
       ) : null}
 
       <section style={panel} aria-label={t("landingCms.title")}>
         {sortedSections.length === 0 ? (
-          <p>{t("landingCms.empty")}</p>
+          <EmptyState icon={<IconInbox size={22} />} title={t("landingCms.empty")} compact />
         ) : (
-          <ol
-            style={{
-              listStyle: "none",
-              padding: 0,
-              margin: 0,
-              display: "grid",
-              gap: 10,
-            }}
-          >
+          <ol className="bhcms-list">
             {sortedSections.map((section, index) => (
-              <li
-                key={section.id}
-                style={{
-                  border: "1px solid #e2e8f0",
-                  borderRadius: 10,
-                  padding: 14,
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <span aria-hidden="true" style={{ fontWeight: 800 }}>
+              <li key={section.id} className="bhcms-item">
+                <span className="bhcms-item-index" aria-hidden="true">
                   {index + 1}
                 </span>
                 <div style={{ minWidth: 190, flex: 1 }}>
                   <strong>
                     {t(`landingCms.type.${section.section_type}`)}
                   </strong>
-                  <div style={{ fontSize: 13, opacity: 0.7 }}>
+                  <div style={{ fontSize: 13, color: bhColors.textMuted }}>
                     {t(`landingCms.status.${section.status}`)} ·{" "}
                     {section.is_enabled ? t("landingCms.enable") : "—"}
                   </div>
@@ -753,39 +733,36 @@ export function HomepageCmsPage() {
                               ? "landingCms.complete"
                               : "landingCms.missing",
                           )}
-                          style={{
-                            fontSize: 11,
-                            padding: "2px 5px",
-                            borderRadius: 999,
-                            background: complete ? "#dcfce7" : "#fee2e2",
-                          }}
                         >
-                          {code.toUpperCase()}
+                          <Badge tone={complete ? "success" : "danger"}>{code.toUpperCase()}</Badge>
                         </span>
                       );
                     })}
                   </div>
                 </div>
                 {canManage ? (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
+                  <div className="bhcms-toolbar">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon={<IconUp size={16} />}
                       disabled={busy || index === 0}
                       aria-label={`${t("landingCms.moveUp")}: ${index + 1}`}
                       onClick={() => void reorder(index, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      iconOnly
+                      icon={<IconDown size={16} />}
                       disabled={busy || index === sortedSections.length - 1}
                       aria-label={`${t("landingCms.moveDown")}: ${index + 1}`}
                       onClick={() => void reorder(index, 1)}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={busy}
                       onClick={() => {
                         setEditor(editorFrom(section));
@@ -794,21 +771,24 @@ export function HomepageCmsPage() {
                       }}
                     >
                       {t("landingCms.edit")}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       disabled={busy}
                       onClick={() => void duplicate(section.id)}
                     >
                       {t("landingCms.duplicate")}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      style={{ color: bhColors.danger }}
                       disabled={busy}
                       onClick={() => void remove(section.id)}
                     >
                       {t("landingCms.delete")}
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </li>
@@ -816,17 +796,19 @@ export function HomepageCmsPage() {
           </ol>
         )}
         {canManage ? (
-          <button
-            type="button"
-            style={{ marginTop: 16 }}
-            onClick={() => {
-              setEditor(newEditor());
-              setEditorLocale(site?.default_locale ?? "tg");
-              setDirty(false);
-            }}
-          >
-            {t("landingCms.add")}
-          </button>
+          <div style={{ marginTop: 16 }}>
+            <Button
+              variant="secondary"
+              icon={<IconAdd size={16} />}
+              onClick={() => {
+                setEditor(newEditor());
+                setEditorLocale(site?.default_locale ?? "tg");
+                setDirty(false);
+              }}
+            >
+              {t("landingCms.add")}
+            </Button>
+          </div>
         ) : null}
       </section>
 
@@ -835,7 +817,9 @@ export function HomepageCmsPage() {
           style={panel}
           aria-label={editor.id ? t("landingCms.edit") : t("landingCms.add")}
         >
-          <h2>{editor.id ? t("landingCms.edit") : t("landingCms.add")}</h2>
+          <h2 className="bhcms-section-title" style={{ marginBottom: 14 }}>
+            {editor.id ? t("landingCms.edit") : t("landingCms.add")}
+          </h2>
           <div
             style={{
               display: "grid",
@@ -843,10 +827,9 @@ export function HomepageCmsPage() {
               gap: 14,
             }}
           >
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.type")}</span>
               <select
-                style={input}
                 value={editor.sectionType}
                 disabled={Boolean(editor.id)}
                 onChange={(event) => {
@@ -872,10 +855,9 @@ export function HomepageCmsPage() {
                 ))}
               </select>
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.layout")}</span>
               <select
-                style={input}
                 value={editor.layout}
                 onChange={(event) => {
                   setEditor({ ...editor, layout: event.target.value });
@@ -889,10 +871,9 @@ export function HomepageCmsPage() {
                 ))}
               </select>
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.background")}</span>
               <select
-                style={input}
                 value={editor.background}
                 onChange={(event) => {
                   setEditor({ ...editor, background: event.target.value });
@@ -906,10 +887,9 @@ export function HomepageCmsPage() {
                 ))}
               </select>
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.anchor")}</span>
               <input
-                style={input}
                 value={editor.anchor}
                 onChange={(event) => {
                   setEditor({ ...editor, anchor: event.target.value });
@@ -917,7 +897,7 @@ export function HomepageCmsPage() {
                 }}
               />
             </label>
-            <label style={{ ...field, alignContent: "center" }}>
+            <label className="bhcms-check" style={{ marginBottom: 12 }}>
               <span>
                 <input
                   type="checkbox"
@@ -932,7 +912,7 @@ export function HomepageCmsPage() {
             </label>
           </div>
 
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("landingCms.image")}</span>
             <input
               type="file"
@@ -946,26 +926,27 @@ export function HomepageCmsPage() {
             {editor.image ? (
               <span>
                 <small>{editor.image}</small>{" "}
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setEditor({ ...editor, image: "" });
                     setDirty(true);
                   }}
                 >
                   {t("landingCms.delete")}
-                </button>
+                </Button>
               </span>
             ) : null}
           </label>
 
           {selectorKind(editor.sectionType) ? (
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.selectedItems")}</span>
               <select
                 multiple
                 size={Math.min(8, Math.max(3, featuredOptions.length))}
-                style={{ ...input, minHeight: 110 }}
+                style={{ minHeight: 110 }}
                 value={editor.selectedIds}
                 onChange={(event) => {
                   setEditor({
@@ -991,13 +972,15 @@ export function HomepageCmsPage() {
           <div
             role="tablist"
             aria-label={t("landingCms.locale")}
-            style={{ display: "flex", gap: 6, margin: "12px 0" }}
+            className="bhcms-tabs"
+            style={{ margin: "12px 0" }}
           >
             {PUBLIC_SITE_LOCALES.map((code) => (
               <button
                 key={code}
                 type="button"
                 role="tab"
+                className="bhcms-tab"
                 aria-selected={editorLocale === code}
                 onClick={() => setEditorLocale(code)}
               >
@@ -1012,60 +995,54 @@ export function HomepageCmsPage() {
               gap: 12,
             }}
           >
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.eyebrow")}</span>
               <input
-                style={input}
                 value={currentTranslation.eyebrow ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ eyebrow: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.sectionTitle")}</span>
               <input
-                style={input}
                 value={currentTranslation.title ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ title: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.subtitle")}</span>
               <input
-                style={input}
                 value={currentTranslation.subtitle ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ subtitle: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.imageAlt")}</span>
               <input
-                style={input}
                 value={currentTranslation.image_alt ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ image_alt: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.primaryCta")}</span>
               <input
-                style={input}
                 value={currentTranslation.primary_cta_label ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ primary_cta_label: event.target.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.secondaryCta")}</span>
               <input
-                style={input}
                 value={currentTranslation.secondary_cta_label ?? ""}
                 onChange={(event) =>
                   mutateTranslation({ secondary_cta_label: event.target.value })
@@ -1073,10 +1050,10 @@ export function HomepageCmsPage() {
               />
             </label>
           </div>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("landingCms.body")}</span>
             <textarea
-              style={{ ...input, minHeight: 110 }}
+              style={{ minHeight: 110 }}
               value={currentTranslation.body ?? ""}
               onChange={(event) =>
                 mutateTranslation({ body: event.target.value })
@@ -1085,10 +1062,10 @@ export function HomepageCmsPage() {
           </label>
           {editor.sectionType === "statistics" ||
           editor.sectionType === "advantages" ? (
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("landingCms.translatedItems")}</span>
               <textarea
-                style={{ ...input, minHeight: 130, fontFamily: "monospace" }}
+                style={{ minHeight: 130, fontFamily: "var(--bh-mono)", fontSize: 12 }}
                 value={editor.itemTexts[editorLocale]}
                 onChange={(event) => {
                   setEditor({
@@ -1103,10 +1080,10 @@ export function HomepageCmsPage() {
               />
             </label>
           ) : null}
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("landingCms.settings")}</span>
             <textarea
-              style={{ ...input, minHeight: 160, fontFamily: "monospace" }}
+              style={{ minHeight: 160, fontFamily: "var(--bh-mono)", fontSize: 12 }}
               value={editor.settingsText}
               onChange={(event) => {
                 setEditor({ ...editor, settingsText: event.target.value });
@@ -1115,16 +1092,16 @@ export function HomepageCmsPage() {
             />
             <small>{t("landingCms.settingsHelp")}</small>
           </label>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
+          <div className="bhcms-toolbar">
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={() => void saveSection()}
             >
               {t("landingCms.save")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="ghost"
               disabled={busy}
               onClick={() => {
                 setEditor(null);
@@ -1132,7 +1109,7 @@ export function HomepageCmsPage() {
               }}
             >
               {t("landingCms.cancel")}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}

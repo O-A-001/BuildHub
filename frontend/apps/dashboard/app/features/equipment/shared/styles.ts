@@ -1,59 +1,43 @@
 "use client";
 
-// Токенҳои услуб ва CSS-и муштараки модули таҷҳизот (Phase 6.8).
+// Токенҳои услуб ва CSS-и муштараки модули ТАҶҲИЗОТ.
 //
-// *** ЧАРО ҚАБАТИ ҶУДО, НА ВОРИДОТ АЗ `features/construction/shared` ***
-// Ҳамон қароре, ки сохтмон нисбат ба CRM қабул кард: қабати сохтмон матни
-// худро аз калидҳои `construction.*` мегирад ва ба он домен тааллуқ дорад.
-// Вобастагӣ маънои онро дошт, ки ҳар тағйири агенти сохтмон саҳифаҳои
-// таҷҳизотро мешиканад. Ин ҷо ҳамон НАМУНА такрор мешавад, вале сарҳад тоза
-// аст ва луғат `equipment.*` мебошад.
+// Ранг, оҳанг, радиус ва объектҳои style аз `@buildhub/ui` МЕОЯНД — ин файл
+// танҳо номҳои худи модулро нигоҳ медорад (`equipmentColors`,
+// `EQUIPMENT_TONES`, …), то саҳифаҳои воридкунанда бетағйир монанд, ва
+// харитаҳои «код → оҳанг»-ро, ки танҳо ба ҳамин домен тааллуқ доранд.
+// Префикси синфҳо `bhe-` (BuildHub Equipment) аз `bhc-`/`crm-` ҷудо аст.
 //
 // ҚОИДАИ АСОСӢ (§28): ранг ҳеҷ гоҳ ягона ҳомили маъно нест — ҳар нишона матни
 // худро дорад ва коди НОШИНОС ба оҳанги `neutral` меафтад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  bhColors,
+  bhFont,
+  bhMotion,
+  bhRadius,
+  bhToneFromMap,
+  moduleCss,
+  useBhUiStyles,
+  useInjectedStyles,
+  badgeStyle as bhBadgeStyle,
+  checkboxStyle as bhCheckboxStyle,
+  panelStyle as bhPanelStyle,
+  srOnly as bhSrOnly,
+  type BhTone,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const equipmentColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  overlay: "rgba(15,23,42,0.45)",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `@buildhub/ui`) ---------------------------
+export const equipmentColors = { ...bhColors } as const;
 
 // --- оҳангҳои нишона (badge) -------------------------------------------------
-export type EquipmentTone =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger"
-  | "accent"
-  | "muted";
+export type EquipmentTone = BhTone;
 
-export interface EquipmentToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  dot: string;
-}
+export type EquipmentToneStyle = (typeof BH_TONES)[BhTone];
 
-export const EQUIPMENT_TONES: Readonly<Record<EquipmentTone, EquipmentToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-  accent: { background: "#ede9fe", color: "#5b21b6", border: "#ddd6fe", dot: "#7c3aed" },
-  muted: { background: "#f8fafc", color: "#64748b", border: "#e5e7eb", dot: "#94a3b8" },
-};
+export const EQUIPMENT_TONES = BH_TONES;
 
 /**
  * Оҳанги пешфарз барои кодҳои ҲОЛАТИ модул.
@@ -102,91 +86,71 @@ export function toneFromMap(
   code: string | null | undefined,
   fallback: EquipmentTone = "neutral"
 ): EquipmentTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 // --- объектҳои style-и такроршаванда -----------------------------------------
 /** Матн танҳо барои screen reader. */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
 /** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: equipmentColors.accent,
-};
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+/** Плейти ҳолат — росткунҷа бо радиуси 4, на pill. */
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${equipmentColors.border}`,
-  borderRadius: 12,
-  background: equipmentColors.surface,
-  padding: 20,
-};
+/** Панел — ҳошияи 1px, радиуси 8, бе соя. */
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 export const EQUIPMENT_STYLE_ELEMENT_ID = "equipment-shared-styles";
 
 /**
- * CSS-и муштарак — танҳо он чизе, ки бо `style`-и inline имконнопазир аст.
- * Префикси `bhe-` (BuildHub Equipment) аз `bhc-`/`crm-` ҷудо аст.
+ * CSS-и муштарак: қоидаҳои умумӣ (ҷадвал → корт, скелет, диалог, `.bhe-grid`)
+ * аз `moduleCss("bhe")` меоянд; ин ҷо танҳо қоидаҳои хоси таҷҳизот — корти
+ * парк бо плейти ҳолат ва сатри таъинот, нишондиҳандаҳои хизматрасонӣ.
  */
-export const EQUIPMENT_SHARED_CSS = `
-.bhe-table-wrap { overflow-x: auto; }
-.bhe-table { width: 100%; border-collapse: collapse; }
-.bhe-table th, .bhe-table td { vertical-align: top; }
-.bhe-table th { white-space: nowrap; text-align: left; }
-.bhe-cell-label { display: none; }
-.bhe-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: bhe-pulse 1.4s ease-in-out infinite; }
-@keyframes bhe-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .bhe-skeleton { animation: none; } }
-.bhe-focusable:focus-visible, .bhe-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.bhe-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.bhe-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-@media (max-width: 720px) {
-  .bhe-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bhe-table, .bhe-table tbody, .bhe-table tr, .bhe-table td { display: block; width: 100%; }
-  .bhe-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .bhe-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .bhe-table tr td:last-child { border-bottom: 0; }
-  .bhe-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-  .bhe-table td[data-hide-mobile="1"] { display: none; }
-}
+export const EQUIPMENT_SHARED_CSS = `${moduleCss("bhe")}
+/* --- танҳо қоидаҳои хоси модул — бо токенҳо ---------------------------- */
+.bhe-table td > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.bhe-card { display: grid; gap: 10px; padding: 16px; min-width: 0; border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; box-shadow: inset 3px 0 0 0 var(--bhe-card-stripe, ${bhColors.borderStrong}); transition: border-color ${bhMotion.fast} ${bhMotion.ease}; }
+.bhe-card:hover { border-color: ${bhColors.borderStrong}; }
+.bhe-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.bhe-card-title { margin: 0; font-size: ${bhFont.size.cardTitle}px; font-weight: 600; line-height: 1.35; color: ${bhColors.text}; overflow-wrap: anywhere; min-width: 0; }
+.bhe-card-title a { color: inherit; text-decoration: none; }
+.bhe-card-title a:hover { text-decoration: underline; }
+.bhe-card-code { font-family: ${bhFont.mono}; font-size: 12px; color: ${bhColors.textMuted}; }
+.bhe-card-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: ${bhColors.textMuted}; min-width: 0; }
+.bhe-card-line > svg { flex: 0 0 auto; color: ${bhColors.textSubtle}; }
+.bhe-card-line > span { min-width: 0; overflow-wrap: anywhere; }
+.bhe-card-line strong { color: ${bhColors.textStrong}; font-weight: 600; }
+.bhe-kpi { display: grid; gap: 6px; padding: 16px 18px; min-width: 0; border: 1px solid ${bhColors.border}; border-left: 3px solid var(--bhe-kpi-stripe, ${bhColors.accent}); border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; color: ${bhColors.text}; text-decoration: none; }
+.bhe-kpi-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: ${bhColors.textMuted}; overflow-wrap: anywhere; }
+.bhe-kpi-value { font-size: ${bhFont.size.kpi}px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: ${bhColors.text}; font-variant-numeric: tabular-nums; }
+.bhe-detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 20px; }
+.bhe-detail-label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: ${bhColors.textMuted}; }
+.bhe-detail-value { display: block; font-size: 14px; color: ${bhColors.text}; overflow-wrap: anywhere; }
+.bhe-tile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; color: ${bhColors.text}; font-weight: 600; font-size: ${bhFont.size.cardTitle}px; text-decoration: none; min-height: 64px; transition: border-color ${bhMotion.fast} ${bhMotion.ease}, background-color ${bhMotion.fast} ${bhMotion.ease}; }
+.bhe-tile:hover { border-color: ${bhColors.borderStrong}; background: ${bhColors.surfaceMuted}; text-decoration: none; }
+.bhe-tile > svg:last-child { margin-left: auto; color: ${bhColors.textSubtle}; flex: 0 0 auto; }
+.bhe-tile-mark { width: 36px; height: 36px; border-radius: ${bhRadius.md}px; display: grid; place-items: center; background: ${bhColors.surfaceSunken}; color: ${bhColors.textStrong}; flex: 0 0 auto; }
+.bhe-empty-mark { width: 44px; height: 44px; border-radius: ${bhRadius.lg}px; display: grid; place-items: center; background: ${bhColors.surfaceSunken}; color: ${bhColors.textMuted}; }
+.bhe-filters { border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; padding: 8px 12px; }
+.bhe-filters > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; font-weight: 600; color: ${bhColors.textStrong}; }
+.bhe-filters > summary > svg { color: ${bhColors.textMuted}; flex: 0 0 auto; }
+.bhe-filters[open] > summary { border-bottom: 1px solid ${bhColors.border}; padding-bottom: 8px; }
+.bhe-meter { display: block; height: 4px; border-radius: 2px; background: ${bhColors.surfaceSunken}; overflow: hidden; }
+.bhe-meter > span { display: block; height: 100%; border-radius: 2px; background: ${bhColors.accent}; }
+.bhe-meter[data-tone="danger"] > span { background: ${BH_TONES.danger.dot}; }
+.bhe-meter[data-tone="warning"] > span { background: ${BH_TONES.warning.dot}; }
+.bhe-meter[data-tone="success"] > span { background: ${BH_TONES.success.dot}; }
+@media (max-width: 720px) { .bhe-detail-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .bhe-card, .bhe-tile { transition: none; } }
 `;
 
 /** Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад. */
 export function useEquipmentSharedStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(EQUIPMENT_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = EQUIPMENT_STYLE_ELEMENT_ID;
-    element.textContent = EQUIPMENT_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  // Тугмаҳои `bh-btn` ва панелҳо аз `@buildhub/ui` меоянд — CSS-и онҳо низ
+  // бояд дар саҳифа бошад, ҳатто агар shell-и layout онро ворид накарда бошад.
+  useBhUiStyles();
+  useInjectedStyles(EQUIPMENT_STYLE_ELEMENT_ID, EQUIPMENT_SHARED_CSS);
 }

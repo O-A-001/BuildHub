@@ -49,6 +49,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { notificationEventTitle } from "@buildhub/i18n";
 import type { Notification, Paginated } from "@buildhub/types";
+import { IconCheck } from "@buildhub/ui";
 
 import { useLocale } from "../../../locale";
 import {
@@ -59,6 +60,10 @@ import {
   FieldPageHeader,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldMetricValueStyle,
+  fieldRowStyle,
+  fieldStripeStyle,
   useFieldSharedStyles,
 } from "../shared";
 import {
@@ -169,13 +174,20 @@ export function FieldNotificationsView() {
 
       {/* --- ҳисоби хонданашудаҳо --- */}
       <div
-        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+        style={{
+          ...fieldCardStyle,
+          ...fieldStripeStyle(
+            unread.data !== null && unread.data !== undefined && unread.data > 0 ? "info" : "neutral"
+          ),
+          display: "grid",
+          gap: 4,
+        }}
       >
         {unread.loading ? (
           <FieldLoadingState rows={1} />
         ) : unread.data === null || unread.data === undefined ? (
           <>
-            <strong style={{ fontSize: 14 }}>
+            <strong style={{ fontSize: 15 }}>
               {t("field.notifications.countUnknown")}
             </strong>
             <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
@@ -185,13 +197,13 @@ export function FieldNotificationsView() {
         ) : (
           <div
             data-testid="field-notifications-unread-count"
-            style={{ display: "flex", alignItems: "center", gap: 8 }}
+            style={{ display: "flex", alignItems: "center", gap: 12 }}
           >
+            <strong style={fieldMetricValueStyle}>{unread.data}</strong>
             <FieldBadge
               tone={unread.data > 0 ? "info" : "neutral"}
               label={t("field.notifications.unread")}
             />
-            <strong style={{ fontSize: 18 }}>{unread.data}</strong>
           </div>
         )}
       </div>
@@ -201,11 +213,12 @@ export function FieldNotificationsView() {
         role="group"
         aria-label={t("field.notifications.title")}
         data-testid="field-notifications-filter"
-        style={{ display: "flex", gap: 8, marginTop: 12 }}
+        className="bhfl-segment"
+        style={{ marginTop: 12 }}
       >
         <button
           type="button"
-          className={unreadOnly ? "bhfl-btn" : "bhfl-btn bhfl-btn-primary"}
+          className="bhfl-btn"
           aria-pressed={!unreadOnly}
           onClick={() => setUnreadOnly(false)}
         >
@@ -213,7 +226,7 @@ export function FieldNotificationsView() {
         </button>
         <button
           type="button"
-          className={unreadOnly ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
+          className="bhfl-btn"
           aria-pressed={unreadOnly}
           onClick={() => setUnreadOnly(true)}
         >
@@ -231,7 +244,7 @@ export function FieldNotificationsView() {
       ) : null}
 
       {marked !== null ? (
-        <p role="status" style={{ margin: "12px 0 0", fontSize: 14 }}>
+        <p role="status" style={{ margin: "12px 0 0", fontSize: 14, color: fieldColors.positive, fontWeight: 600 }}>
           {t("field.notifications.marked")}: {marked.marked}
           {marked.skipped > 0 ? ` · ${t("field.notifications.skipped")}` : ""}
         </p>
@@ -244,13 +257,14 @@ export function FieldNotificationsView() {
       {unreadIds.length > 0 ? (
         <button
           type="button"
-          className="bhfl-btn"
+          className="bhfl-btn bhfl-btn-primary"
           data-testid="field-notifications-mark-page"
           style={{ marginTop: 12 }}
           disabled={readPage.loading}
           onClick={onReadPage}
         >
-          {t("field.notifications.markPage")}
+          <IconCheck size={18} />
+          <span>{t("field.notifications.markPage")}</span>
         </button>
       ) : null}
 
@@ -269,7 +283,7 @@ export function FieldNotificationsView() {
         />
       ) : null}
 
-      <ul style={listStyle} data-testid="field-notifications-list">
+      <ul style={{ ...fieldListStyle, marginTop: 16 }} data-testid="field-notifications-list">
         {rows.map((row) => (
           <NotificationRow
             key={row.id}
@@ -287,14 +301,6 @@ export function FieldNotificationsView() {
 // Ҷузъҳои дохилӣ
 // =============================================================================
 
-const listStyle = {
-  listStyle: "none",
-  margin: "16px 0 0",
-  padding: 0,
-  display: "grid",
-  gap: 12,
-};
-
 interface NotificationRowProps {
   row: Notification;
   busy: boolean;
@@ -310,18 +316,18 @@ function NotificationRow({
   const context = notificationContext(row.data);
 
   return (
-    <li style={{ ...fieldCardStyle, display: "grid", gap: 6 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
-      >
+    <li
+      style={{
+        ...fieldCardStyle,
+        ...fieldStripeStyle(row.is_read ? "neutral" : "info"),
+        display: "grid",
+        gap: 6,
+      }}
+    >
+      <div style={fieldRowStyle}>
         {/* Сарлавҳа аз рӯи КОДи рӯйдод — backend онро ба ЯК забон дар база
             «мепазад»; ниг. `packages/i18n/src/notifications/events.ts`. */}
-        <strong style={{ fontSize: 15 }}>
+        <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
           {notificationEventTitle(locale, row.type, row.title)}
         </strong>
         {row.is_read ? null : (
@@ -335,24 +341,24 @@ function NotificationRow({
         </p>
       ) : null}
 
-      <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+      <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
         {fieldDate(row.created_at)} · {fieldTime(row.created_at)}
       </span>
 
       {context.length > 0 ? (
-        <div style={{ display: "grid", gap: 2 }}>
-          <span style={{ fontSize: 12, fontWeight: 600 }}>
+        <div className="bhfl-divider" style={{ display: "grid", gap: 2, paddingTop: 8 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: fieldColors.textStrong }}>
             {t("field.notifications.source")}
           </span>
           {context.map(([key, value]) => (
             <span
               key={key}
-              style={{ fontSize: 12, color: fieldColors.textMuted }}
+              style={{ fontSize: 13, color: fieldColors.textMuted, overflowWrap: "anywhere" }}
             >
               {key}: <code style={{ userSelect: "all" }}>{value}</code>
             </span>
           ))}
-          <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
+          <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
             {t("field.notifications.sourceNoLink")}
           </span>
         </div>

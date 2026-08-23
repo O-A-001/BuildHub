@@ -50,7 +50,12 @@ import { usePlatformAuth } from "../auth";
 import { formatBytes } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import {
+  PlatformErrorView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "./pageStates";
 import { UsageBar } from "./UsageBar";
 import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "./urlFilters";
 
@@ -195,8 +200,10 @@ export function UsageView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.usage.title")}</h1>
-      <p className="muted">{t("platform.usage.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.usage.title")}
+        subtitle={t("platform.usage.subtitle")}
+      />
       <p className="notice">{t("platform.usage.derivedNotice")}</p>
 
       <div className="filters">
@@ -300,13 +307,17 @@ export function UsageView(): React.ReactElement {
                     {row.plan_code === "" ? "—" : row.plan_code}
                   </td>
                   <td data-label={t("platform.usage.column.subscription")}>
-                    {row.subscription_status === ""
-                      ? t("platform.companies.noSubscription")
-                      : platformStatusLabel(
+                    {row.subscription_status === "" ? (
+                      t("platform.companies.noSubscription")
+                    ) : (
+                      <PlatformStatusPlate code={row.subscription_status}>
+                        {platformStatusLabel(
                           locale,
                           "subscriptionStatus",
                           row.subscription_status,
                         )}
+                      </PlatformStatusPlate>
+                    )}
                   </td>
                   <td data-label={t("platform.usage.column.users")}>
                     <UsageBar

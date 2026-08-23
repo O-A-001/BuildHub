@@ -9,42 +9,15 @@ import {
   EQUIPMENT_NAMESPACES,
   EquipmentErrorState,
   EquipmentGuard,
+  EquipmentKpi,
   EquipmentLoadingState,
   EquipmentPageHeader,
+  EquipmentSection,
   EquipmentStatusBadge,
-  equipmentColors,
   equipmentRoutes,
-  panelStyle,
   useEquipmentError,
   useEquipmentOverview,
 } from "../../../features/equipment";
-
-interface TileProps {
-  label: string;
-  value: string;
-  hint?: string;
-}
-
-function Tile({ label, value, hint }: TileProps) {
-  return (
-    <div
-      style={{
-        border: `1px solid ${equipmentColors.border}`,
-        borderRadius: 10,
-        padding: "12px 16px",
-        background: equipmentColors.surface,
-      }}
-    >
-      <p style={{ margin: 0, fontSize: 12, color: equipmentColors.textMuted }}>{label}</p>
-      <p style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>{value}</p>
-      {hint ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function AnalyticsContent() {
   const { t } = useLocale();
@@ -81,29 +54,28 @@ function AnalyticsContent() {
       />
 
       {/* --- истифода --- */}
-      <section aria-label={t("equipment.common.utilizationRate")} className="bhe-grid">
-        <Tile
+      <section aria-label={t("equipment.common.utilizationRate")} className="bhe-kpi-grid">
+        <EquipmentKpi
           label={t("equipment.common.fleetTotal")}
           value={String(data.fleetTotal)}
         />
-        <Tile
+        <EquipmentKpi
           label={t("equipment.common.utilizationRate")}
           value={data.utilizationRate === null ? "—" : `${data.utilizationRate}%`}
           hint={t("equipment.common.utilizationHint")}
         />
-        <Tile
+        <EquipmentKpi
           label={t("equipment.common.activeAssignments")}
           value={String(data.assignmentsActive)}
         />
-        <Tile
+        <EquipmentKpi
           label={t("equipment.common.overdueAssignments")}
           value={String(data.assignmentsOverdue)}
         />
       </section>
 
       {/* --- тақсимот аз рӯи ҳолат --- */}
-      <section className="stack" style={{ ...panelStyle, gap: 12 }} aria-label={t("equipment.common.byStatus")}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("equipment.common.byStatus")}</h2>
+      <EquipmentSection title={t("equipment.common.byStatus")} aria-label={t("equipment.common.byStatus")}>
         <ul
           style={{
             listStyle: "none",
@@ -121,25 +93,25 @@ function AnalyticsContent() {
             </li>
           ))}
         </ul>
-      </section>
+      </EquipmentSection>
 
       {/* --- корношоямӣ --- */}
-      <section aria-label={t("equipment.downtimes.title")} className="bhe-grid">
-        <Tile label={t("equipment.common.openDowntimes")} value={String(data.downtimeOpen)} />
-        <Tile
+      <section aria-label={t("equipment.downtimes.title")} className="bhe-kpi-grid">
+        <EquipmentKpi label={t("equipment.common.openDowntimes")} value={String(data.downtimeOpen)} />
+        <EquipmentKpi
           label={t("equipment.common.highOpenDowntimes")}
           value={String(data.downtimeOpenHigh)}
         />
-        <Tile
+        <EquipmentKpi
           label={t("equipment.common.resolvedDowntimes")}
           value={String(data.downtimeResolved)}
         />
       </section>
 
       {/* --- хизматрасонӣ --- */}
-      <section aria-label={t("equipment.maintenance.title")} className="bhe-grid">
-        <Tile label={t("equipment.common.openMaintenance")} value={String(data.maintenanceOpen)} />
-        <Tile label={t("equipment.common.overduePlans")} value={String(data.plansOverdue)} />
+      <section aria-label={t("equipment.maintenance.title")} className="bhe-kpi-grid">
+        <EquipmentKpi label={t("equipment.common.openMaintenance")} value={String(data.maintenanceOpen)} />
+        <EquipmentKpi label={t("equipment.common.overduePlans")} value={String(data.plansOverdue)} />
       </section>
     </div>
   );

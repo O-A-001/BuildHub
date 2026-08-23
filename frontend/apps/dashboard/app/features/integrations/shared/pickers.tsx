@@ -19,6 +19,7 @@
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import type { IntegrationScopeDefinition, WebhookEventDefinition } from "@buildhub/types";
+import { Button } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { INTEGRATION_NAMESPACES, scopeDescriptionKey, scopeNameKey, eventNameKey } from "./constants";
 import { IntegrationBadge } from "./primitives";
@@ -363,12 +364,24 @@ export function EventPicker({
           style={{ width: "100%" }}
         />
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="bhin-focusable" disabled={disabled} onClick={selectAll}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="bhin-focusable"
+            disabled={disabled}
+            onClick={selectAll}
+          >
             {t("integrations.webhooks.eventSelectAll")}
-          </button>
-          <button type="button" className="bhin-focusable" disabled={disabled} onClick={clearAll}>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="bhin-focusable"
+            disabled={disabled}
+            onClick={clearAll}
+          >
             {t("integrations.webhooks.eventClearAll")}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -395,19 +408,19 @@ export function EventPicker({
                   >
                     {domainName === domainKey ? group.domain : domainName}
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     className="bhin-focusable"
                     disabled={disabled}
                     data-domain-toggle={group.domain}
                     aria-pressed={allSelected}
                     onClick={() => setDomain(group.domain, !allSelected)}
-                    style={{ fontSize: 12, padding: "2px 8px" }}
                   >
                     {allSelected
                       ? t("integrations.webhooks.eventClearDomain")
                       : t("integrations.webhooks.eventSelectDomain")}
-                  </button>
+                  </Button>
                 </div>
 
                 {group.items.map((item) => {

@@ -16,7 +16,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 
+import {
+  Badge,
+  Button,
+  EmptyState,
+  IconAdd,
+  IconDown,
+  IconInbox,
+  IconLock,
+  IconUp,
+  PageHeader,
+  Panel,
+  bhColors,
+  type BhTone,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 
 import { resolveContentApi } from "./api";
 import {
@@ -33,19 +48,16 @@ import {
 const LOCALES = ["tg", "ru", "en"] as const;
 type ContentLocale = (typeof LOCALES)[number];
 
-const panel: React.CSSProperties = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-  padding: 18,
-};
-const field: React.CSSProperties = { display: "grid", gap: 5, marginBottom: 12 };
-const input: React.CSSProperties = {
-  width: "100%",
-  minHeight: 40,
-  border: "1px solid #cbd5e1",
-  borderRadius: 8,
-  padding: "8px 10px",
+const panel: React.CSSProperties = cmsPanel;
+const field: React.CSSProperties = { display: "grid", gap: 6, marginBottom: 12, minWidth: 0 };
+
+/** Оҳанги ҳолати саҳифа — матни ҳолат ҳамеша дар плейт ҳаст. */
+const STATUS_TONES: Readonly<Record<string, BhTone>> = {
+  draft: "neutral",
+  scheduled: "info",
+  published: "success",
+  unpublished: "warning",
+  archived: "muted",
 };
 
 /** Ҳолати муҳаррир — маҳз ҳамон майдонҳое, ки API қабул мекунад. */
@@ -163,6 +175,7 @@ export interface ContentCmsPageProps {
 }
 
 export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
+  usePublicSiteStyles();
   const { t } = useLocale();
   const { client, hasPermission } = useAuth();
   const api = useMemo(
@@ -280,171 +293,28 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
 
   if (!canView) {
     return (
-      <section style={panel}>
-        <h1>{t("publicContent.deniedTitle")}</h1>
-        <p>{t("publicContent.deniedText")}</p>
-      </section>
+      <div className="stack">
+        <PageHeader title={t("publicContent.title")} />
+        <Panel>
+          <EmptyState
+            icon={<IconLock size={22} />}
+            title={t("publicContent.deniedTitle")}
+            hint={t("publicContent.deniedText")}
+          />
+        </Panel>
+      </div>
     );
   }
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <header>
-        <h1 style={{ margin: 0 }}>{t("publicContent.title")}</h1>
-        <p style={{ margin: "4px 0 0", color: "#64748b" }}>{t("publicContent.subtitle")}</p>
-      </header>
-
-      <nav aria-label={t("publicContent.title")} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {PUBLIC_CONTENT_TYPES.map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => {
-              setType(value);
-              setEditor(null);
-            }}
-            aria-pressed={type === value}
-            style={{
-              padding: "6px 14px",
-              borderRadius: 999,
-              border: "1px solid #cbd5e1",
-              background: type === value ? "#1d4ed8" : "#fff",
-              color: type === value ? "#fff" : "inherit",
-            }}
-          >
-            {t(`publicContent.type.${value}`)}
-          </button>
-        ))}
-      </nav>
-
-      {error ? (
-        <p role="alert" style={{ color: "#b91c1c" }}>
-          {error}
-        </p>
-      ) : null}
-      {notice ? <p role="status">{notice}</p> : null}
-
-      <section style={panel}>
-        {loading ? (
-          <p role="status">{t("common.loading")}</p>
-        ) : pages.length === 0 && error !== null ? (
-          // Ҳолати «холӣ» ҳангоми ХАТО дурӯғ мебуд: «ҳанӯз ҳеҷ чиз нест» ба
-          // муҳаррир мегӯяд, ки мазмун вуҷуд надорад, ҳол он ки он танҳо бор
-          // НАШУД — ва муҳаррир метавонист нусхаи дуюми ҳамон хабарро созад.
-          // Худи хато дар боло бо `role="alert"` истодааст.
-          null
-        ) : pages.length === 0 ? (
-          <div>
-            <h2 style={{ marginTop: 0 }}>{t("publicContent.empty.title")}</h2>
-            <p>{t("publicContent.empty.text")}</p>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <caption className="sr-only">{t("publicContent.title")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ textAlign: "start" }}>
-                    {t("publicContent.field.title")}
-                  </th>
-                  <th scope="col" style={{ textAlign: "start" }}>
-                    {t("publicContent.field.slug")}
-                  </th>
-                  <th scope="col" style={{ textAlign: "start" }}>
-                    {t("publicContent.status")}
-                  </th>
-                  <th scope="col" style={{ textAlign: "start" }}>
-                    {t("publicContent.blockers")}
-                  </th>
-                  <th scope="col" style={{ textAlign: "end" }}>
-                    {t("publicContent.action.edit")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pages.map((page) => (
-                  <tr key={page.id}>
-                    <td>{page.translations[0]?.title || page.slug}</td>
-                    <td>
-                      <code>{page.slug}</code>
-                    </td>
-                    <td>{t(`publicContent.status.${page.status}`)}</td>
-                    <td>
-                      {page.publish_blockers.length === 0
-                        ? "—"
-                        : page.publish_blockers
-                            .map((code) => t(`publicContent.blocker.${code}`))
-                            .join("; ")}
-                    </td>
-                    <td style={{ textAlign: "end", whiteSpace: "nowrap" }}>
-                      <button
-                        type="button"
-                        disabled={!canManage || busy}
-                        onClick={() => setEditor(editorFrom(page, type))}
-                      >
-                        {t("publicContent.action.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canManage || busy}
-                        onClick={() => void move(page, -1)}
-                        aria-label={`${t("publicContent.action.moveUp")}: ${page.slug}`}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canManage || busy}
-                        onClick={() => void move(page, 1)}
-                        aria-label={`${t("publicContent.action.moveDown")}: ${page.slug}`}
-                      >
-                        ↓
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canPreview || busy}
-                        onClick={() => void preview(page)}
-                      >
-                        {t("publicContent.action.preview")}
-                      </button>
-                      {page.status === "published" ? (
-                        <button
-                          type="button"
-                          disabled={!canPublish || busy}
-                          onClick={() =>
-                            void run(
-                              () => api!.pages.unpublish(page.id, page.row_version),
-                              t("publicContent.unpublished"),
-                            )
-                          }
-                        >
-                          {t("publicContent.action.unpublish")}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={!canPublish || busy || page.publish_blockers.length > 0}
-                          onClick={() =>
-                            void run(
-                              () => api!.pages.publish(page.id, page.row_version),
-                              t("publicContent.published"),
-                            )
-                          }
-                        >
-                          {t("publicContent.action.publish")}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <p style={{ marginTop: 16 }}>
-          <button
-            type="button"
+      <PageHeader
+        title={t("publicContent.title")}
+        subtitle={t("publicContent.subtitle")}
+        actions={
+          <Button
+            variant="primary"
+            icon={<IconAdd size={16} />}
             // `api === null` = adapter умуман васл нашудааст. Бе ин шарт
             // муҳаррир метавонист муҳаррирро кушояд, ҳамаи майдонҳоро пур
             // кунад ва «Сабт»-ро занад — `save()` ХОМӮШОНА бармегашт ва кор
@@ -453,8 +323,172 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             onClick={() => setEditor(editorFrom(null, type))}
           >
             {t("publicContent.action.create")}
-          </button>
+          </Button>
+        }
+      />
+
+      {/* Навъи мазмун — тугмаҳои aria-pressed; интихобшуда графити пур аст. */}
+      <nav aria-label={t("publicContent.title")} className="bhcms-toolbar">
+        {PUBLIC_CONTENT_TYPES.map((value) => (
+          <Button
+            key={value}
+            variant={type === value ? "dark" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setType(value);
+              setEditor(null);
+            }}
+            aria-pressed={type === value}
+          >
+            {t(`publicContent.type.${value}`)}
+          </Button>
+        ))}
+      </nav>
+
+      {error ? (
+        <p role="alert" className="bhcms-note" data-kind="danger" style={{ fontWeight: 600 }}>
+          {error}
         </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="bhcms-note" data-kind="success" style={{ fontWeight: 600 }}>
+          {notice}
+        </p>
+      ) : null}
+
+      <section style={panel}>
+        {loading ? (
+          <p role="status" className="muted" style={{ margin: 0 }}>
+            {t("common.loading")}
+          </p>
+        ) : pages.length === 0 && error !== null ? (
+          // Ҳолати «холӣ» ҳангоми ХАТО дурӯғ мебуд: «ҳанӯз ҳеҷ чиз нест» ба
+          // муҳаррир мегӯяд, ки мазмун вуҷуд надорад, ҳол он ки он танҳо бор
+          // НАШУД — ва муҳаррир метавонист нусхаи дуюми ҳамон хабарро созад.
+          // Худи хато дар боло бо `role="alert"` истодааст.
+          null
+        ) : pages.length === 0 ? (
+          <EmptyState
+            icon={<IconInbox size={22} />}
+            title={t("publicContent.empty.title")}
+            hint={t("publicContent.empty.text")}
+          />
+        ) : (
+          <div className="bhcms-table-wrap">
+            <table className="bhcms-table">
+              <caption className="sr-only">{t("publicContent.title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("publicContent.field.title")}</th>
+                  <th scope="col">{t("publicContent.field.slug")}</th>
+                  <th scope="col">{t("publicContent.status")}</th>
+                  <th scope="col">{t("publicContent.blockers")}</th>
+                  <th scope="col" style={{ textAlign: "end" }}>
+                    {t("publicContent.action.edit")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pages.map((page) => (
+                  <tr key={page.id}>
+                    <td>
+                      <CellLabel>{t("publicContent.field.title")}</CellLabel>
+                      <strong>{page.translations[0]?.title || page.slug}</strong>
+                    </td>
+                    <td>
+                      <CellLabel>{t("publicContent.field.slug")}</CellLabel>
+                      <code>{page.slug}</code>
+                    </td>
+                    <td>
+                      <CellLabel>{t("publicContent.status")}</CellLabel>
+                      <Badge tone={STATUS_TONES[page.status] ?? "neutral"} withDot>
+                        {t(`publicContent.status.${page.status}`)}
+                      </Badge>
+                    </td>
+                    <td>
+                      <CellLabel>{t("publicContent.blockers")}</CellLabel>
+                      <span style={{ color: bhColors.textMuted }}>
+                        {page.publish_blockers.length === 0
+                          ? "—"
+                          : page.publish_blockers
+                              .map((code) => t(`publicContent.blocker.${code}`))
+                              .join("; ")}
+                      </span>
+                    </td>
+                    <td>
+                      <CellLabel>{t("publicContent.action.edit")}</CellLabel>
+                      <span className="bhcms-toolbar" style={{ justifyContent: "flex-end" }}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!canManage || busy}
+                          onClick={() => setEditor(editorFrom(page, type))}
+                        >
+                          {t("publicContent.action.edit")}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          iconOnly
+                          icon={<IconUp size={16} />}
+                          disabled={!canManage || busy}
+                          onClick={() => void move(page, -1)}
+                          aria-label={`${t("publicContent.action.moveUp")}: ${page.slug}`}
+                        />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          iconOnly
+                          icon={<IconDown size={16} />}
+                          disabled={!canManage || busy}
+                          onClick={() => void move(page, 1)}
+                          aria-label={`${t("publicContent.action.moveDown")}: ${page.slug}`}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!canPreview || busy}
+                          onClick={() => void preview(page)}
+                        >
+                          {t("publicContent.action.preview")}
+                        </Button>
+                        {page.status === "published" ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!canPublish || busy}
+                            onClick={() =>
+                              void run(
+                                () => api!.pages.unpublish(page.id, page.row_version),
+                                t("publicContent.unpublished"),
+                              )
+                            }
+                          >
+                            {t("publicContent.action.unpublish")}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!canPublish || busy || page.publish_blockers.length > 0}
+                            onClick={() =>
+                              void run(
+                                () => api!.pages.publish(page.id, page.row_version),
+                                t("publicContent.published"),
+                              )
+                            }
+                          >
+                            {t("publicContent.action.publish")}
+                          </Button>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {editor ? (
@@ -466,7 +500,7 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             void save();
           }}
         >
-          <div style={field}>
+          <div className="bhcms-field" style={field}>
             {/* Ишора БЕРУН аз `<label>` аст: матни дохили label ба номи
                 дастрасии майдон меафтад, ва «Slug Пас аз нашр иваз намешавад»
                 номи бемаънӣ мешуд. `aria-describedby` маҳз барои ҳамин аст. */}
@@ -474,7 +508,6 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             <input
               id="content-slug"
               aria-describedby="content-slug-hint"
-              style={input}
               value={editor.slug}
               // Slug пас аз нашр ТАҒЙИРНОПАЗИР аст (backend 409 медиҳад);
               // майдон ҳамон ҷо ғайрифаъол мешавад, то корбар хатои беҳуда
@@ -488,10 +521,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
           </div>
 
           {categories.length > 0 ? (
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.category")}</span>
               <select
-                style={input}
                 value={editor.category}
                 onChange={(event) =>
                   setEditor({ ...editor, category: event.currentTarget.value })
@@ -507,7 +539,7 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             </label>
           ) : null}
 
-          <label style={field}>
+          <label className="bhcms-check" style={{ marginBottom: 12 }}>
             <span>{t("publicContent.field.isFeatured")}</span>
             <input
               type="checkbox"
@@ -518,10 +550,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             />
           </label>
 
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             <span>{t("publicContent.field.coverImage")}</span>
             <input
-              style={input}
               value={editor.coverImage}
               onChange={(event) =>
                 setEditor({ ...editor, coverImage: event.currentTarget.value })
@@ -529,24 +560,22 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             />
           </label>
 
-          <fieldset style={{ ...field, border: "1px solid #e2e8f0", borderRadius: 8 }}>
+          <fieldset className="bhcms-fieldset" style={{ marginBottom: 12 }}>
             <legend>{t("publicContent.schedule")}</legend>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.publishAt")}</span>
               <input
                 type="datetime-local"
-                style={input}
                 value={editor.publishAt}
                 onChange={(event) =>
                   setEditor({ ...editor, publishAt: event.currentTarget.value })
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.unpublishAt")}</span>
               <input
                 type="datetime-local"
-                style={input}
                 value={editor.unpublishAt}
                 onChange={(event) =>
                   setEditor({ ...editor, unpublishAt: event.currentTarget.value })
@@ -557,34 +586,31 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
           </fieldset>
 
           {editor.contentType === "promotion" ? (
-            <fieldset style={{ ...field, border: "1px solid #e2e8f0", borderRadius: 8 }}>
+            <fieldset className="bhcms-fieldset" style={{ marginBottom: 12 }}>
               <legend>{t("publicContent.type.promotion")}</legend>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 <span>{t("publicContent.field.promoBadge")}</span>
                 <input
-                  style={input}
                   value={editor.promoBadge}
                   onChange={(event) =>
                     setEditor({ ...editor, promoBadge: event.currentTarget.value })
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 <span>{t("publicContent.field.promoStartsAt")}</span>
                 <input
                   type="datetime-local"
-                  style={input}
                   value={editor.promoStartsAt}
                   onChange={(event) =>
                     setEditor({ ...editor, promoStartsAt: event.currentTarget.value })
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 <span>{t("publicContent.field.promoEndsAt")}</span>
                 <input
                   type="datetime-local"
-                  style={input}
                   value={editor.promoEndsAt}
                   onChange={(event) =>
                     setEditor({ ...editor, promoEndsAt: event.currentTarget.value })
@@ -595,12 +621,11 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
           ) : null}
 
           {editor.contentType === "banner" ? (
-            <fieldset style={{ ...field, border: "1px solid #e2e8f0", borderRadius: 8 }}>
+            <fieldset className="bhcms-fieldset" style={{ marginBottom: 12 }}>
               <legend>{t("publicContent.type.banner")}</legend>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 <span>{t("publicContent.field.bannerPlacement")}</span>
                 <select
-                  style={input}
                   value={editor.bannerPlacement}
                   onChange={(event) =>
                     setEditor({
@@ -617,10 +642,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                   ))}
                 </select>
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 <span>{t("publicContent.field.bannerLinkUrl")}</span>
                 <input
-                  style={input}
                   value={editor.bannerLinkUrl}
                   onChange={(event) =>
                     setEditor({ ...editor, bannerLinkUrl: event.currentTarget.value })
@@ -630,14 +654,15 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             </fieldset>
           ) : null}
 
-          <fieldset style={{ ...field, border: "1px solid #e2e8f0", borderRadius: 8 }}>
+          <fieldset className="bhcms-fieldset" style={{ marginBottom: 12 }}>
             <legend>{t("publicContent.translations")}</legend>
-            <div role="tablist" aria-label={t("publicContent.translations")}>
+            <div role="tablist" aria-label={t("publicContent.translations")} className="bhcms-tabs">
               {LOCALES.map((locale) => (
                 <button
                   key={locale}
                   type="button"
                   role="tab"
+                  className="bhcms-tab"
                   aria-selected={editorLocale === locale}
                   onClick={() => setEditorLocale(locale)}
                 >
@@ -645,10 +670,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                 </button>
               ))}
             </div>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.title")}</span>
               <input
-                style={input}
                 value={editor.translations[editorLocale].title ?? ""}
                 onChange={(event) =>
                   setEditor({
@@ -664,10 +688,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.summary")}</span>
               <input
-                style={input}
                 value={editor.translations[editorLocale].summary ?? ""}
                 onChange={(event) =>
                   setEditor({
@@ -683,10 +706,10 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.body")}</span>
               <textarea
-                style={{ ...input, minHeight: 180 }}
+                style={{ minHeight: 180 }}
                 value={editor.translations[editorLocale].body_html ?? ""}
                 onChange={(event) =>
                   setEditor({
@@ -702,10 +725,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.seoTitle")}</span>
               <input
-                style={input}
                 value={editor.translations[editorLocale].seo_title ?? ""}
                 onChange={(event) =>
                   setEditor({
@@ -721,10 +743,9 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
                 }
               />
             </label>
-            <label style={field}>
+            <label className="bhcms-field" style={field}>
               <span>{t("publicContent.field.seoDescription")}</span>
               <input
-                style={input}
                 value={editor.translations[editorLocale].seo_description ?? ""}
                 onChange={(event) =>
                   setEditor({
@@ -743,16 +764,25 @@ export function ContentCmsPage({ api: injected }: ContentCmsPageProps = {}) {
             <small>{t("publicContent.translations.hint")}</small>
           </fieldset>
 
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="submit" disabled={!canManage || busy}>
+          <div className="bhcms-toolbar">
+            <Button type="submit" variant="secondary" disabled={!canManage || busy}>
               {t("common.save")}
-            </button>
-            <button type="button" onClick={() => setEditor(null)} disabled={busy}>
+            </Button>
+            <Button variant="ghost" onClick={() => setEditor(null)} disabled={busy}>
               {t("common.cancel")}
-            </button>
+            </Button>
           </div>
         </form>
       ) : null}
     </div>
+  );
+}
+
+/** Тамғаи ячейка барои намуди КОРТӢ (≤720px); дар миз пинҳон аст. */
+function CellLabel({ children }: { children: string }) {
+  return (
+    <span className="bhcms-cell-label" aria-hidden="true">
+      {children}
+    </span>
   );
 }

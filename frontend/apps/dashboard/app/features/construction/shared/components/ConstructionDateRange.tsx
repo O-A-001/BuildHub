@@ -123,7 +123,7 @@ export function localToday(now: Date = new Date()): string {
 
 const DELAY_TONE: Readonly<Record<ConstructionDateState, string>> = {
   late: constructionColors.danger,
-  early: "#166534",
+  early: constructionColors.positive,
   onTime: constructionColors.textMuted,
   unknown: constructionColors.textMuted,
 };

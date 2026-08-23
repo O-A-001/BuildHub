@@ -10,11 +10,26 @@
 // `/login` мепарид, зеро access-token танҳо дар хотира аст ва барқарорсозӣ
 // (refresh -> me) вақт мегирад.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type Locale } from "@buildhub/i18n";
 import type { PortalBranding } from "@buildhub/types";
+import {
+  IconAudit,
+  IconCalendar,
+  IconChecklist,
+  IconCompliance,
+  IconDocuments,
+  IconHome,
+  IconInbox,
+  IconInventory,
+  IconLogout,
+  IconNotifications,
+  IconSite,
+  IconUser,
+  IconWallet,
+} from "@buildhub/ui";
 import { useCustomerAuth } from "../auth";
 import { setUnreadCount, useUnreadCount } from "../components/unreadNotifications";
 import { LocaleSwitcher } from "../LocaleSwitcher";
@@ -26,28 +41,30 @@ import { useLocale } from "../locale";
  * Роҳҳо БЕ префикси `/customer` навишта мешаванд: `basePath`-и
  * `next.config.js` онро худаш илова мекунад. Ҳамин ҷо ягона рӯйхат аст —
  * навигатсия ва тести он аз ҳамин мехонанд.
+ *
+ * Икон `aria-hidden` аст ва ТАНҲО ороиш: маъно аз тамғаи намоён меояд (§95).
  */
-const NAV_ITEMS: readonly { href: string; labelKey: string }[] = [
-  { href: "/dashboard", labelKey: "customerPortal.nav.dashboard" },
+const NAV_ITEMS: readonly { href: string; labelKey: string; icon: typeof IconHome }[] = [
+  { href: "/dashboard", labelKey: "customerPortal.nav.dashboard", icon: IconHome },
   // Роҳ `/properties` аст, вале матн «Квартираҳои ман» — истилоҳи backend
   // (`property`) ба экран намебарояд, ва баръакс, роҳ ба ном вобаста нест.
-  { href: "/properties", labelKey: "customerPortal.nav.units" },
-  { href: "/contracts", labelKey: "customerPortal.nav.contracts" },
+  { href: "/properties", labelKey: "customerPortal.nav.units", icon: IconInventory },
+  { href: "/contracts", labelKey: "customerPortal.nav.contracts", icon: IconAudit },
   // Ҷадвали пардохт бахши ҶУДОГОНА аст, на зерсаҳифаи «Пардохтҳо»: харидор
   // «кай ва чанд бояд диҳам»-ро дар ҳамон ҷо мепурсад, ки таърихи пардохтро
   // намебинад — ва баръакс.
-  { href: "/installments", labelKey: "customerPortal.nav.installments" },
-  { href: "/payments", labelKey: "customerPortal.nav.payments" },
-  { href: "/progress", labelKey: "customerPortal.nav.progress" },
-  { href: "/documents", labelKey: "customerPortal.nav.documents" },
-  { href: "/requests", labelKey: "customerPortal.nav.requests" },
+  { href: "/installments", labelKey: "customerPortal.nav.installments", icon: IconCalendar },
+  { href: "/payments", labelKey: "customerPortal.nav.payments", icon: IconWallet },
+  { href: "/progress", labelKey: "customerPortal.nav.progress", icon: IconSite },
+  { href: "/documents", labelKey: "customerPortal.nav.documents", icon: IconDocuments },
+  { href: "/requests", labelKey: "customerPortal.nav.requests", icon: IconInbox },
   // Банди ягонаи «Қабул» дар мавҷи 9.8 ба ДУ банд тақсим шуд: раванди
   // супоридан як бор рух медиҳад ва тамом мешавад, кафолат бошад солҳо давом
   // мекунад. Дар як экран ҷамъ кардани онҳо саволи «кафолати ман кай тамом
   // мешавад»-ро зери рӯйхати нуқсҳо пинҳон мекард.
-  { href: "/handover", labelKey: "customerPortal.nav.handover" },
-  { href: "/warranty", labelKey: "customerPortal.nav.warranty" },
-  { href: "/profile", labelKey: "customerPortal.nav.profile" },
+  { href: "/handover", labelKey: "customerPortal.nav.handover", icon: IconChecklist },
+  { href: "/warranty", labelKey: "customerPortal.nav.warranty", icon: IconCompliance },
+  { href: "/profile", labelKey: "customerPortal.nav.profile", icon: IconUser },
 ];
 
 // =============================================================================
@@ -127,7 +144,7 @@ function foregroundFor(color: string): string {
 }
 
 //: Заминаи САХТТАРИН, ки ранг ба он меафтад. `--surface` сафед аст ва `--bg`
-//: (`#f4f6f8`) аз он камтар равшан, бинобар ин ҳисоб бо сафед ҳарду ҳолатро
+//: (`#f6f6f4`) аз он камтар равшан, бинобар ин ҳисоб бо сафед ҳарду ҳолатро
 //: мепӯшонад.
 const SURFACE_LUMINANCE = 1;
 
@@ -185,10 +202,25 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
   const [languageSaving, setLanguageSaving] = useState(false);
   //: Навишти забон ноком шуд — ниг. `role="alert"`-и зери интихобкунак.
   const [languageFailed, setLanguageFailed] = useState(false);
+  //: Навигатсияи поён — барои ғелонидани банди фаъол ба мадди назар.
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!loading && me === null) router.replace("/login");
   }, [loading, me, router]);
+
+  // Навигатсия 11 банд дорад ва уфуқӣ ғелонда мешавад: банди фаъоли бахши
+  // охирин («Кафолат», «Профил») дар аввал аз экран берун мемонд ва харидор
+  // намедид, ки дар куҷост. Ин танҳо НАМОИШ аст — ҳеҷ маълумот, ҳеҷ дархост.
+  // `scrollLeft` ҳамчун хосият гузошта мешавад (на `scrollIntoView`), то
+  // саҳифа худаш ҳеҷ гоҳ амудӣ наҷунбад.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (nav === null) return;
+    const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (active === null) return;
+    nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
+  }, [pathname, loading, me]);
 
   // ===========================================================================
   // *** ЗАБОН: САРЧАШМАИ ҲАҚИҚАТ ПРОФИЛИ СЕРВЕР АСТ, НА `localStorage` ***
@@ -352,9 +384,6 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               src={logoUrl}
               alt=""
               data-testid="portal-brand-logo"
-              // Андоза inline аст: `globals.css` дар ин мавҷ ба агенти дигар
-              // тааллуқ дорад ва синфи нав ҷои эълони худро надорад.
-              style={{ height: "24px", width: "auto", marginInlineEnd: "8px" }}
               // *** ЧАРО ХАТОИ БОРКУНӢ ЛОГОТИПРО ПИНҲОН МЕКУНАД ***
               //
               // `logo_url` URL-и ИМЗОШУДАИ S3 аст ва мӯҳлат дорад. Пас аз он
@@ -384,7 +413,8 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
                   )} ${unread}`
             }
           >
-            {t("customerPortal.notifications.nav")}
+            <IconNotifications size={22} />
+            <span className="bell-label">{t("customerPortal.notifications.nav")}</span>
             {unread !== null && unread > 0 ? <span className="pill">{unread}</span> : null}
           </Link>
           {/*
@@ -413,6 +443,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             </span>
           ) : null}
           <button type="button" onClick={() => void logout()}>
+            <IconLogout size={18} />
             {t("customerPortal.auth.logout.action")}
           </button>
         </div>
@@ -420,14 +451,15 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
 
       <main className="content">{children}</main>
 
-      <nav className="bottom-nav" aria-label={t("customerPortal.nav.label")}>
+      <nav ref={navRef} className="bottom-nav" aria-label={t("customerPortal.nav.label")}>
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
             href={item.href}
             aria-current={pathname === item.href ? "page" : undefined}
           >
-            {t(item.labelKey)}
+            <item.icon size={22} />
+            <span>{t(item.labelKey)}</span>
           </Link>
         ))}
       </nav>

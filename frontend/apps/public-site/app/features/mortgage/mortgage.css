@@ -15,17 +15,28 @@
  */
 
 .mtg-page-heading {
-  padding: 2rem 0 0.5rem;
+  padding: var(--pub-stack-y) 0 0.5rem;
+  max-width: 760px;
+}
+
+.mtg-page-heading h1 {
+  margin: 0;
+}
+
+.mtg-page-heading > p:last-child {
+  margin: 14px 0 0;
+  font-size: var(--pub-text-lead);
+  color: var(--pub-ink-muted);
 }
 
 .mtg-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
-  padding-bottom: 2rem;
+  padding-bottom: var(--pub-section-y);
 }
 
-@media (min-width: 60rem) {
+@media (min-width: 900px) {
   .mtg-layout {
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     align-items: start;
@@ -33,15 +44,15 @@
 }
 
 .mtg-panel {
-  background: var(--pub-color-surface, #f8fafc);
-  border: 1px solid var(--pub-color-secondary, #cbd5e1);
-  border-radius: 0.75rem;
-  padding: 1.25rem;
+  background: var(--pub-color-background, #ffffff);
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  padding: 1.5rem;
 }
 
 .mtg-panel > h2 {
   margin-top: 0;
-  font-size: 1.25rem;
+  font-size: var(--pub-text-h3);
 }
 
 /* --- форма --- */
@@ -69,7 +80,7 @@
 
 .mtg-field label {
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: var(--pub-text-caption);
 }
 
 .mtg-field input,
@@ -77,15 +88,18 @@
   font: inherit;
   color: inherit;
   background: var(--pub-color-background, #ffffff);
-  border: 1px solid var(--pub-color-secondary, #cbd5e1);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
+  padding: 0.6rem 0.85rem;
+  min-height: 44px;
   width: 100%;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
+/* Хато: ранги семантикии сурх + матн + `aria-invalid` — ҳеҷ гоҳ танҳо ранг. */
 .mtg-field input[aria-invalid="true"] {
-  border-color: var(--pub-color-accent, #f59e0b);
+  border-color: var(--pub-status-danger);
   border-width: 2px;
 }
 
@@ -98,15 +112,15 @@
 
 .mtg-hint {
   margin: 0;
-  font-size: 0.8125rem;
-  opacity: 0.75;
+  font-size: var(--pub-text-caption);
+  color: var(--pub-ink-muted);
 }
 
 .mtg-error {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--pub-text-caption);
   font-weight: 600;
-  color: var(--pub-color-accent, #b45309);
+  color: var(--pub-status-danger);
 }
 
 .mtg-actions {
@@ -118,23 +132,38 @@
 
 .mtg-button {
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
-  display: inline-block;
-  border: 1px solid var(--pub-color-primary, #1d4ed8);
-  border-radius: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-md);
   background: transparent;
-  color: var(--pub-color-primary, #1d4ed8);
-  padding: 0.5rem 1rem;
+  color: var(--pub-color-text, #0f172a);
+  padding: 0.6rem 1.25rem;
   text-decoration: none;
-}
-
-.mtg-button-primary {
-  background: var(--pub-color-primary, #1d4ed8);
-  color: var(--pub-color-background, #ffffff);
+  transition:
+    background-color var(--pub-motion),
+    box-shadow var(--pub-motion);
 }
 
 .mtg-button:hover {
-  text-decoration: underline;
+  background: var(--pub-hover);
+  text-decoration: none;
+}
+
+/* Амали асосӣ (ҳисоб кардан) — ранги accent, ҳамон `.pub-cta`. */
+.mtg-button-primary {
+  background: var(--pub-color-accent, #f59e0b);
+  border-color: var(--pub-color-accent, #f59e0b);
+  color: var(--pub-on-accent);
+}
+
+.mtg-button-primary:hover {
+  background: var(--pub-color-accent, #f59e0b);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--pub-color-accent, #f59e0b) 35%, transparent);
 }
 
 /* --- натиҷа --- */
@@ -151,8 +180,8 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--pub-color-secondary, #e2e8f0);
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--pub-line);
 }
 
 .mtg-row dt {
@@ -166,22 +195,29 @@
 }
 
 .mtg-row-strong dd {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-family: var(--pub-font-heading, system-ui, sans-serif);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--pub-color-primary, #1d4ed8);
 }
 
 .mtg-note {
   margin: 0 0 1rem;
-  padding: 0.625rem 0.75rem;
-  border-inline-start: 4px solid var(--pub-color-accent, #f59e0b);
-  background: var(--pub-color-background, #ffffff);
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--pub-line);
+  border-inline-start: 3px solid var(--pub-color-accent, #f59e0b);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-surface, #f8fafc);
 }
 
 .mtg-error-summary {
   margin: 0 0 1rem;
-  padding: 0.75rem;
-  border: 2px solid var(--pub-color-accent, #b45309);
-  border-radius: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--pub-line);
+  border-inline-start: 3px solid var(--pub-status-danger);
+  border-radius: var(--pub-radius-md);
+  background: var(--pub-color-surface, #f8fafc);
 }
 
 .mtg-error-summary p {
@@ -200,25 +236,28 @@
 }
 
 .mtg-schedule h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.0625rem;
+  margin: 0 0 0.75rem;
+  font-size: var(--pub-text-title);
 }
 
 .mtg-table-scroll {
   overflow-x: auto;
   max-width: 100%;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius-lg);
+  background: var(--pub-color-background, #ffffff);
 }
 
 .mtg-table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.9375rem;
+  font-size: var(--pub-text-small);
 }
 
 .mtg-table th,
 .mtg-table td {
-  border-bottom: 1px solid var(--pub-color-secondary, #e2e8f0);
-  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--pub-line);
+  padding: 0.5rem 0.75rem;
   text-align: end;
   white-space: nowrap;
 }
@@ -228,12 +267,21 @@
   text-align: start;
 }
 
+.mtg-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pub-ink-muted);
+  background: var(--pub-color-surface, #f8fafc);
+}
+
 .mtg-table td {
   font-variant-numeric: tabular-nums;
 }
 
 .mtg-table tbody tr[data-final="true"] {
-  background: var(--pub-color-surface, #f1f5f9);
+  background: var(--pub-tint);
   font-weight: 600;
 }
 
@@ -241,14 +289,18 @@
 
 .mtg-disclaimer {
   margin: 1.5rem 0;
-  padding: 1rem;
-  border: 1px solid var(--pub-color-accent, #f59e0b);
-  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pub-line);
+  border-inline-start: 3px solid var(--pub-color-accent, #f59e0b);
+  border-radius: var(--pub-radius-lg);
+  background: var(--pub-color-surface, #f8fafc);
+  color: var(--pub-ink-muted);
 }
 
 .mtg-disclaimer h2 {
   margin: 0 0 0.375rem;
-  font-size: 1.0625rem;
+  font-size: var(--pub-text-title);
+  color: var(--pub-color-text, #0f172a);
 }
 
 .mtg-disclaimer p {
@@ -260,20 +312,21 @@
 }
 
 .mtg-request h2 {
-  font-size: 1.25rem;
+  font-size: var(--pub-text-h3);
   margin-bottom: 0.375rem;
 }
 
 .mtg-prefill {
   margin: 0 0 1.25rem;
-  padding: 0.75rem 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--pub-line);
   background: var(--pub-color-surface, #f8fafc);
-  border-radius: 0.75rem;
+  border-radius: var(--pub-radius-lg);
 }
 
 .mtg-prefill h2 {
   margin: 0 0 0.25rem;
-  font-size: 1.0625rem;
+  font-size: var(--pub-text-title);
 }
 
 .mtg-prefill p {

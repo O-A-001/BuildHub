@@ -66,7 +66,7 @@ export default function ProgressPage() {
           </button>
         </section>
       ) : items === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : items.length === 0 ? (
@@ -81,7 +81,7 @@ export default function ProgressPage() {
         </ul>
       )}
 
-      <section className="card">
+      <section className="card card--hint">
         <p className="k">{t("customerPortal.progress.hint")}</p>
       </section>
     </>

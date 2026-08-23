@@ -150,7 +150,7 @@ function ReportsContent() {
             );
             return (
               <li key={report.slug} style={{ ...panelStyle, display: "grid", gap: 8 }}>
-                <h2 style={{ margin: 0, fontSize: 16 }}>
+                <h2 style={{ margin: 0 }}>
                   {t(`${FINANCE_NAMESPACES.reportSlug}.${report.slug}`)}
                 </h2>
 

@@ -53,7 +53,7 @@ export function CrmLoadingState({
     return (
       <span className="row" role="status" aria-live="polite" style={{ gap: 8, ...style }}>
         <CrmSkeleton width={80} />
-        <span className="muted">{text}</span>
+        <span style={{ fontSize: 13, color: crmColors.textMuted }}>{text}</span>
       </span>
     );
   }
@@ -64,7 +64,7 @@ export function CrmLoadingState({
       aria-live="polite"
       aria-busy="true"
       className="stack"
-      style={{ gap: 10, ...(variant === "panel" ? panelStyle : null), ...style }}
+      style={{ gap: 12, ...(variant === "panel" ? panelStyle : null), ...style }}
     >
       {Array.from({ length: count }, (_unused, index) => (
         <CrmSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} height={14} />

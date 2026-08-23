@@ -17,12 +17,12 @@ import {
   WarehouseGuard,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   WarehouseVersionConflictDialog,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../../features/warehouse/shared";
 import {
@@ -43,15 +43,6 @@ import {
   warehouseRoutes,
 } from "../../../../features/warehouse/constants";
 
-const primaryButton = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  background: warehouseColors.accent,
-  color: "#fff",
-  fontWeight: 600,
-  border: `1px solid ${warehouseColors.accent}`,
-  cursor: "pointer",
-} as const;
 
 function IssueDetailContent({ issueId }: { issueId: string }) {
   const { t } = useLocale();
@@ -199,8 +190,8 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
               {canIssue && issue.status === "draft" ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void submitAction.mutate(issue.id, issue.row_version)}
                 >
@@ -210,8 +201,8 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
               {canManage && issue.status === "requested" ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void approveAction.mutate(issue.id, issue.row_version)}
                 >
@@ -221,8 +212,8 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
               {canIssue && issue.status === "approved" ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void issueAction.mutate(issue.id, issue.row_version)}
                 >
@@ -232,8 +223,8 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
               {canIssue && (issue.status === "issued" || issue.status === "partially_returned") ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={busy}
                   onClick={() => void closeAction.mutate(issue.id, issue.row_version)}
                 >
@@ -262,8 +253,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
         />
       ) : null}
 
-      <section aria-label={t("warehouse.common.lines")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.lines")}</h2>
+      <WarehouseSection title={t("warehouse.common.lines")} aria-label={t("warehouse.common.lines")}>
         {issue.lines.length === 0 ? (
           <WarehouseEmptyState compact />
         ) : (
@@ -274,7 +264,7 @@ function IssueDetailContent({ issueId }: { issueId: string }) {
             rowKey={(line) => line.id}
           />
         )}
-      </section>
+      </WarehouseSection>
 
       <WarehouseVersionConflictDialog
         error={conflict}

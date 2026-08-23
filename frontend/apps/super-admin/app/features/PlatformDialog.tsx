@@ -6,7 +6,9 @@
 // Ҳамон қарори диалоги архиви план (ниг. `globals.css`): overlay-и модалӣ дар
 // jsdom фокусро мебурд ва ҳар тести компонентӣ ба ҳилаи иловагӣ ниёз пайдо
 // мекард, дар ҳоле ки `role="dialog"` + `aria-modal` ба скринридер ҳамон
-// маъноро медиҳанд. Барои панели дохилӣ ин мубодилаи дуруст аст.
+// маъноро медиҳанд. Барои панели дохилӣ ин мубодилаи дуруст аст. Намуд —
+// корти баландшудаи торик бо соя (`.dialog` дар `globals.css`); амалҳо дар
+// рост: тасдиқ (аввалин дар DOM) дар канор, бекор дар паҳлӯи он.
 //
 // *** ЧАРО САРЛАВҲА `aria-labelledby` МЕГИРАД, НА `aria-label` ***
 // Матн аллакай дар DOM аст ва такрори он дар атрибут маънои ду манбаи матн
@@ -33,7 +35,7 @@ export function PlatformDialog({
     <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <h2 id={titleId}>{title}</h2>
       {children}
-      <div className="reorder">{footer}</div>
+      <div className="reorder dialog-footer">{footer}</div>
     </div>
   );
 }

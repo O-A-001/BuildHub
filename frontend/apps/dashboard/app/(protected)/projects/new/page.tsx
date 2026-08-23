@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { bhLayout } from "@buildhub/ui";
 import type { ApiErrorDetailField, ProjectWriteBody } from "@buildhub/types";
 import { useT } from "../../../components/i18nExtra";
 import { apiMessage, fieldErrors, planLimitDetail, type PlanLimitDetail } from "../_shared/errors";
@@ -41,7 +42,7 @@ export default function NewProjectPage() {
   };
 
   return (
-    <div className="stack">
+    <div className="stack" style={{ maxWidth: bhLayout.readingMaxWidth }}>
       <PageHeader
         title={t("dialog.createProjectTitle")}
         breadcrumbs={[{ href: "/projects", label: t("nav.projects") }]}

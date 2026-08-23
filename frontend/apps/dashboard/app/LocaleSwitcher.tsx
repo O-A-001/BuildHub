@@ -25,12 +25,15 @@ import { useLocale } from "./locale";
 
 export interface LocaleSwitcherProps {
   /**
-   * Синфи тугмаҳо. Пешфарз `muted` — ҳамон зоҳире, ки саҳифаи `/login` дошт.
-   * Барномаи майдонӣ ин ҷо `bhfl-touch` мегузорад: ҳадафи ламс дар он ҷо
-   * ҳатман ≥48px аст (WCAG 2.2 §2.5.8, `features/field/shared/constants.ts`).
+   * Синфи тугмаҳо. Пешфарз `muted` (тугмаҳои ҷудо). Экранҳои то-вуруди
+   * dashboard (`components/AuthFrame`) `className="bh-locale"` +
+   * `buttonClassName=""` мегузоранд — ҳамон назорати сегментии `globals.css`,
+   * ки топбари `(protected)/layout` дорад. Барномаи майдонӣ ин ҷо `bhfl-touch`
+   * мегузорад: ҳадафи ламс дар он ҷо ҳатман ≥48px аст (WCAG 2.2 §2.5.8,
+   * `features/field/shared/constants.ts`).
    */
   buttonClassName?: string;
-  /** Синфи худи гурӯҳ. Пешфарз `row`. */
+  /** Синфи худи гурӯҳ. Пешфарз `row`; `bh-locale` — намуди сегментӣ. */
   className?: string;
   style?: React.CSSProperties;
   /** `data-testid` барои гурӯҳ — тестҳо ҳамин ҷоро мегиранд. */

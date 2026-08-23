@@ -21,6 +21,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { CustomerWarrantyPeriod, CustomerWarrantyRequest } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useCustomerAuth } from "../../auth";
 import { PortalBadge } from "../../components/PortalBadge";
 import {
@@ -73,7 +74,8 @@ export default function WarrantyPage() {
       <section>
         <h1>{t("customerPortal.warranty.title")}</h1>
         <p className="muted">{t("customerPortal.warranty.subtitle")}</p>
-        <Link className="row-link" href="/warranty/new">
+        <Link className="button button--primary" href="/warranty/new">
+          <IconAdd size={18} />
           {t("customerPortal.warranty.new")}
         </Link>
       </section>
@@ -86,7 +88,7 @@ export default function WarrantyPage() {
             {t(periodsErrorKey)}
           </p>
         ) : periods === null ? (
-          <p className="muted" role="status">
+          <p className="muted loading" role="status">
             {t("customerPortal.common.state.loading")}
           </p>
         ) : periods.length === 0 ? (
@@ -138,7 +140,7 @@ export default function WarrantyPage() {
           </button>
         </section>
       ) : items === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : items.length === 0 ? (

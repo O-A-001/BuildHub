@@ -13,6 +13,7 @@ import {
 } from "../../../../../../../../lib/buildings";
 import { isPublicLocale } from "../../../../../../../../lib/tenant";
 import { FloorSelector } from "../../../../../../../components/FloorSelector";
+import { IconPlan } from "../../../../../../../components/icons";
 
 interface PageProps {
   params: Promise<{
@@ -179,15 +180,15 @@ export default async function FloorDetailPage({
       ) : null}
       <nav className="pub-container project-breadcrumb" aria-label="Breadcrumb">
         <Link href={`${context.prefix}/${locale}`}>{bootstrap.site.name}</Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`${context.prefix}/${locale}/projects`}>
           {copy.projects}
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <Link href={`${context.prefix}${floor.building.detail_path}`}>
           {floor.building.title}
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span aria-current="page">{floor.label}</span>
       </nav>
       <main
@@ -229,7 +230,9 @@ export default async function FloorDetailPage({
               </figure>
             ) : (
               <div className="floor-plan-empty" role="status">
-                <span aria-hidden="true">⌑</span>
+                <span aria-hidden="true" className="floor-plan-empty-mark">
+                  <IconPlan size={28} />
+                </span>
                 <p>{copy.noPlan}</p>
               </div>
             )}

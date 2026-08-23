@@ -17,15 +17,12 @@ import {
   type PublicSiteLocale,
 } from "@buildhub/types";
 
+import { Badge, PageHeader } from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 
-const panel: React.CSSProperties = {
-  padding: 18,
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-};
-const field: React.CSSProperties = { display: "grid", gap: 5 };
+const panel: React.CSSProperties = cmsPanel;
+const field: React.CSSProperties = { display: "grid", gap: 6, minWidth: 0 };
 const grid: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
@@ -205,6 +202,12 @@ function message(error: unknown): string {
 }
 
 export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
+  usePublicSiteStyles();
+  const renderLink = (href: string, children: React.ReactNode, className?: string) => (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
   const { client, hasPermission } = useAuth();
   const { locale } = useLocale();
   const t = copy[locale];
@@ -524,18 +527,27 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
 
   return (
     <div className="stack">
-      <header className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <Link href={`/buildings/${buildingId}`}>← Building</Link>
-          <h1>{t.title}</h1>
-          <p className="muted">
-            {profile.publication_status} · v{profile.row_version}
-          </p>
-        </div>
-        <div className="row">
+      <PageHeader
+        title={t.title}
+        backHref={`/buildings/${buildingId}`}
+        backLabel="Building"
+        renderLink={renderLink}
+        meta={
+          <>
+            <Badge tone={profile.publication_status === "published" ? "success" : "neutral"} withDot>
+              {profile.publication_status}
+            </Badge>
+            <span>v{profile.row_version}</span>
+          </>
+        }
+        actions={
+          <>
+
           {canPreview ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={busy}
               onClick={() => void preview()}
             >
@@ -545,6 +557,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
           {canPublish ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="outline"
               disabled={busy || dirty}
               onClick={() => void publication()}
             >
@@ -556,30 +570,34 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
           {canManage ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="primary"
               disabled={busy || !dirty}
               onClick={() => void save()}
             >
               {t.save}
             </button>
           ) : null}
-        </div>
-      </header>
+
+          </>
+        }
+      />
 
       {error ? (
-        <p className="error" role="alert" style={panel}>
+        <p className="error bhcms-note" role="alert" data-kind="danger" style={{ fontWeight: 600 }}>
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" style={{ ...panel, color: "#166534" }}>
+        <p role="status" className="bhcms-note" data-kind="success" style={{ fontWeight: 600 }}>
           {notice}
         </p>
       ) : null}
 
-      <section style={panel}>
-        <h2>{t.content}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.content}</h2>
         <div style={grid}>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Public slug
             <input
               disabled={
@@ -589,7 +607,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               onChange={(event) => patch({ public_slug: event.target.value })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Display order
             <input
               type="number"
@@ -601,7 +619,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Progress
             <input
               type="number"
@@ -614,7 +632,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Stage
             <input
               disabled={!canManage}
@@ -622,7 +640,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               onChange={(event) => patch({ public_stage: event.target.value })}
             />
           </label>
-          <label className="row">
+          <label className="bhcms-check">
             <input
               type="checkbox"
               disabled={!canManage}
@@ -634,12 +652,13 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <div role="tablist" className="row">
+      <section style={panel} className="stack">
+        <div role="tablist" className="bhcms-tabs">
           {PUBLIC_SITE_LOCALES.map((code) => (
             <button
               type="button"
               role="tab"
+              className="bhcms-tab"
               aria-selected={activeLocale === code}
               key={code}
               onClick={() => setActiveLocale(code)}
@@ -660,7 +679,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               ["image_alt", "Image alt"],
             ] as const
           ).map(([name, label]) => (
-            <label style={field} key={name}>
+            <label className="bhcms-field" style={field} key={name}>
               {label}
               <input
                 disabled={!canManage}
@@ -678,7 +697,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               ["seo_description", "SEO description", 3],
             ] as const
           ).map(([name, label, rows]) => (
-            <label style={{ ...field, gridColumn: "1 / -1" }} key={name}>
+            <label className="bhcms-field" style={{ ...field, gridColumn: "1 / -1" }} key={name}>
               {label}
               <textarea
                 rows={rows}
@@ -693,11 +712,11 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t.visibility}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.visibility}</h2>
         <div style={grid}>
           {toggles.map((name) => (
-            <label key={name} className="row">
+            <label key={name} className="bhcms-check">
               <input
                 type="checkbox"
                 disabled={!canManage}
@@ -710,12 +729,12 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t.media}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.media}</h2>
         <div style={grid}>
           {(["cover_image", "hero_image", "og_image"] as const).map(
             (target) => (
-              <label style={field} key={target}>
+              <label className="bhcms-field" style={field} key={target}>
                 {target.replaceAll("_", " ")}
                 <input
                   type="file"
@@ -733,9 +752,9 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.gallery}</h2>
+          <h2 className="bhcms-section-title">{t.gallery}</h2>
           <input
             type="file"
             aria-label={t.add}
@@ -749,9 +768,9 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
         <ol>
           {profile.gallery.map((row, index) => (
-            <li key={`${row.file}-${index}`} style={{ ...grid, margin: 12 }}>
+            <li key={`${row.file}-${index}`} style={{ ...grid, padding: 12, border: "1px solid var(--bh-border)", borderRadius: 8, background: "var(--bh-surface)" }}>
               <span>{row.filename ?? row.file}</span>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Alt {activeLocale.toUpperCase()}
                 <input
                   disabled={!canMedia}
@@ -770,7 +789,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Caption {activeLocale.toUpperCase()}
                 <input
                   disabled={!canMedia}
@@ -791,6 +810,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canMedia}
                 onClick={() =>
                   patch({
@@ -810,11 +831,13 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </ol>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.amenities}</h2>
+          <h2 className="bhcms-section-title">{t.amenities}</h2>
           <button
             type="button"
+            className="bh-btn"
+            data-variant="secondary"
             disabled={!canManage}
             onClick={() => {
               const row: BuildingAmenityDto = {
@@ -838,8 +861,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
         <ol>
           {profile.amenities.map((row, index) => (
-            <li key={`${row.key}-${index}`} style={{ ...grid, margin: 12 }}>
-              <label style={field}>
+            <li key={`${row.key}-${index}`} style={{ ...grid, padding: 12, border: "1px solid var(--bh-border)", borderRadius: 8, background: "var(--bh-surface)" }}>
+              <label className="bhcms-field" style={field}>
                 Key
                 <input
                   disabled={!canManage}
@@ -855,7 +878,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Icon
                 <select
                   disabled={!canManage}
@@ -888,7 +911,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   ))}
                 </select>
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Title {activeLocale.toUpperCase()}
                 <input
                   disabled={!canManage}
@@ -907,7 +930,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Description
                 <input
                   disabled={!canManage}
@@ -928,6 +951,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canManage}
                 onClick={() =>
                   patch({
@@ -944,9 +969,9 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </ol>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.documents}</h2>
+          <h2 className="bhcms-section-title">{t.documents}</h2>
           <input
             type="file"
             aria-label={t.add}
@@ -960,9 +985,9 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </div>
         <ol>
           {profile.documents.map((row, index) => (
-            <li key={`${row.file}-${index}`} style={{ ...grid, margin: 12 }}>
+            <li key={`${row.file}-${index}`} style={{ ...grid, padding: 12, border: "1px solid var(--bh-border)", borderRadius: 8, background: "var(--bh-surface)" }}>
               <span>{row.filename ?? row.file}</span>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Type
                 <select
                   disabled={!canDocuments}
@@ -993,7 +1018,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   ))}
                 </select>
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Title {activeLocale.toUpperCase()}
                 <input
                   disabled={!canDocuments}
@@ -1012,7 +1037,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   }
                 />
               </label>
-              <label className="row">
+              <label className="bhcms-check">
                 <input
                   type="checkbox"
                   disabled={!canDocuments}
@@ -1031,6 +1056,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canDocuments}
                 onClick={() =>
                   patch({
@@ -1047,10 +1074,10 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
         </ol>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
-            <h2>{t.floors}</h2>
+            <h2 className="bhcms-section-title">{t.floors}</h2>
             <p>
               {t.selected}: {selectedFloors.length}
             </p>
@@ -1059,6 +1086,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
             {canPublishFloors ? (
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={busy || dirty || !selectedFloors.length}
                 onClick={() => void bulkFloors("publish")}
               >
@@ -1068,6 +1097,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
             {canManageFloors ? (
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={busy || dirty || !selectedFloors.length}
                 onClick={() => void bulkFloors("hide")}
               >
@@ -1082,12 +1113,12 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
               floor.translations.find((row) => row.locale === activeLocale) ??
               emptyFloorTranslation(activeLocale);
             return (
-              <article key={floor.floor} style={panel}>
+              <article key={floor.floor} style={{ ...panel, padding: 14 }} className="stack">
                 <header
                   className="row"
                   style={{ justifyContent: "space-between" }}
                 >
-                  <label className="row">
+                  <label className="bhcms-check">
                     <input
                       type="checkbox"
                       checked={selectedFloors.includes(floor.floor)}
@@ -1110,6 +1141,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                     {canPreview ? (
                       <button
                         type="button"
+                        className="bh-btn"
+                        data-variant="secondary"
                         disabled={busy}
                         onClick={() => void floorPreview(floor.floor)}
                       >
@@ -1119,6 +1152,8 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                     {canPublishFloors ? (
                       <button
                         type="button"
+                        className="bh-btn"
+                        data-variant="secondary"
                         disabled={busy || dirty}
                         onClick={() => void floorPublication(floor)}
                       >
@@ -1130,7 +1165,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                   </div>
                 </header>
                 <div style={{ ...grid, marginTop: 14 }}>
-                  <label style={field}>
+                  <label className="bhcms-field" style={field}>
                     Public identifier
                     <input
                       disabled={
@@ -1145,7 +1180,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                       }
                     />
                   </label>
-                  <label style={field}>
+                  <label className="bhcms-field" style={field}>
                     Display order
                     <input
                       type="number"
@@ -1158,7 +1193,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                       }
                     />
                   </label>
-                  <label style={field}>
+                  <label className="bhcms-field" style={field}>
                     Label {activeLocale.toUpperCase()}
                     <input
                       disabled={!canManageFloors}
@@ -1170,7 +1205,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                       }
                     />
                   </label>
-                  <label style={field}>
+                  <label className="bhcms-field" style={field}>
                     Plan alt {activeLocale.toUpperCase()}
                     <input
                       disabled={!canManageFloors}
@@ -1182,7 +1217,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                       }
                     />
                   </label>
-                  <label style={field}>
+                  <label className="bhcms-field" style={field}>
                     {t.floorPlan}
                     <input
                       type="file"
@@ -1204,7 +1239,7 @@ export function BuildingPublicEditor({ buildingId }: { buildingId: string }) {
                       "show_areas",
                     ] as const
                   ).map((name) => (
-                    <label key={name} className="row">
+                    <label key={name} className="bhcms-check">
                       <input
                         type="checkbox"
                         disabled={!canManageFloors}

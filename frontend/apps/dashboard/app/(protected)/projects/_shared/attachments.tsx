@@ -13,6 +13,7 @@
 // боркунӣ таъин мешаванд — ин ба корбар бо `media.coverHint` фаҳмонида мешавад.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { createFilesApi } from "@buildhub/api-client/src/files";
 import { formatDateTime, formatDecimal, type Locale } from "@buildhub/i18n";
 import type {
@@ -26,6 +27,18 @@ import type {
   Paginated,
   UUID,
 } from "@buildhub/types";
+import {
+  Badge,
+  Button,
+  Card,
+  IconDelete,
+  IconDownload,
+  IconPhoto,
+  IconUpload,
+  Panel,
+  bhColors,
+} from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../components/coreStyles";
 import { useT } from "../../../components/i18nExtra";
 import { apiMessage, fieldErrors } from "./errors";
 import { EmptyState, ErrorBox, Loading } from "./state";
@@ -103,13 +116,24 @@ function isImage(contentType: string): boolean {
   return contentType.startsWith("image/");
 }
 
-const BADGE: React.CSSProperties = {
-  borderRadius: 999,
-  padding: "2px 8px",
-  fontSize: 11,
+const LABEL: CSSProperties = {
+  display: "block",
+  fontSize: 13,
   fontWeight: 600,
-  color: "#fff",
+  color: bhColors.textStrong,
+  lineHeight: "18px",
+  marginBottom: 6,
 };
+
+/** Тамға + назорат дар шабакаи форма. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label style={{ display: "block", minWidth: 0 }}>
+      <span style={LABEL}>{label}</span>
+      {children}
+    </label>
+  );
+}
 
 // --- Галереяи медиа ---------------------------------------------------------
 export interface MediaGalleryProps {
@@ -130,6 +154,8 @@ export function MediaGallery({
   attach,
   remove,
 }: MediaGalleryProps) {
+  useCoreSharedStyles();
+  useInventoryStyles();
   const { t, locale } = useT();
   const files = useMemo(() => createFilesApi(), []);
 
@@ -235,89 +261,81 @@ export function MediaGallery({
       <ErrorBox message={error} details={details} onRetry={() => void load()} />
 
       {canUpload && (
-        <form className="stack" onSubmit={submit} style={{ gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("dialog.uploadMediaTitle")}</h2>
-          <p className="muted" style={{ margin: 0 }}>
-            {t("media.coverHint")}
-          </p>
-          <div className="row">
-            <label className="row" style={{ gap: 6 }}>
-              <span className="muted">{t("field.file")}</span>
-              <input
-                type="file"
-                accept={IMAGE_ACCEPT}
-                required
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                style={{ maxWidth: 260 }}
-              />
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <span className="muted">{t("field.mediaKind")}</span>
-              <select
-                value={kind}
-                onChange={(event) => setKind(event.target.value)}
-                style={{ maxWidth: 190 }}
+        <Card title={t("dialog.uploadMediaTitle")} subtitle={t("media.coverHint")}>
+          <form className="stack" onSubmit={submit} style={{ gap: 14 }}>
+            <div className="bhinv-form-grid">
+              <Field label={t("field.file")}>
+                <input
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  required
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+              </Field>
+              <Field label={t("field.mediaKind")}>
+                <select value={kind} onChange={(event) => setKind(event.target.value)}>
+                  {MEDIA_KINDS.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`attachmentKind.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("field.title")}>
+                <input value={title} onChange={(event) => setTitle(event.target.value)} />
+              </Field>
+              <Field label={t("field.caption")}>
+                <input value={caption} onChange={(event) => setCaption(event.target.value)} />
+              </Field>
+              <Field label={t("field.sortOrder")}>
+                <input
+                  value={sortOrder}
+                  inputMode="numeric"
+                  onChange={(event) => setSortOrder(event.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="row" style={{ gap: 16 }}>
+              <label className="row" style={{ gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={isCover}
+                  onChange={(event) => setIsCover(event.target.checked)}
+                />
+                <span>{t("field.isCover")}</span>
+              </label>
+              <Button
+                type="submit"
+                variant="primary"
+                icon={<IconUpload size={16} />}
+                busy={busy}
+                disabled={!file}
               >
-                {MEDIA_KINDS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`attachmentKind.${value}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="row">
-            <label className="row" style={{ gap: 6 }}>
-              <span className="muted">{t("field.title")}</span>
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                style={{ maxWidth: 200 }}
-              />
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <span className="muted">{t("field.caption")}</span>
-              <input
-                value={caption}
-                onChange={(event) => setCaption(event.target.value)}
-                style={{ maxWidth: 220 }}
-              />
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <span className="muted">{t("field.sortOrder")}</span>
-              <input
-                value={sortOrder}
-                inputMode="numeric"
-                onChange={(event) => setSortOrder(event.target.value)}
-                style={{ maxWidth: 90 }}
-              />
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <input
-                type="checkbox"
-                checked={isCover}
-                onChange={(event) => setIsCover(event.target.checked)}
-                style={{ width: "auto" }}
-              />
-              <span className="muted">{t("field.isCover")}</span>
-            </label>
-            <button type="submit" disabled={busy || !file}>
-              {busy ? t("common.uploading") : t("common.upload")}
-            </button>
-          </div>
-        </form>
+                {busy ? t("common.uploading") : t("common.upload")}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <span className="muted">
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
+      >
+        <span className="muted" style={{ fontSize: 13 }}>
           {t("common.total")}: {formatDecimal(locale, String(total), 0)}
         </span>
-        <label className="row" style={{ gap: 6 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
           <span className="muted">{t("common.sort")}</span>
           <select
             value={sortMode}
             onChange={(event) => setSortMode(event.target.value === "newest" ? "newest" : "order")}
-            style={{ maxWidth: 190 }}
+            style={{ width: "auto", minWidth: 160 }}
           >
             <option value="order">{t("media.sortByOrder")}</option>
             <option value="newest">{t("media.sortByNewest")}</option>
@@ -326,45 +344,30 @@ export function MediaGallery({
       </div>
 
       {loading ? (
-        <Loading />
+        <Loading rows={3} />
       ) : sorted.length === 0 ? (
         <EmptyState />
       ) : (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "grid",
-            gap: 12,
-            gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-          }}
-        >
+        <div className="bhinv-gallery">
           {sorted.map((item) => (
-            <li key={item.id} className="card" style={{ padding: 10 }}>
-              <div
-                style={{
-                  height: 130,
-                  display: "grid",
-                  placeItems: "center",
-                  overflow: "hidden",
-                  borderRadius: 8,
-                  background: "#f1f5f9",
-                }}
-              >
+            <Panel as="article" key={item.id} padding={10}>
+              <div className="bhinv-thumb">
                 {item.url && isImage(item.content_type) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.url}
-                    alt={item.title || item.original_filename}
-                    style={{ maxWidth: "100%", maxHeight: 130, objectFit: "cover" }}
-                  />
+                  <img src={item.url} alt={item.title || item.original_filename} />
                 ) : (
-                  <span className="muted">{t("media.noPreview")}</span>
+                  <span
+                    style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <IconPhoto size={16} />
+                    {t("media.noPreview")}
+                  </span>
                 )}
               </div>
-              <div className="stack" style={{ gap: 4, marginTop: 8 }}>
-                <strong style={{ fontSize: 13 }}>{item.title || item.original_filename}</strong>
+              <div className="stack" style={{ gap: 4, marginTop: 10 }}>
+                <strong style={{ fontSize: 13, overflowWrap: "anywhere" }}>
+                  {item.title || item.original_filename}
+                </strong>
                 <span className="muted" style={{ fontSize: 12 }}>
                   {t(`attachmentKind.${item.kind}`)} · {formatSize(locale, item.size)}
                 </span>
@@ -373,19 +376,27 @@ export function MediaGallery({
                   {t("field.sortOrder")}: {formatDecimal(locale, String(item.sort_order), 0)}
                 </span>
                 {item.is_cover && (
-                  <span style={{ ...BADGE, alignSelf: "start", background: "#2563eb" }}>
-                    {t("attachmentKind.cover")}
+                  <span>
+                    <Badge tone="accent">{t("attachmentKind.cover")}</Badge>
                   </span>
                 )}
                 {canDelete && (
-                  <button type="button" onClick={() => void onDelete(item.id)} disabled={busy}>
-                    {t("common.delete")}
-                  </button>
+                  <div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<IconDelete size={14} />}
+                      onClick={() => void onDelete(item.id)}
+                      disabled={busy}
+                    >
+                      {t("common.delete")}
+                    </Button>
+                  </div>
                 )}
               </div>
-            </li>
+            </Panel>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -411,6 +422,8 @@ export function DocumentList({
   remove,
   download,
 }: DocumentListProps) {
+  useCoreSharedStyles();
+  useInventoryStyles();
   const { t, locale } = useT();
   const files = useMemo(() => createFilesApi(), []);
 
@@ -501,64 +514,69 @@ export function DocumentList({
     }
   };
 
+  const cellLabel = (label: string) => (
+    <span className="bhcore-cell-label" aria-hidden="true">
+      {label}
+    </span>
+  );
+
   return (
     <div className="stack">
       <ErrorBox message={error} details={details} onRetry={() => void load()} />
 
       {canUpload && (
-        <form className="row" onSubmit={submit}>
-          <label className="row" style={{ gap: 6 }}>
-            <span className="muted">{t("field.file")}</span>
-            <input
-              type="file"
-              accept={DOCUMENT_ACCEPT}
-              required
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              style={{ maxWidth: 240 }}
-            />
-          </label>
-          <label className="row" style={{ gap: 6 }}>
-            <span className="muted">{t("field.docType")}</span>
-            <select
-              value={docType}
-              onChange={(event) => setDocType(event.target.value)}
-              style={{ maxWidth: 200 }}
-            >
-              {DOCUMENT_TYPES.map((value) => (
-                <option key={value} value={value}>
-                  {t(`attachmentDocType.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="row" style={{ gap: 6 }}>
-            <span className="muted">{t("field.title")}</span>
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              style={{ maxWidth: 200 }}
-            />
-          </label>
-          <label className="row" style={{ gap: 6 }}>
-            <input
-              type="checkbox"
-              checked={isConfidential}
-              onChange={(event) => setIsConfidential(event.target.checked)}
-              style={{ width: "auto" }}
-            />
-            <span className="muted">{t("field.isConfidential")}</span>
-          </label>
-          <button type="submit" disabled={busy || !file}>
-            {busy ? t("common.uploading") : t("common.upload")}
-          </button>
-        </form>
+        <Card title={t("dialog.uploadDocumentTitle")}>
+          <form className="stack" onSubmit={submit} style={{ gap: 14 }}>
+            <div className="bhinv-form-grid">
+              <Field label={t("field.file")}>
+                <input
+                  type="file"
+                  accept={DOCUMENT_ACCEPT}
+                  required
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+              </Field>
+              <Field label={t("field.docType")}>
+                <select value={docType} onChange={(event) => setDocType(event.target.value)}>
+                  {DOCUMENT_TYPES.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`attachmentDocType.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("field.title")}>
+                <input value={title} onChange={(event) => setTitle(event.target.value)} />
+              </Field>
+            </div>
+            <div className="row" style={{ gap: 16 }}>
+              <label className="row" style={{ gap: 8, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={isConfidential}
+                  onChange={(event) => setIsConfidential(event.target.checked)}
+                />
+                <span>{t("field.isConfidential")}</span>
+              </label>
+              <Button
+                type="submit"
+                variant="primary"
+                icon={<IconUpload size={16} />}
+                busy={busy}
+                disabled={!file}
+              >
+                {busy ? t("common.uploading") : t("common.upload")}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {loading ? (
-        <Loading />
+        <Loading rows={3} />
       ) : (
-        <div className="table-wrap">
-          <table>
+        <div className="bhcore-table-wrap">
+          <table className="bhcore-table">
             <thead>
               <tr>
                 <th>{t("field.title")}</th>
@@ -571,26 +589,48 @@ export function DocumentList({
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td>
-                    {item.title || item.original_filename}{" "}
-                    {item.is_confidential && (
-                      <span style={{ ...BADGE, background: "#7c3aed" }}>
-                        {t("document.confidential")}
-                      </span>
-                    )}
+                  <td style={{ fontWeight: 500 }}>
+                    {cellLabel(t("field.title"))}
+                    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                      {item.title || item.original_filename}
+                      {item.is_confidential && (
+                        <Badge tone="warning">{t("document.confidential")}</Badge>
+                      )}
+                    </span>
                   </td>
-                  <td>{t(`attachmentDocType.${item.doc_type}`)}</td>
-                  <td>{formatSize(locale, item.size)}</td>
-                  <td>{formatDateTime(locale, item.created_at)}</td>
                   <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      <button type="button" onClick={() => void onDownload(item.id)}>
+                    {cellLabel(t("field.docType"))}
+                    {t(`attachmentDocType.${item.doc_type}`)}
+                  </td>
+                  <td>
+                    {cellLabel(t("field.size"))}
+                    {formatSize(locale, item.size)}
+                  </td>
+                  <td>
+                    {cellLabel(t("field.createdAt"))}
+                    {formatDateTime(locale, item.created_at)}
+                  </td>
+                  <td>
+                    {cellLabel(t("common.actions"))}
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<IconDownload size={14} />}
+                        onClick={() => void onDownload(item.id)}
+                      >
                         {t("common.download")}
-                      </button>
+                      </Button>
                       {canDelete && (
-                        <button type="button" onClick={() => void onDelete(item.id)} disabled={busy}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<IconDelete size={14} />}
+                          onClick={() => void onDelete(item.id)}
+                          disabled={busy}
+                        >
                           {t("common.delete")}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </td>
@@ -598,7 +638,11 @@ export function DocumentList({
               ))}
               {items.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="muted">
+                  <td
+                    colSpan={5}
+                    className="muted"
+                    style={{ textAlign: "center", padding: "28px 12px" }}
+                  >
                     {t("common.empty")}
                   </td>
                 </tr>

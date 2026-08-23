@@ -32,6 +32,7 @@ import { useAuth } from "@buildhub/auth";
 import { notificationChannelHint, notificationChannelName } from "@buildhub/i18n";
 import type { NotificationChannel, NotificationChannelRegistry } from "@buildhub/types";
 import { NOTIFICATION_QUIET_HOURS_EVENT_TYPE } from "@buildhub/types";
+import { Button, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CHANNEL_STATE_TONES,
@@ -45,7 +46,6 @@ import {
   NotificationSection,
   checkboxStyle,
   monoStyle,
-  notificationColors,
   notificationControlStyle,
   notificationRoutes,
   quietWindowState,
@@ -244,7 +244,7 @@ export function NotificationSettingsView() {
         title={t("notifications.settings.title")}
         subtitle={t("notifications.settings.subtitle")}
         actions={
-          <Link href={notificationRoutes.list} className="bhm-focusable">
+          <Link href={notificationRoutes.list} className="bh-btn bhm-focusable" data-variant="secondary">
             {t("notifications.nav.list")}
           </Link>
         }
@@ -293,16 +293,8 @@ export function NotificationSettingsView() {
                 key={channel.code}
                 data-channel={channel.code}
                 data-state={state}
-                className="stack"
-                style={{
-                  gap: 6,
-                  padding: 12,
-                  borderRadius: 10,
-                  border: `1px solid ${notificationColors.border}`,
-                  background: selectable
-                    ? notificationColors.surface
-                    : notificationColors.surfaceMuted,
-                }}
+                className="bhm-channel"
+                data-selectable={selectable ? "true" : "false"}
               >
                 <div className="row" style={{ gap: 8, justifyContent: "space-between" }}>
                   <label
@@ -345,14 +337,14 @@ export function NotificationSettingsView() {
                 {hintKey === "" ? null : (
                   <p
                     data-testid={`notifications-channel-reason-${channel.code}`}
-                    style={{ margin: 0, fontSize: 12, color: notificationColors.textMuted }}
+                    style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}
                   >
                     {t(hintKey)}
                   </p>
                 )}
 
                 {channel.provider_hint === "" ? null : (
-                  <span style={{ ...monoStyle, color: notificationColors.textMuted }}>
+                  <span style={{ ...monoStyle, color: bhColors.textMuted }}>
                     {`${t("notifications.channels.providerHint")}: ${channel.provider_hint}`}
                   </span>
                 )}
@@ -459,9 +451,9 @@ export function NotificationSettingsView() {
       ) : null}
 
       <div className="row" style={{ gap: 8 }}>
-        <button type="submit" className="primary bhm-focusable" disabled={!savable}>
+        <Button type="submit" variant="primary" className="bhm-focusable" busy={save.loading} disabled={!savable}>
           {save.loading ? t("notifications.settings.saving") : t("notifications.settings.save")}
-        </button>
+        </Button>
       </div>
     </form>
   );

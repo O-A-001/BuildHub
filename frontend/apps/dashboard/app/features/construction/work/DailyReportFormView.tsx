@@ -25,6 +25,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import type { DailySiteReport } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   ConstructionErrorState,
@@ -256,19 +257,22 @@ export function DailyReportFormView({
           className="row"
           style={{
             ...panelStyle,
+            padding: "12px 16px",
             gap: 10,
             alignItems: "center",
             flexWrap: "wrap",
-            borderColor: constructionColors.accent,
+            borderLeft: `3px solid ${constructionColors.accent}`,
+            background: constructionColors.accentSoft,
           }}
         >
-          <span style={{ fontSize: 13, flex: "1 1 200px" }}>
+          <span style={{ fontSize: 13, fontWeight: 600, flex: "1 1 200px", color: constructionColors.accentText }}>
             {t("construction.common.unsavedChanges")}
           </span>
           <button
             type="button"
-            className="bhc-focusable"
-            style={{ minHeight: 44 }}
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="lg"
             onClick={() => {
               const restored = draft.accept();
               if (restored !== null) {
@@ -283,8 +287,9 @@ export function DailyReportFormView({
           </button>
           <button
             type="button"
-            className="bhc-focusable"
-            style={{ minHeight: 44 }}
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="lg"
             onClick={draft.discard}
           >
             {t("construction.common.delete")}
@@ -1133,32 +1138,24 @@ export function DailyReportFormView({
         </p>
       ) : null}
 
-      <div
-        className="row"
-        style={{
-          gap: 8,
-          flexWrap: "wrap",
-          position: "sticky",
-          bottom: 0,
-          background: constructionColors.surface,
-          padding: "10px 0",
-          borderTop: `1px solid ${constructionColors.border}`,
-        }}
-      >
+      <div className="row bhc-sticky-bar" style={{ gap: 8, flexWrap: "wrap", padding: "10px 0" }}>
         <button
           type="submit"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="primary"
+          data-size="lg"
           disabled={save.loading}
+          aria-busy={save.loading || undefined}
           data-testid="construction-daily-form-submit"
-          style={{ minHeight: 44, fontWeight: 600, borderColor: constructionColors.accent }}
         >
           {save.loading ? t("construction.common.submitInProgress") : t("construction.common.save")}
         </button>
         {onCancel ? (
           <button
             type="button"
-            className="bhc-focusable"
-            style={{ minHeight: 44 }}
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="lg"
             disabled={save.loading}
             onClick={onCancel}
           >
@@ -1213,9 +1210,9 @@ function Section({
         className="bhc-focusable"
         style={{
           cursor: "pointer",
-          padding: "12px 14px",
+          padding: "12px 16px",
           fontWeight: 600,
-          fontSize: 14,
+          fontSize: 15,
           minHeight: 44,
           display: "flex",
           alignItems: "center",
@@ -1225,12 +1222,25 @@ function Section({
       >
         <span>{title}</span>
         {count === undefined ? null : (
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span
+            className="muted"
+            style={{
+              fontSize: 12,
+              fontVariantNumeric: "tabular-nums",
+              background: constructionColors.surfaceSunken,
+              borderRadius: 999,
+              padding: "0 8px",
+              lineHeight: "20px",
+            }}
+          >
             {count}
           </span>
         )}
       </summary>
-      <div className="stack" style={{ gap: 10, padding: "0 14px 14px" }}>
+      <div
+        className="stack"
+        style={{ gap: 10, padding: "12px 16px 16px", borderTop: `1px solid ${constructionColors.border}` }}
+      >
         {children}
       </div>
     </details>
@@ -1256,14 +1266,17 @@ function RowFrame({
         gap: 8,
         border: `1px solid ${constructionColors.border}`,
         borderRadius: 8,
-        padding: 10,
+        background: constructionColors.surfaceMuted,
+        padding: 12,
       }}
     >
       {children}
       <button
         type="button"
-        className="bhc-focusable"
-        style={{ minHeight: 44, justifySelf: "start" }}
+        className="bh-btn"
+        data-variant="ghost"
+        data-size="lg"
+        style={{ justifySelf: "start" }}
         onClick={onRemove}
       >
         {t("construction.common.delete")}
@@ -1284,11 +1297,14 @@ function AddRowButton({
   return (
     <button
       type="button"
-      className="bhc-focusable"
+      className="bh-btn"
+      data-variant="secondary"
+      data-size="lg"
       disabled={disabled}
-      style={{ minHeight: 44, justifySelf: "start" }}
+      style={{ justifySelf: "start" }}
       onClick={onClick}
     >
+      <IconAdd size={16} />
       {label}
     </button>
   );

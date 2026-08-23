@@ -22,6 +22,7 @@
 
 import { useAuth } from "@buildhub/auth";
 import type { SaasUsage } from "@buildhub/types";
+import { Panel } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../features/saas/navigation";
 import {
@@ -39,6 +40,7 @@ import {
   limitNameKey,
   useSaasError,
   useSaasQuery,
+  useSaasSharedStyles,
 } from "../../../features/saas/shared";
 import { SUBSCRIPTION_STATUS_TONES } from "../../../features/saas/shared/styles";
 
@@ -54,6 +56,7 @@ function UsageBody() {
   const { client } = useAuth();
   const { t, locale } = useLocale();
   const errors = useSaasError();
+  useSaasSharedStyles();
 
   const query = useSaasQuery<SaasUsage>(() => client.saas.usage.overview());
   const { data } = query;
@@ -119,7 +122,7 @@ function UsageBody() {
       {data.metrics.length === 0 ? (
         <SaasErrorState variant="notFound" message={t("saas.usage.empty")} compact />
       ) : (
-        <div className="stack" style={{ gap: 16 }}>
+        <Panel as="section" className="bhsa-groups" style={{ gap: 20 }}>
           {data.metrics.map((metric) => (
             <UsageMeter
               key={metric.resource}
@@ -138,7 +141,7 @@ function UsageBody() {
               hint={metric.over_limit ? t("saas.usage.overLimitHint") : undefined}
             />
           ))}
-        </div>
+        </Panel>
       )}
 
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>

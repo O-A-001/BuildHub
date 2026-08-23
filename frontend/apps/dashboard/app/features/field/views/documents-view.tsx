@@ -45,7 +45,6 @@
 // — на ҳамчун интихоб, на ҳамчун қимати пешфарз.
 
 import { useCallback, useState } from "react";
-import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
 import { translate } from "@buildhub/i18n";
 import type {
@@ -55,16 +54,22 @@ import type {
   Paginated,
 } from "@buildhub/types";
 
+import { IconCheck, IconDownload, IconExternal } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FieldBadge,
   FieldBanner,
   FieldEmptyState,
   FieldErrorState,
+  FieldListSection,
   FieldLoadingState,
   FieldPageHeader,
   fieldCardStyle,
   fieldColors,
+  fieldListStyle,
+  fieldRowStyle,
+  fieldStripeStyle,
   useFieldSharedStyles,
 } from "../shared";
 import {
@@ -192,7 +197,7 @@ export function FieldDocumentsView() {
           action={
             <button
               type="button"
-              className="bhfl-btn"
+              className="bhfl-btn bhfl-btn-inline"
               onClick={() => {
                 setConflict(false);
                 transmittals.reload();
@@ -214,16 +219,22 @@ export function FieldDocumentsView() {
 
       <div
         data-testid="field-documents-released"
-        style={{ ...fieldCardStyle, marginTop: 12, display: "grid", gap: 4 }}
+        style={{
+          ...fieldCardStyle,
+          ...fieldStripeStyle("info"),
+          marginTop: 12,
+          display: "grid",
+          gap: 4,
+        }}
       >
-        <strong style={{ fontSize: 14 }}>{t("field.documents.released")}</strong>
+        <strong style={{ fontSize: 15 }}>{t("field.documents.released")}</strong>
         <span style={{ fontSize: 13, color: fieldColors.textMuted }}>
           {t("field.documents.releasedHint")}
         </span>
       </div>
 
       <label style={{ display: "grid", gap: 6, marginTop: 12 }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{t("field.documents.search")}</span>
+        <span className="bhfl-label" style={{ marginBottom: 0 }}>{t("field.documents.search")}</span>
         <input
           className="bhfl-input"
           type="search"
@@ -238,13 +249,14 @@ export function FieldDocumentsView() {
         role="group"
         aria-label={t("field.documents.released")}
         data-testid="field-documents-status"
-        style={{ display: "flex", gap: 8, marginTop: 12 }}
+        className="bhfl-segment"
+        style={{ marginTop: 12 }}
       >
         {FIELD_DOCUMENT_STATUSES.map((code) => (
           <button
             key={code}
             type="button"
-            className={code === status ? "bhfl-btn bhfl-btn-primary" : "bhfl-btn"}
+            className="bhfl-btn"
             aria-pressed={code === status}
             onClick={() => setStatus(code)}
           >
@@ -263,7 +275,7 @@ export function FieldDocumentsView() {
       ) : null}
 
       {/* --- ҳуҷҷатҳо --- */}
-      <Section title={t("field.documents.title")}>
+      <FieldListSection title={t("field.documents.title")}>
         {projectId === "" ? (
           <FieldEmptyState variant="noResults" title={t("field.documents.projectPick")} hint="" />
         ) : null}
@@ -282,11 +294,21 @@ export function FieldDocumentsView() {
           />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-documents-list">
+        <ul style={fieldListStyle} data-testid="field-documents-list">
           {rows.map((item) => (
-            <li key={item.id} style={{ ...fieldCardStyle, display: "grid", gap: 6 }}>
-              <div style={rowStyle}>
-                <strong style={{ fontSize: 15 }}>{item.title}</strong>
+            <li
+              key={item.id}
+              style={{
+                ...fieldCardStyle,
+                ...fieldStripeStyle(item.status === "issued" ? "success" : "info"),
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              <div style={fieldRowStyle}>
+                <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {item.title}
+                </strong>
                 <FieldBadge
                   tone={item.status === "issued" ? "success" : "info"}
                   label={translate(locale, `construction.documentStatus.${item.status}`)}
@@ -319,18 +341,19 @@ export function FieldDocumentsView() {
                     disabled={download.loading}
                     onClick={() => onDownload(item.id, item.current_revision as string)}
                   >
-                    {t("field.documents.download")}
+                    <IconDownload size={18} />
+                    <span>{t("field.documents.download")}</span>
                   </button>
                 ) : (
                   <>
                     <a
-                      className="bhfl-btn"
+                      className="bhfl-btn bhfl-btn-primary"
                       href={links[item.id]}
                       target="_blank"
                       rel="noreferrer"
-                      style={{ display: "block", textDecoration: "none", lineHeight: "24px" }}
                     >
-                      {t("field.common.action.open")}
+                      <span>{t("field.common.action.open")}</span>
+                      <IconExternal size={16} />
                     </a>
                     <span style={{ fontSize: 12, color: fieldColors.textMuted }}>
                       {t("field.documents.downloadHint")}
@@ -341,10 +364,10 @@ export function FieldDocumentsView() {
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
 
       {/* --- transmittal-ҳо --- */}
-      <Section title={t("field.documents.transmittals")}>
+      <FieldListSection title={t("field.documents.transmittals")}>
         {transmittals.loading ? <FieldLoadingState /> : null}
         {transmittals.error ? (
           <FieldErrorState
@@ -360,11 +383,21 @@ export function FieldDocumentsView() {
           <FieldEmptyState title={t("field.documents.transmittalsEmpty")} hint="" />
         ) : null}
 
-        <ul style={listStyle} data-testid="field-documents-transmittals">
+        <ul style={fieldListStyle} data-testid="field-documents-transmittals">
           {(transmittals.data?.results ?? []).map((item) => (
-            <li key={item.id} style={{ ...fieldCardStyle, display: "grid", gap: 6 }}>
-              <div style={rowStyle}>
-                <strong style={{ fontSize: 15 }}>{item.subject}</strong>
+            <li
+              key={item.id}
+              style={{
+                ...fieldCardStyle,
+                ...fieldStripeStyle(item.status === "acknowledged" ? "success" : "info"),
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              <div style={fieldRowStyle}>
+                <strong style={{ fontSize: 16, minWidth: 0, overflowWrap: "anywhere" }}>
+                  {item.subject}
+                </strong>
                 <FieldBadge
                   tone={item.status === "acknowledged" ? "success" : "info"}
                   label={translate(locale, `construction.transmittalStatus.${item.status}`)}
@@ -392,38 +425,28 @@ export function FieldDocumentsView() {
                   disabled={acknowledge.loading}
                   onClick={() => onAcknowledge(item)}
                 >
-                  {t("field.documents.acknowledge")}
+                  <IconCheck size={18} />
+                  <span>{t("field.documents.acknowledge")}</span>
                 </button>
               ) : (
-                <span style={{ fontSize: 13, color: fieldColors.positive }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: fieldColors.positive,
+                  }}
+                >
+                  <IconCheck size={16} />
                   {t("field.documents.acknowledged")}
                 </span>
               )}
             </li>
           ))}
         </ul>
-      </Section>
+      </FieldListSection>
     </>
-  );
-}
-
-// =============================================================================
-// Ҷузъҳои дохилӣ
-// =============================================================================
-
-const listStyle = { listStyle: "none", margin: "12px 0 0", padding: 0, display: "grid", gap: 12 };
-const rowStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 8,
-} as const;
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: 24 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
-      {children}
-    </section>
   );
 }

@@ -38,6 +38,7 @@ import type {
   ProgressUpdate,
   ProjectProgressReport,
 } from "@buildhub/types";
+import { IconRefresh, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { useQueryState } from "../../../components/unit/useQueryState";
 import {
@@ -76,33 +77,35 @@ import {
   progressTransitionPermission,
 } from "./transitions";
 
-const cellStyle = {
-  padding: "8px 10px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-} as const;
-const headStyle = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
-} as const;
-
-/** Плитаи рақами ҷамъбастӣ — ҳамон намунаи саҳифаи лоиҳа. */
+/** Плитаи рақами ҷамъбастӣ — карти KPI: тамғаи uppercase, рақами tabular. */
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div
       style={{
         border: `1px solid ${constructionColors.border}`,
-        borderRadius: 10,
+        borderLeft: `3px solid ${constructionColors.accent}`,
+        borderRadius: 8,
         padding: "10px 14px",
         minWidth: 140,
         background: constructionColors.surface,
+        display: "grid",
+        gap: 4,
       }}
     >
-      <span style={{ display: "block", fontSize: 12, color: constructionColors.textMuted }}>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: constructionColors.textMuted,
+        }}
+      >
         {label}
       </span>
-      <strong style={{ fontSize: 18 }}>{value}</strong>
+      <strong style={{ ...numericStyle, fontSize: 22, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+        {value}
+      </strong>
     </div>
   );
 }
@@ -127,7 +130,7 @@ function RollupSummary({ report }: { report: ProjectProgressReport }) {
   return (
     <section style={panelStyle} aria-label={t("construction.progress.rollupTitle")}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("construction.progress.rollupTitle")}</h2>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{t("construction.progress.rollupTitle")}</h2>
         <ConstructionStatusBadge
           code={report.method}
           namespace="construction.rollupMethod"
@@ -225,21 +228,21 @@ function NodeRow({ node }: { node: ProgressNodeReport }) {
 
   return (
     <tr data-testid="construction-progress-node-row" data-node-id={node.id} data-depth={node.depth}>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.wbs.field.code")}</span>
         <strong>{node.code}</strong>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.wbs.field.name")}</span>
         <span style={{ display: "inline-block", paddingLeft: nodeIndent(node.depth) }}>
           {node.name}
         </span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.wbs.field.nodeType")}</span>
         <span>{typeKey === null ? notSet : t(typeKey)}</span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.rollup.percent")}</span>
         <ConstructionProgressBar
           value={node.percent}
@@ -247,18 +250,18 @@ function NodeRow({ node }: { node: ProgressNodeReport }) {
           style={{ minWidth: 120 }}
         />
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.rollup.ownPercent")}</span>
         <span>{node.has_own_progress ? formatPercentText(node.own_percent) : notSet}</span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.common.quantity")}</span>
         <span>
           {quantity === null ? notSet : quantity}
           {quantity !== null && unitKey !== null ? ` ${t(unitKey)}` : ""}
         </span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">
           {t("construction.progress.snapshot.field.lastProgressAt")}
         </span>
@@ -278,30 +281,30 @@ function RollupBreakdown({ report }: { report: ProjectProgressReport }) {
   return (
     <>
       <section style={panelStyle} aria-label={t("construction.wbs.treeTitle")}>
-        <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("construction.wbs.treeTitle")}</h2>
+        <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>{t("construction.wbs.treeTitle")}</h2>
         <div className="bhc-table-wrap">
           <table className="bhc-table" aria-label={t("construction.wbs.treeTitle")}>
             <thead>
               <tr>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.field.code")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.field.name")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.wbs.field.nodeType")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.rollup.percent")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.rollup.ownPercent")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.common.quantity")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.snapshot.field.lastProgressAt")}
                 </th>
               </tr>
@@ -317,20 +320,20 @@ function RollupBreakdown({ report }: { report: ProjectProgressReport }) {
 
       {report.buildings.length > 0 ? (
         <section style={panelStyle} aria-label={t("construction.analytics.building.title")}>
-          <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>
             {t("construction.analytics.building.title")}
           </h2>
           <div className="bhc-table-wrap">
             <table className="bhc-table" aria-label={t("construction.analytics.building.title")}>
               <thead>
                 <tr>
-                  <th scope="col" style={headStyle}>
+                  <th scope="col">
                     {t("construction.analytics.building.field.building")}
                   </th>
-                  <th scope="col" style={headStyle}>
+                  <th scope="col">
                     {t("construction.analytics.building.field.percent")}
                   </th>
-                  <th scope="col" style={headStyle}>
+                  <th scope="col">
                     {t("construction.analytics.building.field.nodeCount")}
                   </th>
                 </tr>
@@ -338,7 +341,7 @@ function RollupBreakdown({ report }: { report: ProjectProgressReport }) {
               <tbody>
                 {report.buildings.map((row) => (
                   <tr key={row.building_id} data-testid="construction-progress-building-row">
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.analytics.building.field.building")}
                       </span>
@@ -346,13 +349,13 @@ function RollupBreakdown({ report }: { report: ProjectProgressReport }) {
                           номи бино дар payload нест ва аз ҷои дигар сохта НАМЕШАВАД. */}
                       <code>{row.building_id.slice(0, 8)}</code>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.analytics.building.field.percent")}
                       </span>
                       <span>{formatPercentText(row.percent)}</span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.analytics.building.field.nodeCount")}
                       </span>
@@ -381,15 +384,15 @@ function UpdateRow({ update, onSelect, hasPermission }: UpdateRowProps) {
 
   return (
     <tr data-testid="construction-progress-update-row" data-update-id={update.id}>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.reportedAt")}</span>
         <span>{formatDateTime(locale, update.reported_at)}</span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.wbsNode")}</span>
         <strong>{update.wbs_node_code}</strong>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.method")}</span>
         <ConstructionStatusBadge
           code={update.method}
@@ -398,7 +401,7 @@ function UpdateRow({ update, onSelect, hasPermission }: UpdateRowProps) {
           tone="neutral"
         />
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.percent")}</span>
         <span className="stack" style={{ gap: 2 }}>
           <strong>{formatPercentText(update.percent)}</strong>
@@ -407,22 +410,22 @@ function UpdateRow({ update, onSelect, hasPermission }: UpdateRowProps) {
           </span>
         </span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.status")}</span>
         {/* Нишонаи «тасдиқшуда/дар интизор» — маҳз ҳолати воқеии сатр. */}
         <ConstructionStatusBadge code={update.status} namespace={QUALITY_NAMESPACES.progressStatus} />
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.reportedBy")}</span>
         <span>
           {update.reported_by_name === "" ? t("construction.common.unknown") : update.reported_by_name}
         </span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.progress.field.evidenceCount")}</span>
         <span>{update.evidence_count}</span>
       </td>
-      <td style={cellStyle}>
+      <td>
         <span className="bhc-cell-label">{t("construction.common.actions")}</span>
         <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           {update.allowed_transitions.map((option) => {
@@ -436,8 +439,9 @@ function UpdateRow({ update, onSelect, hasPermission }: UpdateRowProps) {
               <button
                 key={option.to_status}
                 type="button"
-                className="bhc-focusable"
-                style={{ minHeight: 44 }}
+                className="bh-btn"
+                data-variant="secondary"
+                data-size="sm"
                 data-testid={`construction-progress-transition-${option.to_status}`}
                 disabled={!allowed}
                 // Тугмаи бе иҷозат ХОМӮШ мешавад, вале ПИНҲОН не: корбар
@@ -558,7 +562,7 @@ function RecentUpdates({ updates, onTransitioned }: RecentUpdatesProps) {
 
   return (
     <section style={panelStyle} aria-label={t("construction.progress.updateTitle")}>
-      <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("construction.progress.updateTitle")}</h2>
+      <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>{t("construction.progress.updateTitle")}</h2>
 
       {updates.loading && updates.data === null ? <ConstructionLoadingState rows={3} /> : null}
 
@@ -584,28 +588,28 @@ function RecentUpdates({ updates, onTransitioned }: RecentUpdatesProps) {
           <table className="bhc-table" aria-label={t("construction.progress.updateTitle")}>
             <thead>
               <tr>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.reportedAt")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.wbsNode")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.method")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.percent")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.status")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.reportedBy")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.progress.field.evidenceCount")}
                 </th>
-                <th scope="col" style={headStyle}>{t("construction.common.actions")}</th>
+                <th scope="col">{t("construction.common.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -731,13 +735,15 @@ function ProjectProgressBody({ projectId }: { projectId: string }) {
             </label>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => {
                 report.reload();
                 updates.reload();
               }}
               disabled={report.loading}
             >
+              <IconRefresh size={16} />
               {t("construction.common.refresh")}
             </button>
           </span>

@@ -291,7 +291,7 @@ export function ExecutiveRiskCreateView() {
         </div>
 
         <div className="row" style={{ gap: 8, alignItems: "center" }}>
-          <button type="submit" className="bhx-focusable" disabled={create.loading}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
             {t("executive.common.action.save")}
           </button>
           <Link href={executiveRoutes.risks} className="bhx-focusable">

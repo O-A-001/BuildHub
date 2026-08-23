@@ -73,7 +73,9 @@ export default function LoginPage() {
           void onSubmit(event);
         }}
       >
-        <div>
+        <div className="login-head">
+          {/* Аломати BuildHub — ороиши CSS-ӣ, бе матн (ниг. `.brand-mark`). */}
+          <span className="brand-mark" aria-hidden="true" />
           <h1>{t("platform.auth.login.title")}</h1>
           <p className="muted">{t("platform.auth.login.subtitle")}</p>
         </div>

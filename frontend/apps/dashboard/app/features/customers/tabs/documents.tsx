@@ -115,7 +115,8 @@ export function CustomerDocumentsTab({ customerId }: CustomerDocumentsTabProps) 
         canManage ? (
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => {
               setTarget(row);
               setVisibility(row.visibility);
@@ -132,7 +133,7 @@ export function CustomerDocumentsTab({ customerId }: CustomerDocumentsTabProps) 
   return (
     <div className="stack" style={{ gap: 16 }}>
       <CustomersPanel title={ct("customers.documents.title")}>
-        <div className="bhc-grid-3">
+        <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.documents.type")} htmlFor="customers-document-type">
             {({ describedBy }) => (
               <select

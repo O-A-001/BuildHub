@@ -228,10 +228,10 @@ export default function ConstructionDocumentCreatePage() {
         ) : null}
 
         <div className="row" style={{ gap: 8 }}>
-          <button type="submit" className="bhc-focusable" disabled={create.loading}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
             {create.loading ? t("construction.common.submitInProgress") : t("construction.common.create")}
           </button>
-          <Link href={docsRoutes.documents} className="bhc-focusable">
+          <Link href={docsRoutes.documents} className="bh-btn" data-variant="secondary">
             {t("construction.common.cancel")}
           </Link>
         </div>

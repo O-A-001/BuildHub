@@ -74,7 +74,7 @@ export default function HandoverPage() {
           </button>
         </section>
       ) : items === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : items.length === 0 ? (

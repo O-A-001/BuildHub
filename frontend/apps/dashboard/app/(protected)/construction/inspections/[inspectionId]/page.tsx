@@ -89,14 +89,6 @@ type DialogKind = "schedule" | "start" | "reopen" | "cancel" | null;
 /** Ҳолатҳои АНҶОМЁФТА — ҳаминҳо ба тасдиқ мераванд (`approve_inspection`). */
 const FINISHED_STATUSES: readonly string[] = ["passed", "failed", "conditional"];
 
-const buttonBase = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  minHeight: 44,
-  fontWeight: 600,
-  cursor: "pointer",
-} as const;
-
 function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
   const { t, locale } = useLocale();
   const { client, hasPermission } = useAuth();
@@ -362,7 +354,7 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
         requiredPermission={errors.requiredPermission(inspection.error)}
         onRetry={inspection.reload}
         action={
-          <Link href={qualityRoutes.inspections} className="bhc-focusable">
+          <Link href={qualityRoutes.inspections} className="bh-btn" data-variant="secondary">
             {t("construction.inspections.title")}
           </Link>
         }
@@ -375,7 +367,7 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
       <ConstructionErrorState
         variant="notFound"
         action={
-          <Link href={qualityRoutes.inspections} className="bhc-focusable">
+          <Link href={qualityRoutes.inspections} className="bh-btn" data-variant="secondary">
             {t("construction.inspections.title")}
           </Link>
         }
@@ -495,7 +487,9 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
               <button
                 key={action.key}
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant={action.key === "cancel" ? "ghost" : "secondary"}
+                data-size="lg"
                 data-action={action.key}
                 disabled={!action.permitted || pending}
                 title={
@@ -504,17 +498,7 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
                     : `${t("construction.common.forbiddenTitle")}: ${action.permission}`
                 }
                 onClick={() => openDialog(action.key)}
-                style={{
-                  ...buttonBase,
-                  border: `1px solid ${
-                    action.key === "cancel"
-                      ? constructionColors.danger
-                      : constructionColors.borderStrong
-                  }`,
-                  background: constructionColors.surface,
-                  color:
-                    action.key === "cancel" ? constructionColors.danger : constructionColors.text,
-                }}
+                style={action.key === "cancel" ? { color: constructionColors.danger } : undefined}
               >
                 {t(`construction.inspections.action.${action.key}`)}
               </button>
@@ -705,19 +689,15 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
             <div>
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="primary"
+                data-size="lg"
                 data-testid="inspection-submit-results"
                 // Санҷиши МАҲАЛЛӢ ҳамон қоидаи service аст
                 // (`inspection_result_incomplete`): рафтуомади беҳударо сарфа
                 // мекунад; худи қоида дар сервер такроран месанҷад.
                 disabled={submit.loading || unchecked.length > 0 || row.item_results.length === 0}
                 onClick={() => void submit.mutate()}
-                style={{
-                  ...buttonBase,
-                  border: "none",
-                  background: constructionColors.accent,
-                  color: "#fff",
-                }}
               >
                 {t("construction.inspections.result.submitAction")}
               </button>
@@ -821,8 +801,8 @@ function InspectionDetailContent({ inspectionId }: { inspectionId: string }) {
                 key={defect.id}
                 style={{
                   border: `1px solid ${constructionColors.border}`,
-                  borderRadius: 10,
-                  padding: 10,
+                  borderRadius: 8,
+                  padding: "10px 12px",
                   display: "grid",
                   gap: 6,
                 }}
@@ -1007,15 +987,25 @@ function SummaryCell({
 }) {
   return (
     <div>
-      <dt style={{ fontSize: 12, color: constructionColors.textMuted, fontWeight: 600 }}>
+      <dt
+        style={{
+          fontSize: 12,
+          color: constructionColors.textMuted,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+        }}
+      >
         {label}
       </dt>
       <dd
         data-testid={testId}
         style={{
           margin: "2px 0 0",
-          fontSize: 18,
+          fontSize: 22,
           fontWeight: 700,
+          letterSpacing: "-0.02em",
+          fontVariantNumeric: "tabular-nums",
           color: danger ? constructionColors.danger : constructionColors.text,
         }}
       >

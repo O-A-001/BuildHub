@@ -38,6 +38,7 @@ import {
   type Membership,
   type RoleSummary,
 } from "@buildhub/types";
+import { BH_TONES, Button, IconAdd, badgeStyle, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   EMPTY_TEXT,
@@ -196,11 +197,24 @@ function MembersBody() {
             <span className="muted">{t("saas.members.noRoles")}</span>
           ) : (
             <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
-              {row.roles.map((code) => (
-                <span key={code} data-role={code} className="muted" style={{ fontSize: 12 }}>
-                  {code === OWNER_ROLE_CODE ? t("saas.members.ownerBadge") : roleName(roles.data, code)}
-                </span>
-              ))}
+              {row.roles.map((code) => {
+                // Соҳиб плейти аксент мегирад — ва ҳамеша матни «Соҳиб» (§28).
+                const palette = code === OWNER_ROLE_CODE ? BH_TONES.accent : BH_TONES.neutral;
+                return (
+                  <span
+                    key={code}
+                    data-role={code}
+                    style={{
+                      ...badgeStyle,
+                      background: palette.background,
+                      color: palette.color,
+                      borderColor: palette.border,
+                    }}
+                  >
+                    {code === OWNER_ROLE_CODE ? t("saas.members.ownerBadge") : roleName(roles.data, code)}
+                  </span>
+                );
+              })}
             </span>
           ),
       },
@@ -221,43 +235,48 @@ function MembersBody() {
         header: t("saas.members.column.actions"),
         render: (row) => (
           <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               data-testid={`member-roles-${row.id}`}
               disabled={!hasPermission("role.assign")}
               onClick={() => openRoles(row)}
             >
               {t("saas.members.action.changeRoles")}
-            </button>
+            </Button>
 
             {row.status === "suspended" ? (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 data-testid={`member-activate-${row.id}`}
                 disabled={!hasPermission("membership.update")}
                 onClick={() => setConfirm({ member: row, action: "activate" })}
               >
                 {t("saas.members.action.activate")}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 data-testid={`member-suspend-${row.id}`}
                 disabled={!hasPermission("membership.suspend")}
                 onClick={() => setConfirm({ member: row, action: "suspend" })}
               >
                 {t("saas.members.action.suspend")}
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               data-testid={`member-revoke-${row.id}`}
               disabled={!hasPermission("membership.revoke")}
               onClick={() => setConfirm({ member: row, action: "revoke" })}
+              style={{ color: bhColors.danger }}
             >
               {t("saas.members.action.revoke")}
-            </button>
+            </Button>
           </span>
         ),
       },
@@ -292,8 +311,9 @@ function MembersBody() {
           href: item.href ?? undefined,
         }))}
         actions={
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            icon={<IconAdd size={16} />}
             data-testid="member-invite"
             disabled={!hasPermission("membership.invite")}
             onClick={() => {
@@ -302,13 +322,10 @@ function MembersBody() {
             }}
           >
             {t("saas.members.action.invite")}
-          </button>
+          </Button>
         }
+        meta={<span>{t("saas.members.ownerHint")}</span>}
       />
-
-      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-        {t("saas.members.ownerHint")}
-      </p>
 
       {inviteSent ? (
         <p role="status" style={{ margin: 0 }}>
@@ -430,7 +447,7 @@ function MembersBody() {
           </SaasField>
 
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-            <legend style={{ fontSize: 13, fontWeight: 600 }}>
+            <legend style={{ fontSize: 13, fontWeight: 600, color: bhColors.textStrong, marginBottom: 6 }}>
               {t("saas.members.invite.roles")}
             </legend>
             <div className="stack" style={{ gap: 6 }}>

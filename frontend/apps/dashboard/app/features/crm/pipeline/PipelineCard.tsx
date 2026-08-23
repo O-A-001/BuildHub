@@ -69,12 +69,20 @@ export interface PipelineCardProps {
   now?: Date | number;
 }
 
+/** Сатри «тамға — қимат»; қимат рост ва tabular, то маблағҳо ҳамсаф бошанд. */
 const ROW: CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "baseline",
   gap: 8,
   fontSize: 12,
+};
+
+const ROW_VALUE: CSSProperties = {
+  margin: 0,
+  textAlign: "right",
+  fontVariantNumeric: "tabular-nums",
+  color: crmColors.text,
 };
 
 export function PipelineCard({
@@ -164,21 +172,21 @@ export function PipelineCard({
       onDragStart={handleDragStart}
       onDragEnd={onDragEnd}
       onKeyDown={handleKeyDown}
-      className="crm-focusable"
+      className="crm-kanban-card crm-focusable"
+      // Ҳалқаи норинҷӣ (`data-grabbed`) аз CSS-и муштарак меояд — ҳамон ранги
+      // интихоби тамоми маҳсулот. Матни «Ин ҷо гузоред: …» ҳамроҳ аст.
+      data-grabbed={grabbed ? "true" : undefined}
       style={{
-        border: `1px solid ${grabbed ? crmColors.accent : crmColors.border}`,
-        boxShadow: grabbed ? `0 0 0 2px ${crmColors.accent}` : undefined,
-        borderRadius: 10,
-        background: crmColors.surface,
-        padding: 10,
-        display: "grid",
-        gap: 6,
         opacity: pending ? 0.6 : 1,
         cursor: canMove && !pending ? "grab" : "default",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <Link href={opportunityHref(card.id)} className="crm-focusable" style={{ fontWeight: 600 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+        <Link
+          href={opportunityHref(card.id)}
+          className="crm-focusable"
+          style={{ fontWeight: 600, fontSize: 14, color: crmColors.text, minWidth: 0, overflowWrap: "anywhere" }}
+        >
           {card.title === "" ? t("crm.opportunities.untitled") : card.title}
         </Link>
         {menuItems.length > 0 && canMove ? (
@@ -187,7 +195,7 @@ export function PipelineCard({
       </div>
 
       {card.contact_name === "" ? null : (
-        <div style={{ fontSize: 13 }}>{card.contact_name}</div>
+        <div style={{ fontSize: 13, color: crmColors.textStrong }}>{card.contact_name}</div>
       )}
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -207,41 +215,41 @@ export function PipelineCard({
       <dl style={{ margin: 0, display: "grid", gap: 2 }}>
         <div style={ROW}>
           <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardValue")}</dt>
-          <dd style={{ margin: 0 }}>
+          <dd style={ROW_VALUE}>
             <CrmCurrency value={card.estimated_value} currency={card.currency} />
           </dd>
         </div>
         <div style={ROW}>
           <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardWeighted")}</dt>
-          <dd style={{ margin: 0 }}>
+          <dd style={ROW_VALUE}>
             <CrmCurrency value={card.weighted_value} currency={card.currency} />
           </dd>
         </div>
         <div style={ROW}>
           <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardProbability")}</dt>
-          <dd style={{ margin: 0 }}>{formatPercent(`${card.probability_percent}`, locale, 0)}</dd>
+          <dd style={ROW_VALUE}>{formatPercent(`${card.probability_percent}`, locale, 0)}</dd>
         </div>
         {card.primary_project_name === "" ? null : (
           <div style={ROW}>
             <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardProject")}</dt>
-            <dd style={{ margin: 0 }}>{card.primary_project_name}</dd>
+            <dd style={ROW_VALUE}>{card.primary_project_name}</dd>
           </div>
         )}
         {card.primary_unit_number === "" ? null : (
           <div style={ROW}>
             <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardUnit")}</dt>
-            <dd style={{ margin: 0 }}>{card.primary_unit_number}</dd>
+            <dd style={ROW_VALUE}>{card.primary_unit_number}</dd>
           </div>
         )}
         {card.assigned_to_name === "" ? null : (
           <div style={ROW}>
             <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardOwner")}</dt>
-            <dd style={{ margin: 0 }}>{card.assigned_to_name}</dd>
+            <dd style={ROW_VALUE}>{card.assigned_to_name}</dd>
           </div>
         )}
         <div style={ROW}>
           <dt style={{ color: crmColors.textMuted }}>{t("crm.pipeline.cardStageAge")}</dt>
-          <dd style={{ margin: 0 }}>
+          <dd style={ROW_VALUE}>
             {age === null ? t("crm.common.notSet") : `${age} ${t("crm.opportunities.daysInStage")}`}
           </dd>
         </div>
@@ -253,7 +261,7 @@ export function PipelineCard({
             margin: 0,
             fontSize: 12,
             fontWeight: 600,
-            color: crmColors.accent,
+            color: crmColors.accentText,
           }}
         >
           {t("crm.pipeline.moveHere")}: {targetStageName}

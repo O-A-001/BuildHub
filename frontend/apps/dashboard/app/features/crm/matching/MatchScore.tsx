@@ -13,7 +13,7 @@
 
 import type { CSSProperties } from "react";
 import { useLocale } from "../../../locale";
-import { crmColors } from "../shared/components";
+import { crmColors, useCrmSharedStyles } from "../shared/components";
 import { labelled } from "./reasons";
 
 export interface MatchScoreProps {
@@ -32,6 +32,7 @@ function fraction(score: number): number {
 
 export function MatchScore({ score, compact = false, style }: MatchScoreProps) {
   const { t } = useLocale();
+  useCrmSharedStyles();
 
   // «Хол: 63 / 100» — рақам ва ҳудуд дар матн, то screen reader маънои онро
   // фаҳмонад, на танҳо рақами танҳоро хонад.
@@ -62,24 +63,9 @@ export function MatchScore({ score, compact = false, style }: MatchScoreProps) {
           / 100
         </span>
       </div>
-      <span
-        aria-hidden="true"
-        style={{
-          display: "block",
-          height: 6,
-          borderRadius: 999,
-          background: crmColors.border,
-          overflow: "hidden",
-        }}
-      >
-        <span
-          style={{
-            display: "block",
-            height: "100%",
-            width,
-            background: crmColors.accent,
-          }}
-        />
+      {/* Хати пешрафт — трек фурӯрафта, пуркунӣ норинҷӣ (ниг. `.crm-meter`). */}
+      <span aria-hidden="true" className="crm-meter">
+        <span style={{ width }} />
       </span>
     </div>
   );

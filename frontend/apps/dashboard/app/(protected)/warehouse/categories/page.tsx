@@ -114,16 +114,8 @@ function CategoriesContent() {
           canManage ? (
             <button
               type="button"
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                border: `1px solid ${warehouseColors.accent}`,
-                cursor: "pointer",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);
@@ -153,7 +145,7 @@ function CategoriesContent() {
             margin: 0,
             padding: 0,
             border: `1px solid ${warehouseColors.border}`,
-            borderRadius: 12,
+            borderRadius: 8,
             overflow: "hidden",
           }}
         >

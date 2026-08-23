@@ -1,12 +1,13 @@
 "use client";
 
 // «Хроми» саҳифаҳои молия: сарлавҳа, контейнери филтрҳо, нишонаи ҳолат ва
-// корти рақам. Нусхаи МУВАҚҚАТИИ маҳаллӣ (ниг. шарҳи `./styles.ts`).
+// корти рақам. Нусхаи қабати insights (ниг. шарҳи `./styles.ts`).
 // Ҳамаашон презентатсионианд — маълумот аз prop, ҳеҷ дархосту иҷозат.
 
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconFilter, bhFont, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   FINANCE_STATUS_TONES,
@@ -15,6 +16,7 @@ import {
   financeColors,
   moneyStyle,
   toneFromMap,
+  useFinanceSharedStyles,
   type FinanceTone,
 } from "./styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
@@ -54,35 +56,20 @@ export function FinancePageHeader({
   style,
 }: FinancePageHeaderProps) {
   const { t } = useLocale();
+  useFinanceSharedStyles();
 
   return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${financeColors.border}`,
-        ...style,
-      }}
-    >
+    <header className="bh-page-header" style={style}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={t("finance.insights.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: financeColors.textMuted,
-            }}
-          >
+          <ol className="bh-breadcrumb">
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
                     <Link href={item.href} className="bhfi-focusable">
                       {item.label}
@@ -90,7 +77,11 @@ export function FinancePageHeader({
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{item.label}</span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: financeColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -99,31 +90,56 @@ export function FinancePageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhfi-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhfi-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: financeColors.textMuted,
+              textDecoration: "none",
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? t("common.back")}
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
-              {title}
-            </h1>
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1 id={titleId}>{title}</h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: financeColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -131,8 +147,13 @@ export function FinancePageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: financeColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: financeColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -172,6 +193,7 @@ export function FinanceFilters({
   style,
 }: FinanceFiltersProps) {
   const { t } = useLocale();
+  useFinanceSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `finance-filters-${generatedId}`;
 
@@ -198,25 +220,35 @@ export function FinanceFilters({
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${financeColors.border}`,
-          borderRadius: 10,
-          background: financeColors.surface,
+          borderRadius: bhRadius.lg,
+          background: financeColors.surfaceMuted,
           padding: "8px 12px",
         }}
       >
         <summary
           className="bhfi-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 28,
+            color: financeColors.textStrong,
+          }}
         >
+          <span style={{ color: financeColors.textMuted, display: "inline-flex" }}>
+            <IconFilter size={16} />
+          </span>
           <span style={{ fontWeight: 600 }}>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: FINANCE_TONES.info.background,
-                color: FINANCE_TONES.info.color,
-                borderColor: FINANCE_TONES.info.border,
+                background: FINANCE_TONES.accent.background,
+                color: FINANCE_TONES.accent.color,
+                borderColor: FINANCE_TONES.accent.border,
               }}
             >
               {activeText}
@@ -224,7 +256,15 @@ export function FinanceFilters({
           ) : null}
         </summary>
 
-        <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
+        <div
+          className="stack"
+          style={{
+            gap: 12,
+            paddingTop: 12,
+            marginTop: 8,
+            borderTop: `1px solid ${financeColors.border}`,
+          }}
+        >
           <div className="bhfi-grid-3">{children}</div>
 
           {onClear || actions ? (
@@ -232,7 +272,9 @@ export function FinanceFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhfi-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -306,9 +348,9 @@ export function FinanceStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
-            borderRadius: 999,
+            width: 6,
+            height: 6,
+            borderRadius: bhRadius.pill,
             background: palette.dot,
             flex: "0 0 auto",
           }}
@@ -340,6 +382,9 @@ export interface FinanceStatCardProps {
  * ҚОИДА: `value` ҳамеша аллакай форматшуда меояд. Ин компонент ҳеҷ гоҳ
  * `parseFloat` намекунад — маҳз он ҷоест, ки ҷамъи сатрҳои Decimal дар ду
  * мошин ду натиҷа медод.
+ *
+ * Оҳанг ТАНҲО тасмаи чап ва ранги рақамро иваз мекунад — корт сафед мемонад,
+ * то ҳашт корти паҳлӯ ба паҳлӯ ба ҳашт сатҳи ранга табдил наёбанд.
  */
 export function FinanceStatCard({
   label,
@@ -350,46 +395,70 @@ export function FinanceStatCard({
   href,
   style,
 }: FinanceStatCardProps) {
+  useFinanceSharedStyles();
   const palette = tone ? FINANCE_TONES[tone] : null;
+  const stripe = palette ? palette.dot : financeColors.accent;
 
   const body = (
     <>
       <span
         style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: financeColors.textMuted,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
           ...moneyStyle,
-          fontSize: 22,
+          fontSize: bhFont.size.pageTitle,
+          lineHeight: 1.15,
           fontWeight: 700,
+          letterSpacing: "-0.02em",
           color: palette ? palette.color : financeColors.text,
         }}
       >
         {value}
       </span>
-      <span style={{ fontSize: 13, color: financeColors.textMuted }}>{label}</span>
-      {hint ? (
-        <span style={{ fontSize: 11, color: financeColors.textMuted }}>{hint}</span>
-      ) : null}
+      {hint ? <span style={{ fontSize: 12, color: financeColors.textMuted }}>{hint}</span> : null}
       {footer}
     </>
   );
 
   const cardStyle: CSSProperties = {
     display: "grid",
-    gap: 4,
-    padding: 16,
-    border: `1px solid ${palette ? palette.border : financeColors.border}`,
-    borderRadius: 12,
-    background: palette ? palette.background : financeColors.surface,
+    gap: 6,
+    padding: "14px 16px",
+    border: `1px solid ${financeColors.border}`,
+    borderLeft: `3px solid ${stripe}`,
+    borderRadius: bhRadius.lg,
+    background: financeColors.surface,
+    color: financeColors.text,
     minWidth: 0,
     ...style,
   };
 
   if (href) {
     return (
-      <Link href={href} className="bhfi-focusable" style={{ ...cardStyle, textDecoration: "none" }}>
+      <Link
+        href={href}
+        className="bhfi-focusable"
+        data-tone={tone}
+        style={{ ...cardStyle, textDecoration: "none" }}
+      >
         {body}
       </Link>
     );
   }
 
-  return <div style={cardStyle}>{body}</div>;
+  return (
+    <div data-tone={tone} style={cardStyle}>
+      {body}
+    </div>
+  );
 }

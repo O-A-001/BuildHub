@@ -139,9 +139,11 @@ function DefectCreateContent() {
         <p
           style={{
             margin: 0,
-            padding: 12,
-            borderRadius: 10,
-            background: "#eff6ff",
+            padding: "10px 14px",
+            borderRadius: 8,
+            border: `1px solid ${constructionColors.border}`,
+            borderLeft: `3px solid ${constructionColors.info}`,
+            background: constructionColors.surfaceMuted,
             fontSize: 13,
           }}
         >
@@ -403,34 +405,18 @@ function DefectCreateContent() {
         <div className="bhq-actions">
           <button
             type="submit"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="primary"
+            data-size="lg"
             disabled={disabled || project === "" || form.location === "" || form.title.trim() === ""}
-            style={{
-              padding: "10px 20px",
-              borderRadius: 8,
-              border: "none",
-              background: constructionColors.accent,
-              color: "#fff",
-              fontWeight: 700,
-              cursor: "pointer",
-              minHeight: 44,
-            }}
           >
             {disabled ? t("construction.common.saving") : t("construction.common.create")}
           </button>
           <Link
             href={qualityRoutes.defects}
-            className="bhc-focusable"
-            style={{
-              padding: "10px 20px",
-              borderRadius: 8,
-              border: `1px solid ${constructionColors.borderStrong}`,
-              textDecoration: "none",
-              color: constructionColors.text,
-              minHeight: 44,
-              display: "inline-flex",
-              alignItems: "center",
-            }}
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="lg"
           >
             {t("construction.common.cancel")}
           </Link>

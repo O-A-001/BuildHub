@@ -391,7 +391,7 @@ export function CrmDictionaryManager<TRow extends CrmDictionaryBase, TCreate, TU
         />
 
         {saved ? (
-          <p role="status" aria-live="polite" style={{ margin: 0, color: crmColors.accent }}>
+          <p role="status" aria-live="polite" style={{ margin: 0, color: crmColors.positive, fontWeight: 600 }}>
             {t("crm.settings.saved")}
           </p>
         ) : null}

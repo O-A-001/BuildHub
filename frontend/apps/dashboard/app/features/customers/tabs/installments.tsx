@@ -118,7 +118,8 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           aria-pressed={selected?.id === row.id}
           onClick={() => setSelected(row)}
         >
@@ -171,7 +172,9 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 setSelected(row);
                 setDialog("generate");
@@ -181,7 +184,9 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => void activate.mutate(row)}
               disabled={activate.loading}
             >
@@ -189,7 +194,9 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 setSelected(row);
                 setRows([{ ...EMPTY_ROW }]);
@@ -451,7 +458,8 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
 
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="secondary"
                 onClick={() => setRows((previous) => previous.filter((_, p) => p !== index))}
                 disabled={rows.length <= 1}
               >
@@ -463,7 +471,8 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
           <div className="row">
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => setRows((previous) => [...previous, { ...EMPTY_ROW }])}
             >
               {ct("customers.plans.addRow")}

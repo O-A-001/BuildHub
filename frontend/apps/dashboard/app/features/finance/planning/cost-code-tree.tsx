@@ -50,8 +50,9 @@ function CostCodeBranch({
           alignItems: "center",
           flexWrap: "wrap",
           padding: "6px 8px",
-          borderRadius: 8,
-          background: selected ? FINANCE_TONES.info.background : undefined,
+          borderRadius: 6,
+          background: selected ? financeColors.accentSoft : undefined,
+          boxShadow: selected ? `inset 3px 0 0 0 ${financeColors.accent}` : undefined,
         }}
       >
         {onSelect ? (
@@ -66,7 +67,7 @@ function CostCodeBranch({
               padding: 0,
               cursor: "pointer",
               fontWeight: 600,
-              color: financeColors.accent,
+              color: selected ? financeColors.accentText : financeColors.link,
               textAlign: "left",
             }}
           >

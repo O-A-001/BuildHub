@@ -25,6 +25,7 @@
 // Ҳеҷ роҳи «хомӯшона нав кардан» вуҷуд надорад.
 
 import { useCallback, useState } from "react";
+import { monoStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { constructionColors } from "../styles";
 import { constructionRequestId, isStaleVersionError } from "../errors";
@@ -126,9 +127,7 @@ export function ConstructionVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("construction.errors.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          <code style={{ ...monoStyle, userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 

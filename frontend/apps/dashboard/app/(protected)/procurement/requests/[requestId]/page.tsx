@@ -20,6 +20,7 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementTable,
   ProcurementVersionConflictDialog,
@@ -28,8 +29,6 @@ import {
   decimalText,
   isForbiddenError,
   isNotFoundError,
-  panelStyle,
-  procurementColors,
   materialLabel,
   nameResolver,
   procurementRoutes,
@@ -64,35 +63,20 @@ function ApprovalTimeline({ status }: { status: PurchaseRequestStatus }) {
   const terminal = currentIndex === -1;
 
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.requests.timelineTitle")}</h2>
-      <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+    <ProcurementSection title={t("procurement.requests.timelineTitle")} style={{ gap: 10 }}>
+      <ol className="bhp-stages">
         {APPROVAL_CHAIN.map((step, index) => {
           const passed = !terminal && index <= currentIndex;
           const current = !terminal && index === currentIndex;
           return (
-            <li key={step} className="row" style={{ gap: 8, alignItems: "center" }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  background: passed
-                    ? procurementColors.accent
-                    : procurementColors.borderStrong,
-                }}
-              />
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: current ? 700 : 400,
-                  color: passed ? procurementColors.text : procurementColors.textMuted,
-                }}
-                aria-current={current ? "step" : undefined}
-              >
-                {t(`${PROCUREMENT_NAMESPACES.requestStatus}.${step}`)}
-              </span>
+            <li
+              key={step}
+              className="bhp-stage"
+              data-passed={passed ? "true" : undefined}
+              aria-current={current ? "step" : undefined}
+            >
+              <span className="bhp-stage-dot" aria-hidden="true" />
+              <span>{t(`${PROCUREMENT_NAMESPACES.requestStatus}.${step}`)}</span>
             </li>
           );
         })}
@@ -103,7 +87,7 @@ function ApprovalTimeline({ status }: { status: PurchaseRequestStatus }) {
           namespace={PROCUREMENT_NAMESPACES.requestStatus}
         />
       ) : null}
-    </section>
+    </ProcurementSection>
   );
 }
 
@@ -151,17 +135,13 @@ function RequestActions({
           <button
             key={spec.action}
             type="button"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
+            data-variant={spec.danger ? "danger" : "secondary"}
             onClick={() => {
               mutation.reset();
               setReason("");
               setPendingSpec(spec);
             }}
-            style={
-              spec.danger
-                ? { borderColor: procurementColors.danger, color: procurementColors.danger }
-                : undefined
-            }
           >
             {t(spec.labelKey)}
           </button>
@@ -344,8 +324,7 @@ function RequestDetailContent({ requestId }: { requestId: string }) {
         </p>
       )}
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.common.lines")}</h2>
+      <ProcurementSection title={t("procurement.common.lines")}>
         <ProcurementTable
           caption={t("procurement.common.lines")}
           columns={lineColumns}
@@ -358,7 +337,7 @@ function RequestDetailContent({ requestId }: { requestId: string }) {
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("procurement.common.serverTotalsHint")}
         </p>
-      </section>
+      </ProcurementSection>
 
       <ApprovalTimeline status={request.status} />
     </div>

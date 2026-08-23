@@ -233,7 +233,7 @@ export function ProjectOverview({ projectId }: ProjectOverviewProps) {
       <SubsectionLinks projectId={projectId} />
 
       <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.common.projects.byCostCode")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.common.projects.byCostCode")}</h2>
         {costCodes.length === 0 ? (
           <FinanceEmptyState compact title={t("finance.common.empty")} hint="" />
         ) : (

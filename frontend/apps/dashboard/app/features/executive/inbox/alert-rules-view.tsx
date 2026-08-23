@@ -247,7 +247,7 @@ export function ExecutiveAlertRulesView() {
             void create.mutate(body);
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.alerts.ruleCreate")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.alerts.ruleCreate")}</h2>
 
           <div className="bhx-grid-3">
             <label className="stack" style={{ gap: 4 }}>
@@ -402,7 +402,7 @@ export function ExecutiveAlertRulesView() {
           </p>
 
           <div className="row" style={{ gap: 8, alignItems: "center" }}>
-            <button type="submit" className="bhx-focusable" disabled={create.loading}>
+            <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
               {t("executive.common.action.save")}
             </button>
             {create.error === null ? null : (

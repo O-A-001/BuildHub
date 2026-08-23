@@ -20,8 +20,14 @@
 
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconChevronDown, IconFilter, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { CONSTRUCTION_TONES, badgeStyle, constructionColors } from "../styles";
+import {
+  CONSTRUCTION_TONES,
+  badgeStyle,
+  constructionColors,
+  useConstructionSharedStyles,
+} from "../styles";
 import { hydratedAttribute, useHydrated } from "./primitives";
 
 export interface ConstructionFiltersProps {
@@ -57,6 +63,7 @@ export function ConstructionFilters({
   style,
 }: ConstructionFiltersProps) {
   const { t } = useLocale();
+  useConstructionSharedStyles();
   const generatedId = useId();
   const regionId = id ?? `construction-filters-${generatedId}`;
 
@@ -83,9 +90,9 @@ export function ConstructionFilters({
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${constructionColors.border}`,
-          borderRadius: 10,
-          background: constructionColors.surface,
-          padding: "8px 12px",
+          borderRadius: bhRadius.lg,
+          background: open ? constructionColors.surface : constructionColors.surfaceMuted,
+          padding: "0 14px",
         }}
       >
         <summary
@@ -93,26 +100,50 @@ export function ConstructionFilters({
           // Матни ҳамроҳшуда: бе он screen reader танҳо «Филтрҳо» мешунид ва
           // намедонист, ки чанд филтр фаъол аст.
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 40,
+            fontSize: 13,
+            color: constructionColors.textStrong,
+          }}
         >
+          <span style={{ display: "inline-flex", color: constructionColors.textMuted }}>
+            <IconFilter size={16} />
+          </span>
           <span style={{ fontWeight: 600 }}>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: CONSTRUCTION_TONES.info.background,
-                color: CONSTRUCTION_TONES.info.color,
-                borderColor: CONSTRUCTION_TONES.info.border,
+                background: CONSTRUCTION_TONES.accent.background,
+                color: CONSTRUCTION_TONES.accent.color,
+                borderColor: CONSTRUCTION_TONES.accent.border,
               }}
             >
               {activeText}
             </span>
           ) : null}
+          <span
+            style={{
+              marginLeft: "auto",
+              display: "inline-flex",
+              color: constructionColors.textMuted,
+              transform: open ? "rotate(180deg)" : undefined,
+            }}
+          >
+            <IconChevronDown size={16} />
+          </span>
         </summary>
 
-        <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
-          <div className="row" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div
+          className="stack"
+          style={{ gap: 12, padding: "4px 0 14px", borderTop: `1px solid ${constructionColors.border}` }}
+        >
+          <div className="row" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap", paddingTop: 10 }}>
             {children}
           </div>
 
@@ -121,7 +152,8 @@ export function ConstructionFilters({
               {onClear ? (
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="ghost"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >

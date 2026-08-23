@@ -28,6 +28,7 @@
 
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { useBhUiStyles } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { saasRoutes } from "./constants";
 import { isFeatureUnavailableError } from "./errors";
@@ -54,6 +55,7 @@ export function SaasFeatureLockedState({
 }: SaasFeatureLockedStateProps) {
   const { t } = useLocale();
   useSaasSharedStyles();
+  useBhUiStyles();
 
   return (
     <SaasErrorState
@@ -62,7 +64,7 @@ export function SaasFeatureLockedState({
       requestId={requestId}
       style={style}
       action={
-        <Link className="bhsa-focusable" href={saasRoutes.plans}>
+        <Link className="bh-btn bhsa-focusable" data-variant="primary" href={saasRoutes.plans}>
           {t("saas.common.action.upgrade")}
         </Link>
       }

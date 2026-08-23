@@ -15,7 +15,6 @@ import {
   controlStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
 } from "../../../../features/warehouse/shared";
 import { NON_FIELD_KEY } from "../../../../features/warehouse/shared/errors";
 import {
@@ -279,17 +278,9 @@ function IssueNewContent() {
         <div className="row" style={{ gap: 8 }}>
           <button
             type="submit"
-            className="bhw-focusable"
+            className="bh-btn bhw-focusable"
             disabled={create.loading || !canSubmit}
-            style={{
-              padding: "8px 16px",
-              borderRadius: 8,
-              background: warehouseColors.accent,
-              color: "#fff",
-              fontWeight: 600,
-              border: `1px solid ${warehouseColors.accent}`,
-              cursor: "pointer",
-            }}
+            data-variant="primary"
           >
             {create.loading ? t("warehouse.common.saving") : t("warehouse.common.create")}
           </button>

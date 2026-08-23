@@ -187,7 +187,9 @@ function LeaveContent() {
               <button
                 key={chosen}
                 type="button"
-                className="bhwo-focusable"
+                className="bh-btn"
+                data-variant="ghost"
+                data-size="sm"
                 onClick={() => {
                   transition.reset();
                   setReason("");
@@ -216,7 +218,8 @@ function LeaveContent() {
           <>
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn bhwo-toggle"
+              data-variant="secondary"
               aria-pressed={view === "list"}
               onClick={() => setView("list")}
             >
@@ -224,14 +227,15 @@ function LeaveContent() {
             </button>
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn bhwo-toggle"
+              data-variant="secondary"
               aria-pressed={view === "calendar"}
               onClick={() => setView("calendar")}
             >
               {t("workforce.leaveRequests.calendar")}
             </button>
             {canManage ? (
-              <Link href={workforceOperationsRoutes.leaveNew} className="bhwo-focusable">
+              <Link href={workforceOperationsRoutes.leaveNew} className="bh-btn" data-variant="primary">
                 {t("workforce.leaveRequests.new")}
               </Link>
             ) : null}
@@ -287,7 +291,8 @@ function LeaveContent() {
           <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => {
                 if (month === 0) {
                   setYear(year - 1);
@@ -304,7 +309,8 @@ function LeaveContent() {
             </span>
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => {
                 if (month === 11) {
                   setYear(year + 1);
@@ -365,7 +371,7 @@ function LeaveContent() {
           variant={list.hasActiveFilters ? "noResults" : "empty"}
           action={
             canManage ? (
-              <Link href={workforceOperationsRoutes.leaveNew} className="bhwo-focusable">
+              <Link href={workforceOperationsRoutes.leaveNew} className="bh-btn" data-variant="primary">
                 {t("workforce.leaveRequests.new")}
               </Link>
             ) : undefined

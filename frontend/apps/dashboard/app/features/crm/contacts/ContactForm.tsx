@@ -427,7 +427,7 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
           aria-live="polite"
           style={{
             border: `1px solid ${crmColors.borderStrong}`,
-            borderRadius: 10,
+            borderRadius: 8,
             padding: "10px 14px",
             background: crmColors.surfaceMuted,
           }}

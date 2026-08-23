@@ -26,13 +26,14 @@ import {
   WarehouseEmptyState,
   WarehouseErrorState,
   WarehouseGuard,
+  WarehouseKpi,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   useWarehouseError,
   useWarehouseQuery,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import {
@@ -46,24 +47,6 @@ import {
   shortId,
   warehouseRoutes,
 } from "../../../features/warehouse/constants";
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div
-      style={{
-        display: "grid",
-        gap: 4,
-        padding: 16,
-        border: `1px solid ${warehouseColors.border}`,
-        borderRadius: 12,
-        background: warehouseColors.surface,
-      }}
-    >
-      <span style={{ fontSize: 24, fontWeight: 700 }}>{value}</span>
-      <span style={{ fontSize: 13, color: warehouseColors.textMuted }}>{label}</span>
-    </div>
-  );
-}
 
 /** Сатри ҷадвали «ҳаракатҳо аз рӯи навъ» — шумораи серверии як навъ. */
 interface MovementTypeRow {
@@ -167,7 +150,7 @@ function AnalyticsContent() {
 
       {/* --- захира (`analytics/stock/`) --- */}
       <section aria-label={t("warehouse.common.analytics.stockTitle")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 15 }}>
           {t("warehouse.common.analytics.stockTitle")}
         </h2>
         {stock.error !== null && stock.error !== undefined ? (
@@ -179,42 +162,36 @@ function AnalyticsContent() {
         ) : stock.loading || stock.data === null ? (
           <WarehouseLoadingState rows={3} />
         ) : (
-          <div
-            style={{
-              display: "grid",
-              gap: 12,
-              gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-            }}
-          >
-            <StatCard
+          <div className="bhw-kpi-grid">
+            <WarehouseKpi
               label={t("warehouse.common.analytics.lowStock")}
               value={stock.data.low_stock_materials}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.outOfStock")}
               value={stock.data.out_of_stock_materials}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.onHand")}
               value={stock.data.on_hand_total}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.reserved")}
               value={stock.data.reserved_total}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.inTransit")}
               value={stock.data.in_transit_total}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.expiringBatches")}
               value={stock.data.expiring_batches}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.quarantineBatches")}
               value={stock.data.quarantine_batches}
             />
-            <StatCard
+            <WarehouseKpi
               label={t("warehouse.common.analytics.pendingCounts")}
               value={stock.data.pending_stock_counts}
             />
@@ -224,7 +201,7 @@ function AnalyticsContent() {
 
       {/* --- ҳаракатҳо (`analytics/movements/`) --- */}
       <section aria-label={t("warehouse.common.analytics.movementsTitle")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 15 }}>
           {t("warehouse.common.analytics.movementsTitle")}
         </h2>
         {movementStats.error !== null && movementStats.error !== undefined ? (
@@ -257,7 +234,7 @@ function AnalyticsContent() {
 
       {/* --- истеъмол (`analytics/consumption/`) --- */}
       <section aria-label={t("warehouse.common.analytics.consumptionTitle")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>
+        <h2 style={{ margin: "0 0 10px", fontSize: 15 }}>
           {t("warehouse.common.analytics.consumptionTitle")}
         </h2>
         {consumption.error !== null && consumption.error !== undefined ? (
@@ -294,8 +271,7 @@ function AnalyticsContent() {
       </section>
 
       {/* --- ҳаракатҳои охирини постшуда (рӯйхат, на analytics) --- */}
-      <section aria-label={t("warehouse.common.recentMovements")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.recentMovements")}</h2>
+      <WarehouseSection title={t("warehouse.common.recentMovements")} aria-label={t("warehouse.common.recentMovements")}>
         {posted.error !== null && posted.error !== undefined ? (
           <WarehouseErrorState
             message={errors.message(posted.error)}
@@ -314,7 +290,7 @@ function AnalyticsContent() {
             loading={posted.loading}
           />
         )}
-      </section>
+      </WarehouseSection>
     </div>
   );
 }

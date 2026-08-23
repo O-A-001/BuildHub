@@ -4,6 +4,7 @@
 // сервер аст — ин ҷо ҳеҷ ҷамъ ҳисоб намешавад.
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import {
   PURCHASE_REQUEST_STATUSES,
@@ -25,7 +26,6 @@ import {
   ProcurementTable,
   controlStyle,
   dateText,
-  procurementColors,
   procurementRoutes,
   shortId,
   useProcurementError,
@@ -105,16 +105,10 @@ function RequestsContent() {
           canCreate ? (
             <Link
               href={procurementRoutes.requestNew}
-              className="bhp-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhp-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("procurement.requests.createTitle")}
             </Link>
           ) : null

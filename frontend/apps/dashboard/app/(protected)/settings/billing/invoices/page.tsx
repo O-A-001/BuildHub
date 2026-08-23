@@ -44,6 +44,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { BillingCheckout, BillingInvoice, BillingInvoiceDetail } from "@buildhub/types";
+import { Button, IconExternal, Panel, bhColors, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../../features/saas/navigation";
 import {
@@ -67,6 +68,7 @@ import {
   useSaasList,
   useSaasMutation,
   useSaasQuery,
+  useSaasSharedStyles,
   type SaasColumn,
 } from "../../../../features/saas/shared";
 import { INVOICE_STATUS_TONES } from "../../../../features/saas/shared/styles";
@@ -85,6 +87,7 @@ function InvoicesBody() {
   const { client } = useAuth();
   const { t, locale } = useLocale();
   const errors = useSaasError();
+  useSaasSharedStyles();
 
   const list = useSaasList<BillingInvoice, Record<string, never>>({
     defaults: NO_FILTERS,
@@ -120,6 +123,7 @@ function InvoicesBody() {
       {
         key: "issued",
         header: t("saas.billing.issuedAt"),
+        hideOnMobile: true,
         render: (row) => dateText(locale, row.issued_at),
       },
       {
@@ -163,13 +167,14 @@ function InvoicesBody() {
         header: t("saas.common.action.manage"),
         render: (row) => (
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               data-testid={`invoice-open-${row.id}`}
               onClick={() => setOpenId(row.id)}
             >
               {t("saas.billing.view")}
-            </button>
+            </Button>
             {/*
               Тугма танҳо дар ҳуҷҷати воқеан пардохтшаванда пайдо мешавад.
               Дар ҳуҷҷати баста он фиреб мебуд: backend 422
@@ -177,14 +182,14 @@ function InvoicesBody() {
               намефаҳмид.
             */}
             {isPayable(row) ? (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 data-testid={`invoice-pay-${row.id}`}
                 onClick={() => setPayTarget(row)}
-                style={{ fontWeight: 600 }}
               >
                 {t("saas.billing.pay")}
-              </button>
+              </Button>
             ) : null}
           </div>
         ),
@@ -404,16 +409,20 @@ function PayDialog({ invoice, onClose, onDeclared }: PayDialogProps) {
       */}
       {checkout?.checkout_url ? (
         <a
+          className="bh-btn"
+          data-variant="primary"
           data-testid="checkout-link"
           href={checkout.checkout_url}
           target="_blank"
           rel="noopener noreferrer"
+          style={{ justifySelf: "start" }}
         >
           {t("saas.billing.checkoutOpen")}
+          <IconExternal size={14} />
         </a>
       ) : null}
 
-      <section className="stack" style={{ gap: 8 }}>
+      <Panel as="section" tone="sunken" padding={16} style={{ display: "grid", gap: 10 }}>
         <strong style={{ fontSize: 13 }}>{t("saas.billing.declareTitle")}</strong>
 
         <SaasField label={t("saas.billing.declareAmount")} htmlFor="declare-amount" required>
@@ -457,15 +466,16 @@ function PayDialog({ invoice, onClose, onDeclared }: PayDialogProps) {
             {t("saas.billing.declarePending")}
           </p>
         ) : (
-          <button
-            type="button"
-            data-testid="declare-submit"
-            onClick={onSubmit}
-            disabled={!canSubmit}
-            style={{ fontWeight: 600 }}
-          >
-            {t("saas.billing.declareSubmit")}
-          </button>
+          <div>
+            <Button
+              variant={checkout?.checkout_url ? "secondary" : "primary"}
+              data-testid="declare-submit"
+              onClick={onSubmit}
+              disabled={!canSubmit}
+            >
+              {t("saas.billing.declareSubmit")}
+            </Button>
+          </div>
         )}
 
         {declare.error === null ? null : (
@@ -473,7 +483,7 @@ function PayDialog({ invoice, onClose, onDeclared }: PayDialogProps) {
             {errors.message(declare.error)}
           </p>
         )}
-      </section>
+      </Panel>
     </SaasDialog>
   );
 }
@@ -482,8 +492,8 @@ function InvoiceDetail({ invoice }: { invoice: BillingInvoiceDetail }) {
   const { t, locale } = useLocale();
 
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      <dl className="stack" style={{ gap: 4, margin: 0 }}>
+    <div className="stack" style={{ gap: 14 }}>
+      <dl style={{ margin: 0, display: "grid" }}>
         <Row label={t("saas.billing.period")} value={`${dateText(locale, invoice.period_start)} — ${dateText(locale, invoice.period_end)}`} />
         <Row label={t("saas.subscription.plan")} value={invoice.plan_code} />
         <Row label={t("saas.billing.issuedAt")} value={dateText(locale, invoice.issued_at)} />
@@ -491,46 +501,61 @@ function InvoiceDetail({ invoice }: { invoice: BillingInvoiceDetail }) {
         <Row label={t("saas.billing.paidAt")} value={dateText(locale, invoice.paid_at)} />
       </dl>
 
-      <table>
-        <caption style={{ textAlign: "left", fontWeight: 600 }}>
-          {t("saas.billing.invoicesCaption")}
-        </caption>
-        <thead>
-          <tr>
-            <th>{t("saas.billing.number")}</th>
-            <th>{t("saas.billing.amount")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoice.lines.map((line) => (
-            <tr key={line.id} data-invoice-line={line.id}>
-              <td>{line.description}</td>
-              <td data-amount={line.amount}>
-                {moneyText(locale, line.amount, invoice.currency)}
+      {/* Обёрткаи лағжанда — сатрҳои ҳисобнома дар экрани танг корт мешаванд. */}
+      <div className="bhsa-table-wrap">
+        <table className="bhsa-table">
+          <caption style={{ textAlign: "left", fontWeight: 600, fontSize: 13, padding: "8px 12px" }}>
+            {t("saas.billing.invoicesCaption")}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("saas.billing.number")}</th>
+              <th scope="col" data-numeric="1">
+                {t("saas.billing.amount")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {invoice.lines.map((line) => (
+              <tr key={line.id} data-invoice-line={line.id}>
+                <td>
+                  <span className="bhsa-cell-label" aria-hidden="true">
+                    {t("saas.billing.number")}
+                  </span>
+                  <span>{line.description}</span>
+                </td>
+                <td data-numeric="1" data-amount={line.amount}>
+                  <span className="bhsa-cell-label" aria-hidden="true">
+                    {t("saas.billing.amount")}
+                  </span>
+                  <span>{moneyText(locale, line.amount, invoice.currency)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>{t("saas.billing.tax")}</td>
+              <td data-numeric="1" data-amount={invoice.tax}>
+                {moneyText(locale, invoice.tax, invoice.currency)}
               </td>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td>{t("saas.billing.tax")}</td>
-            <td data-amount={invoice.tax}>{moneyText(locale, invoice.tax, invoice.currency)}</td>
-          </tr>
-          <tr>
-            <td>
-              <strong>{t("saas.billing.total")}</strong>
-            </td>
-            <td data-amount={invoice.total}>
-              <strong>{moneyText(locale, invoice.total, invoice.currency)}</strong>
-            </td>
-          </tr>
-        </tfoot>
-      </table>
+            <tr>
+              <td>
+                <strong>{t("saas.billing.total")}</strong>
+              </td>
+              <td data-numeric="1" data-amount={invoice.total}>
+                <strong>{moneyText(locale, invoice.total, invoice.currency)}</strong>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
       {invoice.payments.length === 0 ? null : (
         <section className="stack" style={{ gap: 4 }}>
-          <strong>{t("saas.billing.paymentMethod")}</strong>
-          <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 2 }}>
+          <strong style={{ fontSize: 13 }}>{t("saas.billing.paymentMethod")}</strong>
+          <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 2, fontSize: 13 }}>
             {invoice.payments.map((payment) => (
               <li key={payment.id} data-payment={payment.id}>
                 {moneyText(locale, payment.amount, payment.currency)} ·{" "}
@@ -559,11 +584,21 @@ function paymentMethodKey(provider: string): string {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-      <dt className="muted" style={{ margin: 0 }}>
-        {label}
-      </dt>
-      <dd style={{ margin: 0, fontWeight: 600 }}>{value || EMPTY_TEXT}</dd>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 12,
+        flexWrap: "wrap",
+        padding: "6px 0",
+        borderBottom: `1px solid ${bhColors.border}`,
+        fontSize: 13,
+      }}
+    >
+      <dt style={{ margin: 0, color: bhColors.textMuted }}>{label}</dt>
+      <dd style={{ ...numericStyle, margin: 0, fontWeight: 600, whiteSpace: "normal" }}>
+        {value || EMPTY_TEXT}
+      </dd>
     </div>
   );
 }

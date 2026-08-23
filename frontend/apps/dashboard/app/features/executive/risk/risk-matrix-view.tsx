@@ -310,7 +310,7 @@ export function ExecutiveRiskMatrixView() {
       {selected === null ? null : (
         <section className="stack" style={{ ...panelStyle, gap: 10 }}>
           <div className="row" style={{ gap: 8, justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>
+            <h2 style={{ margin: 0 }}>
               {`${t("executive.risks.matrixFiltered")}: ${t(
                 `${EXECUTIVE_NAMESPACES.riskLikelihood}.${selected.likelihood}`
               )} · ${t(`${EXECUTIVE_NAMESPACES.riskImpact}.${selected.impact}`)}`}

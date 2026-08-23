@@ -404,9 +404,9 @@ export function MatchingWorkspace({ leadId }: MatchingWorkspaceProps) {
           style={{
             gap: 6,
             padding: 12,
-            borderRadius: 10,
+            borderRadius: 8,
             border: `1px solid ${crmColors.borderStrong}`,
-            background: "#fffbeb",
+            background: crmColors.warningSoft,
           }}
         >
           <p style={{ margin: 0, fontWeight: 700, fontSize: 13 }}>

@@ -20,6 +20,7 @@
 
 import React, { useCallback, useState } from "react";
 import { ApiClientError } from "@buildhub/api-client";
+import { Button, Panel, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import { SaasField, saasControlStyle } from "./shared";
 
@@ -108,8 +109,10 @@ export function AccountPasswordPanel({
 
   return (
     <div className="stack" style={{ gap: 16 }} data-testid="account-password-panel">
-      <section className="stack" style={{ gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.security.changePassword")}</h2>
+      <Panel as="section" style={{ display: "grid", gap: 12 }}>
+        <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>
+          {t("saas.security.changePassword")}
+        </h2>
         <p className="muted" style={{ margin: 0 }}>
           {t("saas.security.changePasswordHint")}
         </p>
@@ -167,8 +170,8 @@ export function AccountPasswordPanel({
         </SaasField>
 
         <div className="row">
-          <button
-            type="button"
+          <Button
+            variant="primary"
             data-testid="account-change-password"
             disabled={busy !== ""}
             onClick={() => {
@@ -176,18 +179,20 @@ export function AccountPasswordPanel({
             }}
           >
             {t("saas.security.changePasswordSubmit")}
-          </button>
+          </Button>
         </div>
-      </section>
+      </Panel>
 
-      <section className="stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 14 }}>{t("saas.security.logoutAll")}</h3>
+      <Panel as="section" style={{ display: "grid", gap: 8 }}>
+        <h3 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>
+          {t("saas.security.logoutAll")}
+        </h3>
         <p className="muted" style={{ margin: 0 }}>
           {t("saas.security.logoutAllHint")}
         </p>
         <div className="row">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             data-testid="account-logout-all"
             disabled={busy !== ""}
             onClick={() => {
@@ -195,9 +200,9 @@ export function AccountPasswordPanel({
             }}
           >
             {t("saas.security.logoutAll")}
-          </button>
+          </Button>
         </div>
-      </section>
+      </Panel>
 
       {doneKey !== null ? (
         <p role="status" style={{ margin: 0 }} data-testid="account-password-done">

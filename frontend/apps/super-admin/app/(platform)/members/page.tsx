@@ -32,12 +32,15 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { formatDateTime, platformRoleLabel } from "@buildhub/i18n";
 import { PLATFORM_ROLES, type PlatformMembership, type PlatformRole } from "@buildhub/types";
+import { IconRefresh, IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
 import {
   PlatformEmptyView,
+  PlatformPageHeader,
   PlatformPager,
+  PlatformStatusPlate,
   PlatformTechnicalId,
 } from "../../features/pageStates";
 import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "../../features/urlFilters";
@@ -153,8 +156,7 @@ function MembersTable(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.team.title")}</h1>
-      <p className="muted">{t("platform.team.subtitle")}</p>
+      <PlatformPageHeader title={t("platform.team.title")} subtitle={t("platform.team.subtitle")} />
 
       <form
         className="form"
@@ -234,6 +236,7 @@ function MembersTable(): React.ReactElement {
           />
         </div>
         <button type="button" onClick={reload}>
+          <IconRefresh size={16} />
           {t("platform.common.action.refresh")}
         </button>
       </div>
@@ -290,7 +293,9 @@ function MembersTable(): React.ReactElement {
                       {platformRoleLabel(locale, row.role)}
                     </td>
                     <td data-label={t("platform.team.column.state")}>
-                      {live ? t("platform.team.state.live") : t("platform.team.state.revoked")}
+                      <PlatformStatusPlate code={live ? "active" : "archived"}>
+                        {live ? t("platform.team.state.live") : t("platform.team.state.revoked")}
+                      </PlatformStatusPlate>
                     </td>
                     <td data-label={t("platform.team.column.grantedAt")}>
                       {formatDateTime(locale, row.granted_at)}
@@ -300,7 +305,14 @@ function MembersTable(): React.ReactElement {
                     </td>
                     <td data-label={t("platform.team.column.note")}>{orDash(row.note)}</td>
                     <td data-label={t("platform.common.actions")}>
-                      <button type="button" disabled={!live} onClick={() => void onRevoke(row.id)}>
+                      {/* Бозпас гирифтани ҳақи платформа — амали хатарнок, сурх. */}
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={!live}
+                        onClick={() => void onRevoke(row.id)}
+                      >
+                        <IconWarning size={16} />
                         {t("platform.team.revoke.action")}
                       </button>
                     </td>

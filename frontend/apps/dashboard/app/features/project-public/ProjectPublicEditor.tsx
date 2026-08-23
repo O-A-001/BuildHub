@@ -15,15 +15,12 @@ import {
   type PublicSiteLocale,
 } from "@buildhub/types";
 
+import { Badge, PageHeader } from "@buildhub/ui";
 import { useLocale } from "../../locale";
+import { cmsPanel, usePublicSiteStyles } from "../website-settings/styles";
 
-const panel: React.CSSProperties = {
-  padding: 18,
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  background: "#fff",
-};
-const field: React.CSSProperties = { display: "grid", gap: 5 };
+const panel: React.CSSProperties = cmsPanel;
+const field: React.CSSProperties = { display: "grid", gap: 6, minWidth: 0 };
 const grid: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
@@ -178,6 +175,12 @@ function message(error: unknown): string {
 }
 
 export function ProjectPublicEditor({ projectId }: { projectId: string }) {
+  usePublicSiteStyles();
+  const renderLink = (href: string, children: React.ReactNode, className?: string) => (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
+  );
   const { client, hasPermission } = useAuth();
   const { locale } = useLocale();
   const t = copy[locale];
@@ -357,11 +360,13 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
     return (
       <div className="stack">
         {error ? (
-          <p className="error" role="alert">
+          <p className="error bhcms-note" role="alert" data-kind="danger">
             {error}
           </p>
         ) : (
-          <p>Loading…</p>
+          <p role="status" className="muted">
+            Loading…
+          </p>
         )}
       </div>
     );
@@ -397,18 +402,27 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
   ];
   return (
     <div className="stack">
-      <header className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <Link href={`/projects/${projectId}`}>← Project</Link>
-          <h1>{t.title}</h1>
-          <p className="muted">
-            {profile.publication_status} · v{profile.row_version}
-          </p>
-        </div>
-        <div className="row">
+      <PageHeader
+        title={t.title}
+        backHref={`/projects/${projectId}`}
+        backLabel="Project"
+        renderLink={renderLink}
+        meta={
+          <>
+            <Badge tone={profile.publication_status === "published" ? "success" : "neutral"} withDot>
+              {profile.publication_status}
+            </Badge>
+            <span>v{profile.row_version}</span>
+          </>
+        }
+        actions={
+          <>
+
           {canPreview ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={busy}
               onClick={() => void preview()}
             >
@@ -418,6 +432,8 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
           {canPublish ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="outline"
               disabled={busy || dirty}
               onClick={() => void publication()}
             >
@@ -429,29 +445,33 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
           {canManage ? (
             <button
               type="button"
+              className="bh-btn"
+              data-variant="primary"
               disabled={busy || !dirty}
               onClick={() => void save()}
             >
               {t.save}
             </button>
           ) : null}
-        </div>
-      </header>
+
+          </>
+        }
+      />
       {error ? (
-        <p className="error" role="alert" style={panel}>
+        <p className="error bhcms-note" role="alert" data-kind="danger" style={{ fontWeight: 600 }}>
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p role="status" style={{ ...panel, color: "#166534" }}>
+        <p role="status" className="bhcms-note" data-kind="success" style={{ fontWeight: 600 }}>
           {notice}
         </p>
       ) : null}
 
-      <section style={panel}>
-        <h2>{t.content}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.content}</h2>
         <div style={grid}>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t.slug}
             <input
               disabled={
@@ -461,7 +481,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patch({ public_slug: e.target.value })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t.order}
             <input
               type="number"
@@ -471,7 +491,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patch({ display_order: Number(e.target.value) })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t.progress}
             <input
               type="number"
@@ -484,7 +504,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t.stage}
             <input
               disabled={!canManage}
@@ -492,7 +512,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patch({ public_stage: e.target.value })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             {t.price}
             <input
               inputMode="decimal"
@@ -503,9 +523,8 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label className="row">
+          <label className="bhcms-check">
             <input
-              style={{ width: "auto" }}
               type="checkbox"
               disabled={!canManage}
               checked={profile.is_featured}
@@ -516,12 +535,13 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <div role="tablist" className="row">
+      <section style={panel} className="stack">
+        <div role="tablist" className="bhcms-tabs">
           {PUBLIC_SITE_LOCALES.map((code) => (
             <button
               type="button"
               role="tab"
+              className="bhcms-tab"
               aria-selected={activeLocale === code}
               key={code}
               onClick={() => setActiveLocale(code)}
@@ -531,7 +551,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
           ))}
         </div>
         <div style={{ ...grid, marginTop: 16 }}>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Title
             <input
               maxLength={255}
@@ -540,7 +560,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patchTranslation({ title: e.target.value })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Location
             <input
               disabled={!canManage}
@@ -550,7 +570,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Status label
             <input
               disabled={!canManage}
@@ -560,7 +580,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             CTA
             <input
               disabled={!canManage}
@@ -568,7 +588,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patchTranslation({ cta_label: e.target.value })}
             />
           </label>
-          <label style={{ ...field, gridColumn: "1 / -1" }}>
+          <label className="bhcms-field" style={{ ...field, gridColumn: "1 / -1" }}>
             Short description
             <textarea
               rows={3}
@@ -579,7 +599,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label style={{ ...field, gridColumn: "1 / -1" }}>
+          <label className="bhcms-field" style={{ ...field, gridColumn: "1 / -1" }}>
             Full description
             <textarea
               rows={8}
@@ -590,7 +610,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               }
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             SEO title
             <input
               maxLength={70}
@@ -599,7 +619,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patchTranslation({ seo_title: e.target.value })}
             />
           </label>
-          <label style={field}>
+          <label className="bhcms-field" style={field}>
             Image alt
             <input
               disabled={!canManage}
@@ -607,7 +627,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               onChange={(e) => patchTranslation({ image_alt: e.target.value })}
             />
           </label>
-          <label style={{ ...field, gridColumn: "1 / -1" }}>
+          <label className="bhcms-field" style={{ ...field, gridColumn: "1 / -1" }}>
             SEO description
             <textarea
               rows={3}
@@ -622,13 +642,12 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t.visibility}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.visibility}</h2>
         <div style={grid}>
           {toggles.map((name) => (
-            <label key={name} className="row">
+            <label key={name} className="bhcms-check">
               <input
-                style={{ width: "auto" }}
                 type="checkbox"
                 disabled={!canManage}
                 checked={Boolean(profile[name])}
@@ -640,12 +659,12 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
-        <h2>{t.media}</h2>
+      <section style={panel} className="stack">
+        <h2 className="bhcms-section-title">{t.media}</h2>
         <div style={grid}>
           {(["cover_image", "hero_image", "og_image"] as const).map(
             (target) => (
-              <label style={field} key={target}>
+              <label className="bhcms-field" style={field} key={target}>
                 {target === "cover_image"
                   ? t.cover
                   : target === "hero_image"
@@ -667,9 +686,9 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.gallery}</h2>
+          <h2 className="bhcms-section-title">{t.gallery}</h2>
           <label>
             <span className="pub-visually-hidden">{t.add}</span>
             <input
@@ -687,12 +706,12 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
           {profile.gallery.map((row, index) => (
             <li
               key={`${row.file}-${index}`}
-              style={{ ...grid, marginBottom: 12 }}
+              style={{ ...grid, padding: 12, border: "1px solid var(--bh-border)", borderRadius: 8, background: "var(--bh-surface)" }}
             >
               <span>
                 {index + 1}. {row.filename ?? row.file}
               </span>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Alt {activeLocale.toUpperCase()}
                 <input
                   disabled={!canMedia}
@@ -708,7 +727,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Caption {activeLocale.toUpperCase()}
                 <input
                   disabled={!canMedia}
@@ -726,6 +745,8 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canMedia}
                 onClick={() =>
                   patch({
@@ -742,11 +763,13 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </ol>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.amenities}</h2>
+          <h2 className="bhcms-section-title">{t.amenities}</h2>
           <button
             type="button"
+            className="bh-btn"
+            data-variant="secondary"
             disabled={!canManage}
             onClick={() => {
               const row: ProjectAmenityDto = {
@@ -771,7 +794,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         <div className="stack">
           {profile.amenities.map((row, index) => (
             <div key={`${row.key}-${index}`} style={grid}>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Key
                 <input
                   disabled={!canManage}
@@ -785,7 +808,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Icon
                 <select
                   disabled={!canManage}
@@ -814,7 +837,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   ))}
                 </select>
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Title {activeLocale.toUpperCase()}
                 <input
                   disabled={!canManage}
@@ -830,7 +853,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Description {activeLocale.toUpperCase()}
                 <input
                   disabled={!canManage}
@@ -848,6 +871,8 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canManage}
                 onClick={() =>
                   patch({
@@ -862,9 +887,9 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <section style={panel}>
+      <section style={panel} className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2>{t.documents}</h2>
+          <h2 className="bhcms-section-title">{t.documents}</h2>
           <input
             type="file"
             accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -879,10 +904,10 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
           {profile.documents.map((row, index) => (
             <li
               key={`${row.file}-${index}`}
-              style={{ ...grid, marginBottom: 12 }}
+              style={{ ...grid, padding: 12, border: "1px solid var(--bh-border)", borderRadius: 8, background: "var(--bh-surface)" }}
             >
               <span>{row.filename ?? row.file}</span>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Title {activeLocale.toUpperCase()}
                 <input
                   disabled={!canDocuments}
@@ -898,7 +923,7 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   }
                 />
               </label>
-              <label style={field}>
+              <label className="bhcms-field" style={field}>
                 Type
                 <select
                   disabled={!canDocuments}
@@ -925,10 +950,9 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
                   ))}
                 </select>
               </label>
-              <label className="row">
+              <label className="bhcms-check">
                 <input
-                  style={{ width: "auto" }}
-                  type="checkbox"
+                    type="checkbox"
                   disabled={!canDocuments}
                   checked={row.is_public}
                   onChange={(e) =>
@@ -945,6 +969,8 @@ export function ProjectPublicEditor({ projectId }: { projectId: string }) {
               </label>
               <button
                 type="button"
+                className="bh-btn"
+                data-variant="secondary"
                 disabled={!canDocuments}
                 onClick={() =>
                   patch({

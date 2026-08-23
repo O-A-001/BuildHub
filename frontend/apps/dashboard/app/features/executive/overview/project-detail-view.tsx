@@ -135,12 +135,12 @@ export function ExecutiveProjectDetailView() {
             <HealthPanel health={detail.data.health} title={t("executive.health.title")} />
 
             <section className="stack" style={{ gap: 10 }}>
-              <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.project.actionRequired")}</h2>
+              <h2 style={{ margin: 0 }}>{t("executive.project.actionRequired")}</h2>
               <ActionRequiredPanel items={detail.data.action_required} />
             </section>
 
             <section className="stack" style={{ gap: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.project.sections")}</h2>
+              <h2 style={{ margin: 0 }}>{t("executive.project.sections")}</h2>
               {Object.keys(detail.data.sections).length === 0 ? (
                 <p className="muted" style={{ margin: 0 }}>
                   {t("executive.project.noSections")}
@@ -153,7 +153,7 @@ export function ExecutiveProjectDetailView() {
                     className="stack"
                     style={{ ...panelStyle, gap: 10 }}
                   >
-                    <h3 style={{ margin: 0, fontSize: 14 }}>
+                    <h3 style={{ margin: 0 }}>
                       {t(`executive.section.${name as ExecutiveSectionCode}`)}
                     </h3>
                     <ExecutiveTable
@@ -175,7 +175,7 @@ export function ExecutiveProjectDetailView() {
 
       {/* --- KPI-и лоиҳа (10.4) --- */}
       <section className="stack" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.project.kpisTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.project.kpisTitle")}</h2>
         <ExecutiveSectionState
           loading={kpis.loading}
           error={kpis.error}

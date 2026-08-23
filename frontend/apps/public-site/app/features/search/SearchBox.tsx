@@ -16,6 +16,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { IconClose } from "../../components/icons";
 import { SEARCH } from "./messages";
 import type { Translate } from "./format";
 import type { SearchSuggestion } from "./types";
@@ -223,7 +224,7 @@ export function SearchBox({
                       onRemoveHistory(option.text);
                     }}
                   >
-                    ×
+                    <IconClose size={16} />
                   </button>
                 ) : null}
               </li>

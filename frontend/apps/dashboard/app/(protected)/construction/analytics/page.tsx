@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconDownload, IconRefresh } from "@buildhub/ui";
 import {
   CONSTRUCTION_TIMELINE_ENTITY_TYPES,
   type ConstructionDailyReportAnalytics,
@@ -44,7 +45,6 @@ import {
   ConstructionPageHeader,
   ConstructionStatusBadge,
   ConstructionTimeline,
-  constructionColors,
   controlStyle,
   panelStyle,
   useConstructionError,
@@ -362,18 +362,22 @@ export default function ConstructionAnalyticsPage() {
           <>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               onClick={() => active.reload()}
               disabled={active.loading}
             >
+              <IconRefresh size={16} />
               {t("construction.common.refresh")}
             </button>
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={exportCsv}
               disabled={csvRows.length === 0}
             >
+              <IconDownload size={16} />
               {dt("construction.analytics.dashboard.exportCsv")}
             </button>
           </>
@@ -400,23 +404,15 @@ export default function ConstructionAnalyticsPage() {
 
       {/* Бахшҳо ҳамчун навигатсия: ҳар яке дар URL мемонад. */}
       <nav aria-label={dt("construction.analytics.dashboard.section")}>
-        <ul
-          className="row"
-          style={{ listStyle: "none", margin: 0, padding: 0, gap: 8, flexWrap: "wrap" }}
-        >
+        <ul className="bhc-tabs" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {ANALYTICS_SECTIONS.map((item) => (
             <li key={item}>
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bhc-tab"
                 aria-current={item === section ? "page" : undefined}
                 data-section={item}
                 onClick={() => setState({ section: item, tpage: 1 })}
-                style={{
-                  fontWeight: item === section ? 700 : 400,
-                  borderBottom:
-                    item === section ? `2px solid ${constructionColors.accent}` : "2px solid transparent",
-                }}
               >
                 {t(ANALYTICS_SECTION_KEYS[item])}
               </button>

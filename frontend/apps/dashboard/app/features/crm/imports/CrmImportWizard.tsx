@@ -416,8 +416,8 @@ export function CrmImportWizard({ job, onJobChange }: CrmImportWizardProps) {
               style={{
                 gap: 4,
                 border: `1px solid ${crmColors.borderStrong}`,
-                borderRadius: 10,
-                background: "#fef3c7",
+                borderRadius: 8,
+                background: crmColors.warningSoft,
                 padding: 12,
               }}
             >

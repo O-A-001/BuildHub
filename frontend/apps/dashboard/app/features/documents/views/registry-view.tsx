@@ -26,10 +26,13 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { DocumentIndexEntry, DocumentKind } from "@buildhub/types";
+import { IconLock, bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { documentNavTrail } from "../navigation";
 import {
+  DocumentBadge,
   DocumentBanner,
+  DocumentDetailRow,
   DocumentEmptyState,
   DocumentErrorState,
   DocumentFilters,
@@ -147,13 +150,18 @@ export function DocumentRegistryView() {
         // сатрро сохт. Fallback ба қоидаи маҳаллӣ танҳо барои эҳтиёт аст.
         const key = row.label_key === "" ? documentKindKey(row.kind) : row.label_key;
         const label = t(key);
-        return <span>{label === key ? row.kind : label}</span>;
+        // Плейти навъ — нишонаи нейтралии росткунҷа; матн ҳамон тавр мемонад.
+        return <span className="bhd-type-plate">{label === key ? row.kind : label}</span>;
       },
     },
     {
       key: "title",
       header: t("documents.registry.column.title"),
-      render: (row) => <span>{row.title === "" ? EMPTY_TEXT : row.title}</span>,
+      render: (row) => (
+        <span style={{ fontWeight: 500, color: bhColors.text }}>
+          {row.title === "" ? EMPTY_TEXT : row.title}
+        </span>
+      ),
     },
     {
       key: "number",
@@ -191,15 +199,32 @@ export function DocumentRegistryView() {
       key: "status",
       header: t("documents.registry.column.status"),
       hideOnMobile: true,
-      render: (row) => <span>{row.status === "" ? EMPTY_TEXT : row.status}</span>,
+      // Ҳолат аз модули соҳиб меояд ва коди хом аст — плейти нейтралӣ, на матни
+      // луч: ҳамон забони визуалии сутуни «Навъ».
+      render: (row) =>
+        row.status === "" ? (
+          <span>{EMPTY_TEXT}</span>
+        ) : (
+          <DocumentBadge label={row.status} tone="neutral" withDot={false} />
+        ),
     },
     {
       key: "confidential",
       header: t("documents.registry.column.confidential"),
       // §28: махфият МАТН аст, на танҳо ранг — ҷадвали чопшуда низ бояд онро
-      // нишон диҳад.
+      // нишон диҳад. Қулф танҳо такрори визуалист.
       render: (row) => (
-        <span data-confidential={row.is_confidential ? "1" : "0"}>
+        <span
+          data-confidential={row.is_confidential ? "1" : "0"}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            color: row.is_confidential ? bhColors.warning : bhColors.textMuted,
+            fontWeight: row.is_confidential ? 600 : 400,
+          }}
+        >
+          {row.is_confidential ? <IconLock size={14} /> : null}
           {row.is_confidential
             ? t("documents.registry.confidential")
             : t("documents.registry.notConfidential")}
@@ -402,26 +427,19 @@ export function DocumentRegistryView() {
                 style={{
                   display: "grid",
                   gridTemplateColumns: "minmax(140px, auto) 1fr",
-                  gap: "4px 12px",
+                  gap: "6px 12px",
                   margin: 0,
                 }}
               >
-                <dt style={{ fontSize: 12, fontWeight: 600 }}>
-                  {t("documents.registry.column.number")}
-                </dt>
-                <dd style={{ margin: 0, ...monoStyle }}>
+                <DocumentDetailRow label={t("documents.registry.column.number")} mono>
                   {row.number === "" ? EMPTY_TEXT : row.number}
-                </dd>
-                <dt style={{ fontSize: 12, fontWeight: 600 }}>
-                  {t("documents.registry.column.owner")}
-                </dt>
-                <dd style={{ margin: 0, fontSize: 13 }}>
+                </DocumentDetailRow>
+                <DocumentDetailRow label={t("documents.registry.column.owner")}>
                   {row.owner_label === "" ? EMPTY_TEXT : row.owner_label}
-                </dd>
-                <dt style={{ fontSize: 12, fontWeight: 600 }}>
-                  {t("documents.registry.indexedAt")}
-                </dt>
-                <dd style={{ margin: 0, fontSize: 13 }}>{dateTimeText(locale, row.indexed_at)}</dd>
+                </DocumentDetailRow>
+                <DocumentDetailRow label={t("documents.registry.indexedAt")}>
+                  {dateTimeText(locale, row.indexed_at)}
+                </DocumentDetailRow>
               </dl>
             )}
           />

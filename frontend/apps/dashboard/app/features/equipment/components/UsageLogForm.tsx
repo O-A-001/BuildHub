@@ -163,16 +163,9 @@ export function UsageLogForm({ equipmentId, onCreated }: UsageLogFormProps) {
 
         <button
           type="submit"
-          className="bhe-focusable"
+          className="bh-btn bhe-focusable"
           disabled={create.loading || bothEmpty || date === ""}
-          style={{
-            padding: "8px 16px",
-            borderRadius: 8,
-            background: equipmentColors.accent,
-            border: `1px solid ${equipmentColors.accent}`,
-            color: "#fff",
-            fontWeight: 600,
-          }}
+          data-variant="primary"
         >
           {create.loading ? t("equipment.common.saving") : t("equipment.usage.createTitle")}
         </button>

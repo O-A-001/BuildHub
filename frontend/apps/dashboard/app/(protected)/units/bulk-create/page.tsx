@@ -9,12 +9,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { useInventoryStyles } from "../../../components/coreStyles";
+import { PageHeader } from "../../projects/_shared/state";
 import type { BulkCreateResult } from "@buildhub/types";
 import { normalizeDecimalInput, normalizeIntegerInput } from "../../../components/unit/decimal";
 import { useApiError } from "../../../components/unit/useApiError";
 import { useHierarchy } from "../../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../../components/unit/unitI18n";
-import { ErrorCell, LabeledField, Section } from "../../../components/unit/ui";
+import { Card, ErrorBanner, ErrorCell, LabeledField, Section } from "../../../components/unit/ui";
 
 /** Навъи алиас (на interface) — то ба `Record<string, unknown>` мувофиқ шавад. */
 type PlannedRow = {
@@ -25,6 +28,7 @@ type PlannedRow = {
 export default function BulkCreatePage() {
   const { client, hasPermission } = useAuth();
   const { t } = useUnitLocale();
+  useInventoryStyles();
   const { error, setError, fail } = useApiError();
 
   const [projectId, setProjectId] = useState("");
@@ -141,22 +145,27 @@ export default function BulkCreatePage() {
     }
   };
 
-  if (!canCreate) return <div className="error">{t("error.permission_denied")}</div>;
+  if (!canCreate) return <ErrorBanner message={t("error.permission_denied")} />;
 
   const invalidItems = (preview?.items ?? []).filter((item) => !item.valid);
   const validCount = (preview?.items ?? []).filter((item) => item.valid).length;
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{t("dialog.bulkCreateTitle")}</h1>
-        <Link href="/units">{t("units.common.backToList")}</Link>
-      </div>
+      <PageHeader
+        title={t("dialog.bulkCreateTitle")}
+        breadcrumbs={[{ href: "/units", label: t("nav.units") }]}
+      >
+        <Link href="/units" className="bh-btn" data-variant="ghost">
+          <IconBack size={16} />
+          {t("units.common.backToList")}
+        </Link>
+      </PageHeader>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBanner message={error} />
 
       <Section title={t("units.bulkCreate.scope")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={`${t("field.project")} *`} htmlFor="bh-bc-project">
             <select
               id="bh-bc-project"
@@ -229,7 +238,7 @@ export default function BulkCreatePage() {
       </Section>
 
       <Section title={t("units.bulkCreate.plan")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={t("units.bulkCreate.floorFrom")} htmlFor="bh-bc-from">
             <input
               id="bh-bc-from"
@@ -281,7 +290,7 @@ export default function BulkCreatePage() {
       </Section>
 
       <Section title={t("units.bulkCreate.defaults")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={t("field.unitType")} htmlFor="bh-bc-type">
             <select
               id="bh-bc-type"
@@ -332,11 +341,13 @@ export default function BulkCreatePage() {
       </Section>
 
       <div className="row">
-        <button type="button" onClick={() => void run("preview")} disabled={busy}>
+        <button type="button" className="bh-btn" data-variant="secondary" onClick={() => void run("preview")} disabled={busy}>
           {t("units.bulkCreate.generate")}
         </button>
         <button
           type="button"
+          className="bh-btn"
+          data-variant="primary"
           onClick={() => void run("commit")}
           disabled={busy || !preview || !preview.valid}
         >
@@ -347,18 +358,9 @@ export default function BulkCreatePage() {
       {preview && (
         <Section title={t("common.preview")}>
           <div className="cards">
-            <div className="card">
-              <div className="k">{t("units.bulkCreate.rows")}</div>
-              <div className="v">{preview.count}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("units.bulkCreate.valid")}</div>
-              <div className="v">{validCount}</div>
-            </div>
-            <div className="card">
-              <div className="k">{t("units.bulkCreate.invalid")}</div>
-              <div className="v">{invalidItems.length}</div>
-            </div>
+            <Card k={t("units.bulkCreate.rows")} v={String(preview.count)} />
+            <Card k={t("units.bulkCreate.valid")} v={String(validCount)} />
+            <Card k={t("units.bulkCreate.invalid")} v={String(invalidItems.length)} />
           </div>
           {invalidItems.length > 0 && (
             <div className="table-wrap">
@@ -390,10 +392,7 @@ export default function BulkCreatePage() {
       {committed && (
         <Section title={t("units.bulkCreate.result")}>
           <div className="cards">
-            <div className="card">
-              <div className="k">{t("units.bulkCreate.created")}</div>
-              <div className="v">{committed.created_count}</div>
-            </div>
+            <Card k={t("units.bulkCreate.created")} v={String(committed.created_count)} />
           </div>
           <p>{t("success.bulkCreated")}</p>
           <Link href="/units">{t("units.common.backToList")}</Link>

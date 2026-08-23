@@ -44,7 +44,8 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { confirmMarketingUnsubscribe, marketingUnsubscribe } from "@buildhub/api-client";
-import { Button, Card } from "@buildhub/ui";
+import { Button } from "@buildhub/ui";
+import { AuthFrame, AuthNotice } from "../components/AuthFrame";
 import { useLocale } from "../locale";
 
 /**
@@ -99,50 +100,58 @@ function UnsubscribeFlow(): React.ReactElement {
 
   if (token === "") {
     return (
-      <Card title={t("notifications.unsubscribe.title")}>
-        <div className="error" role="alert" data-testid="unsubscribe-error">
+      <>
+        <AuthNotice tone="danger" className="error" role="alert" data-testid="unsubscribe-error">
           {t("notifications.unsubscribe.missingToken")}
-        </div>
-        <p className="muted">{t("notifications.unsubscribe.invalidHint")}</p>
-      </Card>
+        </AuthNotice>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {t("notifications.unsubscribe.invalidHint")}
+        </p>
+      </>
     );
   }
 
   return (
-    <Card title={t("notifications.unsubscribe.title")}>
+    <>
       {state === "checking" ? (
-        <p className="muted" role="status" data-testid="unsubscribe-checking">
+        <p className="muted" role="status" data-testid="unsubscribe-checking" style={{ margin: 0 }}>
           {t("notifications.unsubscribe.checking")}
         </p>
       ) : null}
 
       {state === "invalid" ? (
         <>
-          <div className="error" role="alert" data-testid="unsubscribe-error">
+          <AuthNotice tone="danger" className="error" role="alert" data-testid="unsubscribe-error">
             {t("notifications.unsubscribe.invalid")}
-          </div>
-          <p className="muted">{t("notifications.unsubscribe.invalidHint")}</p>
+          </AuthNotice>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {t("notifications.unsubscribe.invalidHint")}
+          </p>
         </>
       ) : null}
 
       {state === "failed" ? (
-        <div className="error" role="alert" data-testid="unsubscribe-error">
+        <AuthNotice tone="danger" className="error" role="alert" data-testid="unsubscribe-error">
           {t("notifications.unsubscribe.failed")}
-        </div>
+        </AuthNotice>
       ) : null}
 
       {state === "ready" ? (
         <div className="stack" style={{ gap: 12 }}>
-          <p>{t("notifications.unsubscribe.intro")}</p>
+          <p style={{ margin: 0 }}>{t("notifications.unsubscribe.intro")}</p>
           {/*
             Ин ҷумла ҲАТМИСТ: бе он корбар фикр мекунад, ки бо як клик
             ҳисобномаи худро низ гум мекунад ва аз ҳамин тарс тугмаро
             намезанад — яъне «роҳи осони даст кашидан» боз кор намекунад.
           */}
-          <p className="muted">{t("notifications.unsubscribe.keepsTransactional")}</p>
-          <span data-testid="unsubscribe-confirm">
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {t("notifications.unsubscribe.keepsTransactional")}
+          </p>
+          <span data-testid="unsubscribe-confirm" className="bh-auth-actions">
             <Button
               type="button"
+              size="lg"
+              className="bh-auth-submit"
               onClick={() => {
                 void onConfirm();
               }}
@@ -157,31 +166,35 @@ function UnsubscribeFlow(): React.ReactElement {
       ) : null}
 
       {state === "already" ? (
-        <p role="status" data-testid="unsubscribe-already">
+        <AuthNotice tone="info" role="status" data-testid="unsubscribe-already">
           {t("notifications.unsubscribe.already")}
-        </p>
+        </AuthNotice>
       ) : null}
 
       {state === "done" ? (
         <div className="stack" style={{ gap: 8 }}>
-          <p role="status" data-testid="unsubscribe-done">
+          <AuthNotice tone="success" role="status" data-testid="unsubscribe-done">
             {t("notifications.unsubscribe.done")}
+          </AuthNotice>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {t("notifications.unsubscribe.keepsTransactional")}
           </p>
-          <p className="muted">{t("notifications.unsubscribe.keepsTransactional")}</p>
         </div>
       ) : null}
-    </Card>
+    </>
   );
 }
 
 export default function UnsubscribePage(): React.ReactElement {
+  const { t } = useLocale();
+  // Унвон ва чорчӯба берун аз `Suspense` мемонанд: `useSearchParams` танҳо дар
+  // `UnsubscribeFlow` аст, бинобар ин сарлавҳа ҳатто пеш аз ҳалли query
+  // render мешавад ва саҳифа «чашмак» намезанад.
   return (
-    <div className="center">
-      <div style={{ width: 420 }}>
-        <Suspense fallback={null}>
-          <UnsubscribeFlow />
-        </Suspense>
-      </div>
-    </div>
+    <AuthFrame title={t("notifications.unsubscribe.title")}>
+      <Suspense fallback={null}>
+        <UnsubscribeFlow />
+      </Suspense>
+    </AuthFrame>
   );
 }

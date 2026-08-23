@@ -19,6 +19,7 @@ import { useAuth } from "@buildhub/auth";
 import { PermissionGate } from "@buildhub/permissions";
 import type { ConstructionMilestone } from "@buildhub/types/src/construction";
 import { CONSTRUCTION_MILESTONE_STATUSES } from "@buildhub/types/src/construction";
+import { IconAdd, IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../../../locale";
 import {
   ConstructionEmptyState,
@@ -29,7 +30,6 @@ import {
   ConstructionPageHeader,
   ConstructionStatusBadge,
   ConstructionVersionConflictDialog,
-  constructionColors,
   controlStyle,
   isNotFoundError,
   localToday,
@@ -57,17 +57,6 @@ const RISK_TONE = {
   at_risk: "warning",
   on_track: "success",
   unknown: "muted",
-} as const;
-
-const cellStyle = {
-  padding: "8px 10px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-} as const;
-const headStyle = {
-  ...cellStyle,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-  borderBottom: `2px solid ${constructionColors.border}`,
 } as const;
 
 function MilestonesBody({ projectId }: { projectId: string }) {
@@ -205,13 +194,15 @@ function MilestonesBody({ projectId }: { projectId: string }) {
           canPlan ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               disabled={mutation.loading}
               onClick={() => {
                 setTarget(null);
                 setDialogMode("create");
               }}
             >
+              <IconAdd size={16} />
               {t("construction.schedule.milestone.createTitle")}
             </button>
           ) : null
@@ -303,28 +294,28 @@ function MilestonesBody({ projectId }: { projectId: string }) {
           <table className="bhc-table" aria-label={t("construction.schedule.milestone.title")}>
             <thead>
               <tr>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.milestone.field.code")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.milestone.field.name")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.milestone.field.plannedDate")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.milestone.field.actualDate")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.common.status")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.risk.label")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.schedule.milestone.field.owner")}
                 </th>
-                <th scope="col" style={headStyle}>
+                <th scope="col">
                   {t("construction.common.actions")}
                 </th>
               </tr>
@@ -334,7 +325,7 @@ function MilestonesBody({ projectId }: { projectId: string }) {
                 const risk = milestoneRisk(milestone, today);
                 return (
                   <tr key={milestone.id} data-milestone-id={milestone.id} data-risk={risk}>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.milestone.field.code")}
                       </span>
@@ -349,32 +340,32 @@ function MilestonesBody({ projectId }: { projectId: string }) {
                         ) : null}
                       </span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.milestone.field.name")}
                       </span>
                       <span>{milestone.name}</span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.milestone.field.plannedDate")}
                       </span>
                       <span>{milestone.planned_date}</span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.milestone.field.actualDate")}
                       </span>
                       <span>{milestone.actual_date ?? notSet}</span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">{t("construction.common.status")}</span>
                       <ConstructionStatusBadge
                         code={milestone.status}
                         namespace="construction.milestoneStatus"
                       />
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.risk.label")}
                       </span>
@@ -384,19 +375,21 @@ function MilestonesBody({ projectId }: { projectId: string }) {
                         tone={RISK_TONE[risk]}
                       />
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">
                         {t("construction.schedule.milestone.field.owner")}
                       </span>
                       <span>{milestone.owner_name === "" ? notSet : milestone.owner_name}</span>
                     </td>
-                    <td style={cellStyle}>
+                    <td>
                       <span className="bhc-cell-label">{t("construction.common.actions")}</span>
                       <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         {canPlan ? (
                           <button
                             type="button"
-                            className="bhc-focusable"
+                            className="bh-btn"
+                            data-variant="secondary"
+                            data-size="sm"
                             disabled={mutation.loading}
                             onClick={() => {
                               setTarget(milestone);
@@ -409,7 +402,9 @@ function MilestonesBody({ projectId }: { projectId: string }) {
                         {canManage && milestone.allowed_transitions.length > 0 ? (
                           <button
                             type="button"
-                            className="bhc-focusable"
+                            className="bh-btn"
+                            data-variant="secondary"
+                            data-size="sm"
                             disabled={mutation.loading}
                             onClick={() => {
                               setTarget(milestone);
@@ -422,7 +417,9 @@ function MilestonesBody({ projectId }: { projectId: string }) {
                         {canArchive ? (
                           <button
                             type="button"
-                            className="bhc-focusable"
+                            className="bh-btn"
+                            data-variant="ghost"
+                            data-size="sm"
                             disabled={mutation.loading}
                             onClick={() => {
                               setTarget(milestone);
@@ -446,23 +443,29 @@ function MilestonesBody({ projectId }: { projectId: string }) {
         <nav className="row" style={{ gap: 8 }} aria-label={t("construction.common.page")}>
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="sm"
             disabled={list.page <= 1}
             onClick={() => list.setPage(list.page - 1)}
           >
+            <IconChevronLeft size={14} />
             {t("construction.common.previous")}
           </button>
-          <span className="muted">
+          <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
             {t("construction.common.page")} {list.page} {t("construction.common.of")}{" "}
             {list.pageCount}
           </span>
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="sm"
             disabled={list.page >= list.pageCount}
             onClick={() => list.setPage(list.page + 1)}
           >
             {t("construction.common.next")}
+            <IconChevronRight size={14} />
           </button>
         </nav>
       ) : null}

@@ -200,7 +200,7 @@ function PortfolioSection({ query }: { query: Record<string, string | number | b
 
   return (
     <section className="stack" style={{ gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.analytics.portfolio")}</h2>
+      <h2 style={{ margin: 0 }}>{t("finance.analytics.portfolio")}</h2>
 
       <SectionState query={portfolio}>
         {(data) => (
@@ -359,7 +359,7 @@ function AlertsSection({ query }: { query: Record<string, string | number | bool
   return (
     <section className="stack" style={{ gap: 12 }}>
       <div className="stack" style={{ gap: 2 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.alerts.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.alerts.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.alerts.sameAsCelery")}
         </p>

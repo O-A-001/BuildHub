@@ -3,6 +3,7 @@
 // Рӯйхати қабули мол (GRN) бо филтрҳои воқеии backend.
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import { GOODS_RECEIPT_STATUSES, type GoodsReceipt } from "@buildhub/types";
 import { useLocale } from "../../../locale";
@@ -18,7 +19,6 @@ import {
   WarehouseTable,
   controlStyle,
   useWarehouseError,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import {
@@ -108,16 +108,10 @@ function ReceiptsContent() {
           canReceive ? (
             <Link
               href={warehouseRoutes.receiptNew}
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("warehouse.receiving.createTitle")}
             </Link>
           ) : null

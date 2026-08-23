@@ -19,6 +19,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconAdd } from "@buildhub/ui";
 import {
   DEFECT_CATEGORIES,
   DEFECT_PRIORITIES,
@@ -134,7 +135,7 @@ function DefectsContent() {
         <span
           style={
             overdue(row)
-              ? { color: constructionColors.danger, fontWeight: 700 }
+              ? { color: constructionColors.danger, fontWeight: 600 }
               : undefined
           }
         >
@@ -163,18 +164,8 @@ function DefectsContent() {
         ]}
         actions={
           canCreate ? (
-            <Link
-              href={qualityRoutes.defectNew}
-              className="bhc-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: constructionColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
-            >
+            <Link href={qualityRoutes.defectNew} className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
               {t("construction.defects.createTitle")}
             </Link>
           ) : null
@@ -205,26 +196,13 @@ function DefectsContent() {
             </ConstructionField>
             {/* Намуд — тугмаҳои `aria-pressed`, на `<select>`: ду ҳолат аст ва
                 як ламс кофист. */}
-            <div role="group" aria-label={t("construction.common.view")} style={{ display: "flex", gap: 6 }}>
+            <div role="group" aria-label={t("construction.common.view")} className="bhc-segmented">
               {(["table", "board"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
-                  className="bhc-focusable"
                   aria-pressed={list.filters.view === mode}
                   onClick={() => list.setFilters({ view: mode })}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: 8,
-                    border: `1px solid ${
-                      list.filters.view === mode
-                        ? constructionColors.accent
-                        : constructionColors.borderStrong
-                    }`,
-                    background: constructionColors.surface,
-                    cursor: "pointer",
-                    fontWeight: 600,
-                  }}
                 >
                   {mode === "table"
                     ? t("construction.common.rows")

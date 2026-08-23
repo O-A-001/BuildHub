@@ -1,6 +1,6 @@
 "use client";
 
-// Менюи амалҳо (⋯) барои сатри ҷадвал ва сарлавҳаи саҳифа.
+// Менюи амалҳо (тугмаи «…») барои сатри ҷадвал ва сарлавҳаи саҳифа.
 //
 // Компонент ПРЕЗЕНТАТСИОНӢ аст: он ҳеҷ иҷозат ва ҳеҷ `allowed-actions`
 // намесанҷад. Рӯйхати `items`-ро волид месозад — маҳз он медонад, ки кадом
@@ -23,6 +23,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import Link from "next/link";
+import { IconInfo, IconMore, bhShadow } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { crmColors, useCrmSharedStyles } from "./styles";
 
@@ -45,7 +46,7 @@ export interface CrmActionMenuProps {
   items: readonly CrmActionMenuItem[];
   /** Номи дастраси тугма; пешфарз — `crm.common.actions`. */
   label?: string;
-  /** `icon` = танҳо «⋯»; `button` = матн + «⋯». */
+  /** `icon` = танҳо икони «…»; `button` = матн + икон. */
   variant?: "icon" | "button";
   /** Менюро аз кадом канор ҳамвор кунад. */
   align?: "start" | "end";
@@ -170,8 +171,10 @@ export function CrmActionMenu({
     borderRadius: 0,
     background: "transparent",
     font: "inherit",
+    fontSize: 13,
+    fontWeight: 500,
     color: item.disabled
-      ? crmColors.textMuted
+      ? crmColors.textSubtle
       : item.tone === "danger"
         ? crmColors.danger
         : crmColors.text,
@@ -184,7 +187,9 @@ export function CrmActionMenu({
       <button
         ref={triggerRef}
         type="button"
-        className="crm-focusable"
+        className="bh-btn crm-focusable"
+        data-variant={variant === "button" ? "secondary" : "ghost"}
+        data-icon-only={variant === "icon" ? "true" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -194,8 +199,8 @@ export function CrmActionMenu({
         onKeyDown={onTriggerKeyDown}
         onClick={() => (open ? close(true) : openAt(0))}
       >
-        {variant === "button" ? <span style={{ marginRight: 6 }}>{triggerLabel}</span> : null}
-        <span aria-hidden="true">⋯</span>
+        {variant === "button" ? <span>{triggerLabel}</span> : null}
+        <IconMore size={16} />
       </button>
 
       {open ? (
@@ -214,8 +219,8 @@ export function CrmActionMenu({
             zIndex: 30,
             background: crmColors.surface,
             border: `1px solid ${crmColors.border}`,
-            borderRadius: 10,
-            boxShadow: "0 8px 24px rgba(15,23,42,0.12)",
+            borderRadius: 8,
+            boxShadow: bhShadow.md,
             padding: "4px 0",
             overflow: "hidden",
           }}
@@ -244,8 +249,8 @@ export function CrmActionMenu({
                 {item.icon ? <span aria-hidden="true">{item.icon}</span> : null}
                 <span>{item.label}</span>
                 {item.disabled && item.disabledReason ? (
-                  <span aria-hidden="true" style={{ marginLeft: "auto", fontSize: 11 }}>
-                    ⓘ
+                  <span aria-hidden="true" style={{ marginLeft: "auto", display: "inline-flex" }}>
+                    <IconInfo size={14} />
                   </span>
                 ) : null}
               </button>

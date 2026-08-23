@@ -23,7 +23,7 @@
 // `<span class="crm-cell-label">` мегирад — ҳамон рафтори тамоми CRM.
 
 import type { CSSProperties, ReactNode } from "react";
-import { crmColors, srOnly, useCrmSharedStyles } from "../shared";
+import { srOnly, useCrmSharedStyles } from "../shared";
 
 export type AnalyticsAlign = "start" | "end";
 
@@ -51,7 +51,10 @@ export interface AnalyticsTableProps<T> {
   style?: CSSProperties;
 }
 
-const CELL: CSSProperties = { padding: "6px 8px", verticalAlign: "top" };
+/** Сутуни рост-ҳамсаф рақамист — CSS-и муштарак онро tabular ва рост мекунад. */
+function numericOf(align: AnalyticsAlign | undefined): "1" | undefined {
+  return align === "end" ? "1" : undefined;
+}
 
 export function AnalyticsTable<T>({
   caption,
@@ -65,17 +68,8 @@ export function AnalyticsTable<T>({
 
   return (
     <div className="crm-table-wrap">
-      <table className="crm-table" style={{ fontSize: 13, ...style }}>
-        <caption
-          style={{
-            textAlign: "start",
-            color: crmColors.textMuted,
-            paddingBottom: 6,
-            fontSize: 12,
-          }}
-        >
-          {caption}
-        </caption>
+      <table className="crm-table" style={style}>
+        <caption>{caption}</caption>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -83,12 +77,8 @@ export function AnalyticsTable<T>({
                 key={column.key}
                 scope="col"
                 title={column.hint}
-                style={{
-                  ...CELL,
-                  textAlign: column.align ?? "start",
-                  borderBottom: `1px solid ${crmColors.border}`,
-                  whiteSpace: "nowrap",
-                }}
+                data-numeric={numericOf(column.align)}
+                style={{ textAlign: column.align ?? "start" }}
               >
                 {column.header}
                 {column.hint ? <span style={srOnly}>. {column.hint}</span> : null}
@@ -104,12 +94,8 @@ export function AnalyticsTable<T>({
                   <th
                     key={column.key}
                     scope="row"
-                    style={{
-                      ...CELL,
-                      textAlign: column.align ?? "start",
-                      fontWeight: 500,
-                      borderBottom: `1px solid ${crmColors.surfaceMuted}`,
-                    }}
+                    data-numeric={numericOf(column.align)}
+                    style={{ textAlign: column.align ?? "start", fontWeight: 500 }}
                   >
                     <span className="crm-cell-label">{column.header}</span>
                     <span className="crm-cell-value">{column.render(row)}</span>
@@ -117,11 +103,8 @@ export function AnalyticsTable<T>({
                 ) : (
                   <td
                     key={column.key}
-                    style={{
-                      ...CELL,
-                      textAlign: column.align ?? "start",
-                      borderBottom: `1px solid ${crmColors.surfaceMuted}`,
-                    }}
+                    data-numeric={numericOf(column.align)}
+                    style={{ textAlign: column.align ?? "start" }}
                   >
                     <span className="crm-cell-label">{column.header}</span>
                     <span className="crm-cell-value">{column.render(row)}</span>

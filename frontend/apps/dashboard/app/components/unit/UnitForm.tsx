@@ -34,6 +34,7 @@ import {
 import { compareDecimal, normalizeDecimalInput, normalizeIntegerInput } from "./decimal";
 import { useHierarchy } from "./useHierarchy";
 import { useUnitLocale } from "./unitI18n";
+import { useInventoryStyles } from "../coreStyles";
 import { LabeledField, Section } from "./ui";
 
 interface FormState {
@@ -307,6 +308,7 @@ export interface UnitFormProps {
 
 export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }: UnitFormProps) {
   const { t } = useUnitLocale();
+  useInventoryStyles();
   const [state, setState] = useState<FormState>(() => (initial ? fromUnit(initial) : EMPTY));
 
   // Markup-и server пеш аз hydration ҳам намоён аст, вале ҳанӯз ягон
@@ -572,7 +574,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </p>
 
       <Section title={t("units.form.basics")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           {textField("number", "field.number", 32, true)}
           {textField("code", "field.code", 64)}
           {textField("label", "field.label", 128)}
@@ -597,7 +599,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </Section>
 
       <Section title={t("units.form.hierarchy")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={`${t("field.project")} *`} htmlFor="bh-unit-project">
             <select
               id="bh-unit-project"
@@ -691,7 +693,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </Section>
 
       <Section title={t("units.form.areasRooms")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           {numericField("rooms", true)}
           {numericField("bedrooms", true)}
           {numericField("bathrooms", true)}
@@ -701,7 +703,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </Section>
 
       <Section title={t("units.form.attributes")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           {enumField("finishing_type", "field.finishingType", FINISHING_TYPES, "finishing")}
           {enumField("condition", "field.condition", UNIT_CONDITIONS, "condition")}
           {enumField("view_type", "field.viewType", VIEW_TYPES, "viewType")}
@@ -716,7 +718,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </Section>
 
       <Section title={t("units.form.sales")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={t("field.availabilityDate")} htmlFor="bh-unit-availability_date">
             <input
               id="bh-unit-availability_date"
@@ -748,7 +750,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
             <Link href={`/units/${initial.id}/pricing`}>{t("units.detail.openPricing")}</Link>
           </p>
         ) : null}
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField
             label={t("field.currency")}
             htmlFor="bh-unit-currency"
@@ -784,7 +786,7 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
       </Section>
 
       <Section title={t("units.form.notes")}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-form-grid">
           <LabeledField label={t("field.salesNote")} htmlFor="bh-unit-sales_note">
             <textarea
               id="bh-unit-sales_note"
@@ -804,11 +806,11 @@ export function UnitForm({ mode, initial, busy, onSubmit, onInvalid, onCancel }:
         </div>
       </Section>
 
-      <div className="row">
-        <button type="submit" disabled={busy}>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="submit" className="bh-btn" data-variant="primary" disabled={busy}>
           {busy ? t("common.saving") : t("common.save")}
         </button>
-        <button type="button" onClick={onCancel} disabled={busy}>
+        <button type="button" className="bh-btn" data-variant="secondary" onClick={onCancel} disabled={busy}>
           {t("common.cancel")}
         </button>
       </div>

@@ -57,6 +57,8 @@ import {
   type WeatherCondition,
 } from "@buildhub/types";
 
+import { IconAdd, IconDelete } from "@buildhub/ui";
+
 import { useLocale } from "../../../locale";
 import {
   FieldEmptyState,
@@ -73,6 +75,7 @@ import {
   FieldDialog,
   FieldFormField,
   FieldSection,
+  FieldStatusLine,
   FieldStatusBadge,
   fieldDraftKey,
   fieldErrorDetailString,
@@ -560,7 +563,7 @@ export function FieldDailyReportView() {
           <DailyFormBody values={values} patch={patch} disabled={!editable} />
 
           {draft.savedAt === null ? null : (
-            <p style={{ margin: "0 0 12px", fontSize: 12, color: fieldColors.textMuted }}>
+            <p style={{ margin: "0 0 12px", fontSize: 13, color: fieldColors.textMuted }}>
               {t("field.dailyReport.draftSaved")}
             </p>
           )}
@@ -577,20 +580,16 @@ export function FieldDailyReportView() {
             {/* Матн ҳеҷ гоҳ аз ҳақиқат пеш намеравад: «нигоҳ дошта шуд» танҳо
                 баъди ҷавоби муваффақи сервер пайдо мешавад. */}
             {save.status === "done" ? (
-              <p role="status" style={{ margin: 0, fontSize: 13, color: fieldColors.positive }}>
-                {t("field.reporting.saved")}
-              </p>
+              <FieldStatusLine kind="success">{t("field.reporting.saved")}</FieldStatusLine>
             ) : null}
             {save.status === "error" ? (
-              <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
-                {errorText(save.error)}
-              </p>
+              <FieldStatusLine kind="error">{errorText(save.error)}</FieldStatusLine>
             ) : null}
             {online ? null : (
-              <p role="status" style={{ margin: 0, fontSize: 13, color: fieldColors.warning }}>
+              <FieldStatusLine kind="offline">
                 <strong>{t("field.reporting.offlineAction")}</strong>{" "}
                 {t("field.reporting.offlineActionHint")}
-              </p>
+              </FieldStatusLine>
             )}
           </div>
 
@@ -1140,16 +1139,14 @@ function RowsSection<T extends { key: string }>({
       action={
         <button
           type="button"
-          className="bhfl-btn"
-          // `minHeight: 40` бардошта шуд (§15): `.bhfl-btn` худаш
-          // `FIELD_TOUCH_TARGET_MIN` = 48px медиҳад ва ҳамин модул онро
-          // ҳамчун қарордоди худ эълон мекунад. Услуби inline онро ба 40px
-          // мебурид — 8px зери қарордоди худи модул ва зери ҳадди 44px-и §15.
-          style={{ width: "auto", padding: "6px 12px" }}
+          // `bhfl-btn-inline`: паҳнои худаш, вале ҳамон 48px-и
+          // `FIELD_TOUCH_TARGET_MIN` — ҳеҷ андозаи inline онро паст намекунад.
+          className="bhfl-btn bhfl-btn-inline"
           disabled={disabled}
           onClick={onAdd}
         >
-          {t("field.reporting.add")}
+          <IconAdd size={16} />
+          <span>{t("field.reporting.add")}</span>
         </button>
       }
     >
@@ -1160,21 +1157,16 @@ function RowsSection<T extends { key: string }>({
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
           {rows.map((row, index) => (
-            <li
-              key={row.key}
-              style={{
-                borderTop: `1px solid ${fieldColors.border}`,
-                paddingTop: 12,
-              }}
-            >
+            <li key={row.key} className="bhfl-divider">
               {render(row, index)}
               <button
                 type="button"
-                className="bhfl-btn"
+                className="bhfl-btn bhfl-btn-inline"
                 disabled={disabled}
                 onClick={() => onRemove(row.key)}
               >
-                {t("field.reporting.remove")}
+                <IconDelete size={16} />
+                <span>{t("field.reporting.remove")}</span>
               </button>
             </li>
           ))}

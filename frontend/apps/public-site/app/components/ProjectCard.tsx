@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Locale } from "@buildhub/i18n";
 
 import type { PublicProjectCard as ProjectCardType } from "../../lib/types";
+import { IconArrowRight, IconStar } from "./icons";
 
 const localeTag: Record<Locale, string> = {
   tg: "tg-TJ",
@@ -11,25 +12,28 @@ const localeTag: Record<Locale, string> = {
 
 const words: Record<
   Locale,
-  { from: string; units: string; progress: string; details: string }
+  { from: string; units: string; progress: string; details: string; featured: string }
 > = {
   tg: {
     from: "аз",
     units: "хона дастрас",
     progress: "Пешрафт",
     details: "Муфассал",
+    featured: "Барҷаста",
   },
   ru: {
     from: "от",
     units: "квартир доступно",
     progress: "Прогресс",
     details: "Подробнее",
+    featured: "Избранный",
   },
   en: {
     from: "from",
     units: "homes available",
     progress: "Progress",
     details: "View project",
+    featured: "Featured",
   },
 };
 
@@ -73,7 +77,11 @@ export function ProjectCard({
           </span>
         )}
         {project.is_featured ? (
-          <span className="project-featured">★</span>
+          // Ситора ороишӣ аст; маъно бо матни пинҳон мерасад, на танҳо бо ранг.
+          <span className="project-featured">
+            <IconStar size={16} />
+            <span className="pub-visually-hidden">{text.featured}</span>
+          </span>
         ) : null}
       </Link>
       <div className="project-card-body">
@@ -96,7 +104,7 @@ export function ProjectCard({
         {project.short_description ? <p>{project.short_description}</p> : null}
         <div className="project-card-facts">
           {price ? (
-            <strong>
+            <strong className="project-card-price">
               {text.from} {price} {project.currency}
             </strong>
           ) : (
@@ -113,7 +121,8 @@ export function ProjectCard({
           href={href}
           data-analytics-event={analyticsEvent}
         >
-          {text.details} →
+          {text.details}
+          <IconArrowRight size={16} />
         </Link>
       </div>
     </article>

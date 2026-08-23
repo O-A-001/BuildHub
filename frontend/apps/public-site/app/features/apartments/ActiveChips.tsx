@@ -6,6 +6,7 @@
 // Матни чип аз метадодаи филтрҳо гирифта мешавад (label-и локализатсияшуда),
 // на аз коди хом — вагарна корбар `finishing=turnkey`-ро медид.
 
+import { IconClose } from "../../components/icons";
 import { apartmentFilterValueLabel } from "./facets";
 import { APT } from "./messages";
 import type { ApartmentChip } from "./query";
@@ -58,7 +59,9 @@ export function ActiveChips({ chips, options, query, t, onRemove, onClear }: Act
                 data-chip={chip.id}
               >
                 <span>{label}</span>
-                <span aria-hidden="true">×</span>
+                <span aria-hidden="true" className="apt-chip-remove">
+                  <IconClose size={14} />
+                </span>
                 <span className="pub-visually-hidden"> — {t(APT.chipRemove)}</span>
               </button>
             </li>

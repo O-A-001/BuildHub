@@ -341,7 +341,7 @@ export function HandoverPolicyView() {
         </CustomersPanel>
 
         <div className="row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="submit" className="bhc-focusable" disabled={!canManage || pending}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={!canManage || pending}>
             {pending
               ? ct("customers.handoverPolicy.saving")
               : ct("customers.handoverPolicy.save")}

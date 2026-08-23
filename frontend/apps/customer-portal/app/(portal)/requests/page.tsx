@@ -17,6 +17,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { CustomerRequestListItem } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useCustomerAuth } from "../../auth";
 import { PortalBadge } from "../../components/PortalBadge";
 import {
@@ -55,7 +56,8 @@ export default function RequestsPage() {
       <section>
         <h1>{t("customerPortal.requests.title")}</h1>
         <p className="muted">{t("customerPortal.requests.subtitle")}</p>
-        <Link className="row-link" href="/requests/new">
+        <Link className="button button--primary" href="/requests/new">
+          <IconAdd size={18} />
           {t("customerPortal.requests.new")}
         </Link>
       </section>
@@ -75,7 +77,7 @@ export default function RequestsPage() {
           </button>
         </section>
       ) : items === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : items.length === 0 ? (

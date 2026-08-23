@@ -25,7 +25,6 @@ import {
   controlStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../../features/warehouse/shared";
 import { NON_FIELD_KEY } from "../../../features/warehouse/shared/errors";
@@ -165,16 +164,8 @@ function WasteContent() {
           canAdjust ? (
             <button
               type="button"
-              className="bhw-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: warehouseColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                border: `1px solid ${warehouseColors.accent}`,
-                cursor: "pointer",
-              }}
+              className="bh-btn bhw-focusable"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);

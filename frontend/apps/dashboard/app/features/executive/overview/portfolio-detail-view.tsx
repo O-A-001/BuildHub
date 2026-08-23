@@ -146,7 +146,7 @@ export function ExecutivePortfolioDetailView() {
         onRetry={portfolio.reload}
       >
         <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.portfolio.projects")}</h2>
+          <h2 style={{ margin: 0 }}>{t("executive.portfolio.projects")}</h2>
 
           {canManage ? (
             <form
@@ -176,7 +176,8 @@ export function ExecutivePortfolioDetailView() {
               </label>
               <button
                 type="submit"
-                className="bhx-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 disabled={addProject.loading || projectToAdd === ""}
               >
                 {t("executive.portfolio.addProject")}
@@ -226,7 +227,7 @@ export function ExecutivePortfolioDetailView() {
       </ExecutiveSectionState>
 
       <section className="stack" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("executive.portfolio.kpis")}</h2>
+        <h2 style={{ margin: 0 }}>{t("executive.portfolio.kpis")}</h2>
         <ExecutiveSectionState
           loading={kpis.loading}
           error={kpis.error}

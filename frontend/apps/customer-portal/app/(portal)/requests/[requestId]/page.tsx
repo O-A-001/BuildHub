@@ -38,6 +38,7 @@ import {
   type CustomerRequestMessage,
   type UUID,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { PortalBadge } from "../../../components/PortalBadge";
 import {
@@ -203,7 +204,8 @@ export default function RequestDetailPage() {
         <p className="error" role="alert">
           {t(errorKey)}
         </p>
-        <Link className="row-link" href="/requests">
+        <Link className="row-link row-link--back" href="/requests">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </section>
@@ -212,7 +214,7 @@ export default function RequestDetailPage() {
 
   if (item === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );
@@ -224,6 +226,10 @@ export default function RequestDetailPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/requests">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{textOrNone(t, item.subject)}</h1>
         <p className="muted">{t("customerPortal.requests.detail.title")}</p>
         <p>
@@ -384,10 +390,6 @@ export default function RequestDetailPage() {
           <p className="k">{t("customerPortal.requests.cancel.unavailable")}</p>
         )}
       </section>
-
-      <Link className="row-link" href="/requests">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

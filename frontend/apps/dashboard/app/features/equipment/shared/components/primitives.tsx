@@ -1,14 +1,33 @@
 "use client";
 
-// Кирпичҳои хурди муштараки модули таҷҳизот: ҳолати боркунӣ/холӣ/хато ва
-// майдони дастрас — ҳамон нақшаи `construction/shared/components/primitives`.
+// Кирпичҳои хурди муштараки модули таҷҳизот: ҳолати боркунӣ/холӣ/хато,
+// майдони дастрас, ҷуфти «тамға + қимат», бахши панелӣ, KPI ва корти парк —
+// ҳамон нақшаи `construction/shared/components/primitives`.
 //
 // Ин ҷо ҳеҷ дархост, ҳеҷ иҷозат ва ҳеҷ ҳолати домен нест — танҳо render.
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  BH_TONES,
+  IconError,
+  IconInbox,
+  IconLock,
+  IconRefresh,
+  IconSearch,
+  bhFont,
+  controlStyle as bhControlStyle,
+  numericStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { equipmentColors, panelStyle, srOnly, useEquipmentSharedStyles } from "../styles";
+import {
+  EQUIPMENT_TONES,
+  equipmentColors,
+  panelStyle,
+  srOnly,
+  useEquipmentSharedStyles,
+  type EquipmentTone,
+} from "../styles";
 
 // --- ҳолати боркунӣ ----------------------------------------------------------
 
@@ -50,7 +69,9 @@ export function EquipmentLoadingState({
     return (
       <span className="row" role="status" aria-live="polite" style={{ gap: 8, ...style }}>
         <EquipmentSkeleton width={80} />
-        <span className="muted">{text}</span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          {text}
+        </span>
       </span>
     );
   }
@@ -94,6 +115,7 @@ export function EquipmentEmptyState({
   style,
 }: EquipmentEmptyStateProps) {
   const { t } = useLocale();
+  useEquipmentSharedStyles();
 
   const resolvedTitle =
     title ?? t(variant === "noResults" ? "equipment.common.noResults" : "equipment.common.emptyTitle");
@@ -114,21 +136,28 @@ export function EquipmentEmptyState({
         ...style,
       }}
     >
+      {compact ? null : (
+        <span className="bhe-empty-mark" aria-hidden="true">
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
       <p
         style={{
           margin: 0,
-          fontSize: compact ? 14 : 16,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
           fontWeight: 600,
           color: equipmentColors.text,
         }}
       >
         {resolvedTitle}
       </p>
-      <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-        {resolvedHint}
-      </p>
+      {resolvedHint === "" ? null : (
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
+          {resolvedHint}
+        </p>
+      )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -166,6 +195,7 @@ export interface EquipmentErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панели хато — хати 3px-и сурх дар чап; `request_id` дар `<code>` мемонад. */
 export function EquipmentErrorState({
   variant = "error",
   title,
@@ -181,21 +211,44 @@ export function EquipmentErrorState({
   style,
 }: EquipmentErrorStateProps) {
   const { t } = useLocale();
+  useEquipmentSharedStyles();
 
   const keys = ERROR_VARIANT_KEYS[variant];
+  const stripe = variant === "businessRule" ? BH_TONES.warning.dot : equipmentColors.danger;
 
   return (
     <div
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 6,
+        padding: compact ? "10px 14px" : "16px 18px",
+        border: `1px solid ${equipmentColors.border}`,
+        borderLeft: `3px solid ${stripe}`,
+        borderRadius: 8,
+        background: equipmentColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: equipmentColors.danger }}>
-        {title ?? t(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontWeight: 600,
+          fontSize: compact ? 14 : bhFont.size.cardTitle,
+          color: equipmentColors.text,
+        }}
+      >
+        <span style={{ color: stripe, display: "inline-flex", flex: "0 0 auto" }}>
+          {variant === "forbidden" ? <IconLock size={16} /> : <IconError size={16} />}
+        </span>
+        <span>{title ?? t(keys.title)}</span>
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -216,9 +269,16 @@ export function EquipmentErrorState({
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhe-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn bhe-focusable"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
+              <IconRefresh size={14} />
               {retryLabel ?? t("equipment.common.retry")}
             </button>
           ) : null}
@@ -267,13 +327,16 @@ export function EquipmentField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: equipmentColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: equipmentColors.danger }}>
+            <span aria-hidden="true" style={{ color: equipmentColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("equipment.common.required")}</span>
@@ -304,10 +367,143 @@ export function EquipmentField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function controlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? equipmentColors.danger : equipmentColors.borderStrong,
-  };
+  return bhControlStyle(invalid);
+}
+
+// --- тафсилот, бахш, KPI, корти парк ------------------------------------------
+
+export interface EquipmentDetailFieldProps {
+  label: string;
+  value: ReactNode;
+  /** Рақам — tabular, то сутунҳо ҳамсаф шаванд. */
+  numeric?: boolean;
+  style?: CSSProperties;
+}
+
+/** Ҷуфти «тамға + қимат» дар панели тафсилот — тамғаи 11px болохат, қимати 14px. */
+export function EquipmentDetailField({ label, value, numeric = false, style }: EquipmentDetailFieldProps) {
+  useEquipmentSharedStyles();
+  return (
+    <div className="stack" style={{ gap: 2, minWidth: 0, ...style }}>
+      <span className="bhe-detail-label">{label}</span>
+      <span className="bhe-detail-value" style={numeric ? numericStyle : undefined}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+export interface EquipmentSectionProps {
+  title: string;
+  children: ReactNode;
+  /** Амалҳо дар рости сарлавҳа (истинод, тугмаи дуюмдараҷа). */
+  actions?: ReactNode;
+  subtitle?: string;
+  id?: string;
+  "aria-label"?: string;
+  style?: CSSProperties;
+}
+
+/** Панели бахш — ҳошияи 1px, радиуси 8, сарлавҳаи 15px/600 (h2). */
+export function EquipmentSection({
+  title,
+  children,
+  actions,
+  subtitle,
+  id,
+  style,
+  ...rest
+}: EquipmentSectionProps) {
+  useEquipmentSharedStyles();
+  return (
+    <section id={id} className="stack" style={{ ...panelStyle, gap: 12, ...style }} {...rest}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, lineHeight: 1.4 }}>{title}</h2>
+          {subtitle ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="row" style={{ gap: 8, flex: "0 0 auto" }}>
+            {actions}
+          </div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export interface EquipmentKpiProps {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: EquipmentTone;
+  style?: CSSProperties;
+}
+
+/** Корти рақам — хати 3px дар чап, тамғаи 12px болохат, қимати 28px tabular. */
+export function EquipmentKpi({ label, value, hint, tone, style }: EquipmentKpiProps) {
+  useEquipmentSharedStyles();
+  const stripe = tone ? EQUIPMENT_TONES[tone].dot : equipmentColors.accent;
+  return (
+    <div className="bhe-kpi" style={{ borderLeftColor: stripe, ...style }}>
+      <span className="bhe-kpi-label">{label}</span>
+      <span className="bhe-kpi-value">{value}</span>
+      {hint ? <span style={{ fontSize: 12, color: equipmentColors.textMuted }}>{hint}</span> : null}
+    </div>
+  );
+}
+
+export interface EquipmentCardProps {
+  /** Унвон — одатан истинод ба тафсилот. */
+  title: ReactNode;
+  /** Коди мошин (моно, 12px) зери унвон. */
+  code?: string;
+  /** Плейти ҳолат дар рост — оҳанги он хати чапи кортро ҳам ранг мекунад. */
+  badge?: ReactNode;
+  tone?: EquipmentTone;
+  children?: ReactNode;
+  style?: CSSProperties;
+}
+
+/** Корти парк — плейти ҳолат + сатрҳои таъинот/хизматрасонӣ; хати чап аз оҳанг. */
+export function EquipmentCard({ title, code, badge, tone, children, style }: EquipmentCardProps) {
+  useEquipmentSharedStyles();
+  const stripe = tone ? EQUIPMENT_TONES[tone].dot : equipmentColors.borderStrong;
+  return (
+    <article
+      className="bhe-card"
+      style={{ ...({ "--bhe-card-stripe": stripe } as CSSProperties), ...style }}
+    >
+      <div className="bhe-card-head">
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h3 className="bhe-card-title">{title}</h3>
+          {code ? <span className="bhe-card-code">{code}</span> : null}
+        </div>
+        {badge ? <span style={{ flex: "0 0 auto" }}>{badge}</span> : null}
+      </div>
+      {children}
+    </article>
+  );
+}
+
+export interface EquipmentCardLineProps {
+  icon?: ReactNode;
+  children: ReactNode;
+}
+
+/** Як сатри корт — икон (ороишӣ) + матн. */
+export function EquipmentCardLine({ icon, children }: EquipmentCardLineProps) {
+  return (
+    <div className="bhe-card-line">
+      {icon}
+      <span>{children}</span>
+    </div>
+  );
 }
 
 /** Оё компонент дар БРАУЗЕР зинда шуд? (мушкили hydration-и `<details>`) */

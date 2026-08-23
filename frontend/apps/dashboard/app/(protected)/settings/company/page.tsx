@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
 import type { CompanyProfile, CompanyUpdateBody } from "@buildhub/types";
+import { Button, IconForward, Panel, bhColors, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../features/saas/navigation";
 import {
@@ -139,8 +140,8 @@ function CompanySettingsBody() {
           void save.mutate(form);
         }}
       >
-        <section className="stack" style={{ gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.company.section.general")}</h2>
+        <Panel as="section" style={{ display: "grid", gap: 14 }}>
+          <SectionTitle>{t("saas.company.section.general")}</SectionTitle>
 
           <SaasField
             label={t("saas.company.field.name")}
@@ -180,9 +181,19 @@ function CompanySettingsBody() {
 
           {/* `slug` ва `status` ТАНҲО-ХОНИШанд (`read_only_fields`) — майдони
               таҳрир барои онҳо ваъдаи дурӯғ мебуд. */}
-          <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-            <p className="stack" style={{ gap: 2, margin: 0 }}>
-              <span className="muted" style={{ fontSize: 12 }}>
+          <div
+            className="row"
+            style={{
+              gap: 24,
+              flexWrap: "wrap",
+              padding: "12px 14px",
+              borderRadius: 8,
+              background: bhColors.surfaceMuted,
+              border: `1px solid ${bhColors.border}`,
+            }}
+          >
+            <p className="stack" style={{ gap: 2, margin: 0, minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: bhColors.textMuted }}>
                 {t("saas.company.field.slug")}
               </span>
               <span data-testid="company-slug" style={{ fontWeight: 600 }}>
@@ -192,8 +203,8 @@ function CompanySettingsBody() {
                 {t("saas.company.hint.slug")}
               </span>
             </p>
-            <p className="stack" style={{ gap: 2, margin: 0 }}>
-              <span className="muted" style={{ fontSize: 12 }}>
+            <p className="stack" style={{ gap: 2, margin: 0, minWidth: 0 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: bhColors.textMuted }}>
                 {t("saas.company.field.status")}
               </span>
               <span style={{ fontWeight: 600 }}>{data.status || EMPTY_TEXT}</span>
@@ -297,10 +308,10 @@ function CompanySettingsBody() {
               )}
             </SaasField>
           </div>
-        </section>
+        </Panel>
 
-        <section className="stack" style={{ gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.company.section.regional")}</h2>
+        <Panel as="section" style={{ display: "grid", gap: 14 }}>
+          <SectionTitle>{t("saas.company.section.regional")}</SectionTitle>
 
           <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
             <SaasField
@@ -368,17 +379,23 @@ function CompanySettingsBody() {
               )}
             </SaasField>
           </div>
-        </section>
+        </Panel>
 
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.company.section.branding")}</h2>
-          <p className="muted" style={{ margin: 0 }}>
+        <Panel as="section" style={{ display: "grid", gap: 8 }}>
+          <SectionTitle>{t("saas.company.section.branding")}</SectionTitle>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
             {t("saas.company.hint.branding")}
           </p>
           <p style={{ margin: 0 }}>
-            <Link href="/settings/website">{t("saas.company.brandingLink")}</Link>
+            <Link
+              href="/settings/website"
+              style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 500 }}
+            >
+              {t("saas.company.brandingLink")}
+              <IconForward size={14} />
+            </Link>
           </p>
-        </section>
+        </Panel>
 
         {save.error !== null ? (
           <SaasErrorState
@@ -396,17 +413,24 @@ function CompanySettingsBody() {
         ) : null}
 
         <div className="row">
-          <button type="submit" disabled={!canEdit || save.loading}>
+          <Button type="submit" variant="primary" disabled={!canEdit || save.loading}>
             {save.loading ? t("saas.common.saving") : t("saas.common.action.save")}
-          </button>
+          </Button>
         </div>
 
         {canEdit ? null : (
-          <p className="muted" style={{ margin: 0 }}>
-            {t("saas.common.requiredPermission")}: {MANAGE_SETTINGS}
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            {t("saas.common.requiredPermission")}: <code>{MANAGE_SETTINGS}</code>
           </p>
         )}
       </form>
     </div>
+  );
+}
+
+/** Сарлавҳаи бахши форма — 15px, дар дохили панел. */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>{children}</h2>
   );
 }

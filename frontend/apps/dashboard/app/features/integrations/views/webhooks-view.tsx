@@ -27,6 +27,7 @@ import type {
   WebhookEventDefinition,
   WebhookExtraHeaders,
 } from "@buildhub/types";
+import { Button, IconAdd, IconDelete } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { integrationNavTrail } from "../navigation";
 import {
@@ -340,8 +341,9 @@ export function IntegrationWebhooksView() {
           ) : null}
           {canManage ? (
             <>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhin-focusable"
                 data-action="test"
                 data-endpoint={row.id}
@@ -349,18 +351,20 @@ export function IntegrationWebhooksView() {
                 onClick={() => void testMutation.mutate(row.id)}
               >
                 {t("integrations.webhooks.test")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhin-focusable"
                 data-action="edit"
                 data-endpoint={row.id}
                 onClick={() => openEdit(row)}
               >
                 {t("integrations.common.action.edit")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhin-focusable"
                 data-action="status"
                 data-endpoint={row.id}
@@ -372,25 +376,28 @@ export function IntegrationWebhooksView() {
                 {row.status === "active"
                   ? t("integrations.webhooks.pause")
                   : t("integrations.webhooks.resume")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhin-focusable"
                 data-action="rotate-secret"
                 data-endpoint={row.id}
                 onClick={() => setRotateTarget(row)}
               >
                 {t("integrations.webhooks.rotateSecret")}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 className="bhin-focusable"
+                icon={<IconDelete size={14} />}
                 data-action="delete"
                 data-endpoint={row.id}
                 onClick={() => setDeleteTarget(row)}
               >
                 {t("integrations.common.action.delete")}
-              </button>
+              </Button>
             </>
           ) : null}
         </span>
@@ -411,14 +418,15 @@ export function IntegrationWebhooksView() {
         }))}
         actions={
           canManage ? (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               className="bhin-focusable"
+              icon={<IconAdd size={16} />}
               data-action="create-webhook"
               onClick={openCreate}
             >
               {t("integrations.webhooks.create")}
-            </button>
+            </Button>
           ) : undefined
         }
       />
@@ -433,8 +441,9 @@ export function IntegrationWebhooksView() {
           hint={t("integrations.webhooks.disabledRecovery")}
           action={
             canManage ? (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 className="bhin-focusable"
                 data-action="recover"
                 disabled={statusMutation.loading}
@@ -445,7 +454,7 @@ export function IntegrationWebhooksView() {
                 }}
               >
                 {t("integrations.webhooks.disabledAction")}
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -460,13 +469,14 @@ export function IntegrationWebhooksView() {
           message={notice}
           hint={t("integrations.webhooks.testHint")}
           action={
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               className="bhin-focusable"
               onClick={() => setNotice(null)}
             >
               {t("integrations.common.action.close")}
-            </button>
+            </Button>
           }
         />
       )}
@@ -670,25 +680,27 @@ export function IntegrationWebhooksView() {
                   }
                   style={{ flex: "1 1 160px" }}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   className="bhin-focusable"
                   disabled={formPending}
                   onClick={() => setHeaderRows((rows) => rows.filter((_, cursor) => cursor !== index))}
                 >
                   {t("integrations.webhooks.removeHeader")}
-                </button>
+                </Button>
               </div>
             ))}
             <div className="row">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 className="bhin-focusable"
                 disabled={formPending}
                 onClick={() => setHeaderRows((rows) => [...rows, { name: "", value: "" }])}
               >
                 {t("integrations.webhooks.addHeader")}
-              </button>
+              </Button>
             </div>
           </div>
         </fieldset>

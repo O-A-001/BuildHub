@@ -23,10 +23,11 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
+import { IconError, controlStyle as bhControlStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 // Аз худи `./styles`, на аз barrel-и `./index` — вагарна модул ба barrel-и
 // худаш вобаста мешуд ва даври воридот пайдо мешуд.
-import { BADGE_TONES, crmColors, srOnly, useCrmSharedStyles } from "./styles";
+import { crmColors, srOnly, useCrmSharedStyles } from "./styles";
 
 /** Ҳамаи хатоҳои майдонҳо: `{ номи майдон -> паёми маҳаллисозишуда }`. */
 export type CrmFieldErrors = Record<string, string>;
@@ -166,14 +167,17 @@ export function CrmField({
         ҳамон маълумотро ба таври мошинхон медиҳад.
       */}
       <span className="row" style={{ gap: 4, alignItems: "baseline" }}>
-        <label htmlFor={htmlFor} style={{ fontSize: 12, color: crmColors.textMuted }}>
+        <label
+          htmlFor={htmlFor}
+          style={{ fontSize: 13, fontWeight: 600, color: crmColors.textStrong, lineHeight: "18px" }}
+        >
           {label}
         </label>
         {required ? (
           <span
             aria-hidden="true"
             title={t("crm.common.required")}
-            style={{ color: crmColors.danger, fontSize: 12 }}
+            style={{ color: crmColors.accentText, fontSize: 13, fontWeight: 600 }}
           >
             *
           </span>
@@ -187,13 +191,17 @@ export function CrmField({
       })}
 
       {hint ? (
-        <span id={hintId} style={{ fontSize: 11, color: crmColors.textMuted }}>
+        <span id={hintId} style={{ fontSize: 12, color: crmColors.textMuted }}>
           {hint}
         </span>
       ) : null}
 
       {error ? (
-        <span id={errorId} role="alert" style={{ fontSize: 12, color: crmColors.danger }}>
+        <span
+          id={errorId}
+          role="alert"
+          style={{ fontSize: 12, fontWeight: 600, color: crmColors.danger }}
+        >
           {error}
         </span>
       ) : null}
@@ -201,7 +209,12 @@ export function CrmField({
   );
 }
 
-/** Бахши форма бо сарлавҳаи худ — `<fieldset>` барои гурӯҳбандии дуруст. */
+/**
+ * Бахши форма бо сарлавҳаи худ — `<fieldset>` барои гурӯҳбандии дуруст.
+ *
+ * Намуд: панел (ҳошияи 1px, радиуси 8, бе соя) бо унвони 15px — ҳамон
+ * «корти бахш», ки формаҳои дароз ба он гурӯҳ мешаванд.
+ */
 export function CrmFormSection({
   title,
   description,
@@ -215,37 +228,34 @@ export function CrmFormSection({
     <fieldset
       style={{
         border: `1px solid ${crmColors.border}`,
-        borderRadius: 10,
-        padding: "12px 16px 16px",
+        borderRadius: 8,
+        background: crmColors.surface,
+        padding: "12px 20px 20px",
         margin: 0,
         minWidth: 0,
       }}
     >
-      <legend style={{ fontSize: 13, fontWeight: 700, padding: "0 6px" }}>{title}</legend>
+      <legend style={{ fontSize: 15, fontWeight: 600, padding: "0 6px", color: crmColors.text }}>
+        {title}
+      </legend>
       {description ? (
-        <p style={{ margin: "0 0 8px", fontSize: 12, color: crmColors.textMuted }}>{description}</p>
+        <p style={{ margin: "0 0 12px", fontSize: 13, color: crmColors.textMuted }}>{description}</p>
       ) : null}
-      <div className="row" style={{ gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+      <div className="row" style={{ gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
         {children}
       </div>
     </fieldset>
   );
 }
 
-const CONTROL_STYLE: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "6px 8px",
-  borderRadius: 8,
-  border: `1px solid ${crmColors.border}`,
-  background: crmColors.surface,
-  color: crmColors.text,
-  font: "inherit",
-};
-
-/** Стили унсури воридот бо нишони визуалии хато. */
+/**
+ * Стили унсури воридот бо нишони визуалии хато.
+ *
+ * Андоза, радиус ва ҳалқаи фокус аз `globals.css` меоянд (36px дар мизи корӣ,
+ * 44px дар ламс) — ин ҷо танҳо бар ва ранги ҳошия аз рӯи эътибор.
+ */
 export function controlStyle(invalid: boolean): CSSProperties {
-  return invalid ? { ...CONTROL_STYLE, borderColor: crmColors.danger } : CONTROL_STYLE;
+  return bhControlStyle(invalid);
 }
 
 export interface CrmOption {
@@ -342,7 +352,7 @@ export function CrmCheckbox({
         <span>{label}</span>
       </label>
       {hint ? (
-        <span id={hintId} style={{ fontSize: 11, color: crmColors.textMuted }}>
+        <span id={hintId} style={{ fontSize: 12, color: crmColors.textMuted }}>
           {hint}
         </span>
       ) : null}
@@ -378,20 +388,26 @@ export function CrmFormError({
       role="alert"
       aria-live="assertive"
       style={{
-        border: `1px solid ${BADGE_TONES.danger.border}`,
+        border: `1px solid ${crmColors.border}`,
+        borderLeft: `3px solid ${crmColors.danger}`,
         borderRadius: 8,
-        padding: "8px 12px",
-        background: BADGE_TONES.danger.background,
-        color: BADGE_TONES.danger.color,
+        padding: "10px 14px",
+        background: crmColors.surface,
+        color: crmColors.text,
       }}
     >
-      <p style={{ margin: 0, fontWeight: 600 }}>{message === "" ? t("crm.validation.formHasErrors") : message}</p>
+      <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+        <IconError size={16} style={{ color: crmColors.danger, flex: "0 0 auto" }} />
+        <span>{message === "" ? t("crm.validation.formHasErrors") : message}</span>
+      </p>
       {fieldCount > 0 ? (
-        <p style={{ margin: "4px 0 0", fontSize: 12 }}>{t("crm.validation.fixBeforeSave")}</p>
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: crmColors.textMuted }}>
+          {t("crm.validation.fixBeforeSave")}
+        </p>
       ) : null}
       {requestId !== undefined && requestId !== "" ? (
-        <p style={{ margin: "4px 0 0", fontSize: 11, color: crmColors.textMuted }}>
-          {t("crm.common.details")}: {requestId}
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: crmColors.textMuted }}>
+          {t("crm.common.details")}: <code>{requestId}</code>
         </p>
       ) : null}
     </div>

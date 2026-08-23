@@ -26,7 +26,13 @@ import type { CSSProperties } from "react";
 import { formatDateTime } from "@buildhub/i18n";
 import { useLocale } from "../../../../locale";
 import type { ConstructionApprovalRecord } from "../contracts";
-import { constructionColors, panelStyle } from "../styles";
+import {
+  CONSTRUCTION_STATUS_TONES,
+  CONSTRUCTION_TONES,
+  constructionColors,
+  panelStyle,
+  toneFromMap,
+} from "../styles";
 import { ConstructionDialog } from "./ConstructionDialog";
 import { ConstructionEmptyState, ConstructionField, controlStyle } from "./primitives";
 import { ConstructionStatusBadge } from "./ConstructionStatusBadge";
@@ -114,7 +120,7 @@ export function ConstructionApprovalPanel({
   return (
     <section aria-label={regionLabel} className="stack" style={{ ...panelStyle, gap: 12, ...style }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{regionLabel}</h2>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{regionLabel}</h2>
         {currentStatus ? (
           <ConstructionStatusBadge code={currentStatus} namespace={statusNamespace} />
         ) : null}
@@ -149,8 +155,11 @@ export function ConstructionApprovalPanel({
               className="stack"
               style={{
                 gap: 4,
-                borderLeft: `3px solid ${constructionColors.border}`,
-                paddingLeft: 10,
+                // Тасмаи 3px бо ранги қарор — такрори визуалии плейти матнӣ.
+                borderLeft: `3px solid ${
+                  CONSTRUCTION_TONES[toneFromMap(CONSTRUCTION_STATUS_TONES, record.decision)].dot
+                }`,
+                paddingLeft: 12,
               }}
             >
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -194,7 +203,8 @@ export function ConstructionApprovalPanel({
           {canApprove ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               disabled={pending}
               onClick={() => open("approved")}
             >
@@ -204,7 +214,8 @@ export function ConstructionApprovalPanel({
           {canReject ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={pending}
               onClick={() => open("rejected")}
             >

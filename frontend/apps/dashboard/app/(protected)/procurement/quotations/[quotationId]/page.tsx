@@ -13,12 +13,12 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementTable,
   dateText,
   isForbiddenError,
   isNotFoundError,
-  panelStyle,
   procurementRoutes,
   shortId,
   useProcurementError,
@@ -129,8 +129,7 @@ function QuotationDetailContent({ quotationId }: { quotationId: string }) {
         }
       />
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.common.lines")}</h2>
+      <ProcurementSection title={t("procurement.common.lines")}>
         <ProcurementTable
           caption={t("procurement.common.lines")}
           columns={lineColumns}
@@ -143,7 +142,7 @@ function QuotationDetailContent({ quotationId }: { quotationId: string }) {
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("procurement.common.serverTotalsHint")}
         </p>
-      </section>
+      </ProcurementSection>
 
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
         <Link href={procurementRoutes.comparison(quotation.rfq)} className="bhp-focusable">

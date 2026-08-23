@@ -23,7 +23,9 @@ import {
   visibleNavLinks,
   type NavLink,
 } from "../../lib/navigation";
+import { safeHeaderStyle } from "../../lib/theme";
 import { useCompare, useFavorites } from "../features/favorites";
+import { IconClose, IconCompare, IconMenu, IconSearch, IconStar } from "./icons";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useTenant } from "./TenantProvider";
 
@@ -34,8 +36,8 @@ interface HeaderAction {
   key: "search" | "favorites" | "compare";
   href: string;
   label: string;
-  /** Аломат — танҳо ороишӣ, ҳамеша `aria-hidden`. */
-  glyph: string;
+  /** Аломат — танҳо ороишӣ (SVG-и `aria-hidden`). */
+  icon: React.ReactNode;
   /** `null` — банд ҳисобкунак надорад (ҷустуҷӯ). */
   count: number | null;
   /** Матни маънои ҳисобкунак барои `aria-label`. */
@@ -69,7 +71,7 @@ function ActionAnchor({
       onClick={onNavigate}
     >
       <span aria-hidden="true" className="pub-header-action-glyph">
-        {action.glyph}
+        {action.icon}
       </span>
       <span className="pub-header-action-label">{action.label}</span>
       {hasCount ? (
@@ -119,6 +121,9 @@ export function PublicHeader(): React.ReactElement {
   const homeHref = routeHref(prefix, locale, "home");
   const contactHref = routeHref(prefix, locale, "contact");
   const logoUrl = bootstrap.branding.logo ?? bootstrap.company.logo_url;
+  const siteName = bootstrap.site.name || bootstrap.company.name;
+  // Варианти зоҳирии header аз theme-и tenant — танҳо CSS, на мантиқ.
+  const headerStyle = safeHeaderStyle(bootstrap.theme.header_style);
 
   const actions: HeaderAction[] = [];
   if (isRouteEnabled("search", bootstrap.features)) {
@@ -126,7 +131,7 @@ export function PublicHeader(): React.ReactElement {
       key: "search",
       href: routeHref(prefix, locale, "search"),
       label: t("public.navigation.search"),
-      glyph: "⌕",
+      icon: <IconSearch size={18} />,
       count: null,
       countLabel: "",
     });
@@ -136,7 +141,7 @@ export function PublicHeader(): React.ReactElement {
       key: "favorites",
       href: routeHref(prefix, locale, "favorites"),
       label: t("public.navigation.favorites"),
-      glyph: "★",
+      icon: <IconStar size={18} />,
       count: favorites.count,
       countLabel: t("public.navigation.favoritesCount"),
     });
@@ -146,7 +151,7 @@ export function PublicHeader(): React.ReactElement {
       key: "compare",
       href: routeHref(prefix, locale, "compare"),
       label: t("public.navigation.compare"),
-      glyph: "⇄",
+      icon: <IconCompare size={18} />,
       count: compare.count,
       countLabel: t("public.navigation.compareCount"),
     });
@@ -201,13 +206,19 @@ export function PublicHeader(): React.ReactElement {
   }, [menuOpen]);
 
   return (
-    <header className="pub-header">
+    <header className="pub-header" data-header-style={headerStyle}>
       <div className="pub-container pub-header-row">
         <Link className="pub-logo" href={homeHref}>
           {logoUrl ? (
             <img src={logoUrl} alt={bootstrap.company.name} />
           ) : (
-            <span>{bootstrap.site.name || bootstrap.company.name}</span>
+            <>
+              {/* Нишонаи ҳарфӣ — ороишӣ; номи дастрас ҳамон матни паҳлӯ аст. */}
+              <span className="pub-logo-mark" aria-hidden="true">
+                {siteName.trim().slice(0, 1).toUpperCase()}
+              </span>
+              <span className="pub-logo-name">{siteName}</span>
+            </>
           )}
         </Link>
 
@@ -240,23 +251,33 @@ export function PublicHeader(): React.ReactElement {
           aria-controls={panelId}
           onClick={() => setMenuOpen((open) => !open)}
         >
-          {menuOpen ? t("public.navigation.closeMenu") : t("public.navigation.openMenu")}
+          {/* Аломат ороишӣ аст; номи дастрас — матни пинҳон (ҳамон калидҳо). */}
+          {menuOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
+          <span className="pub-visually-hidden">
+            {menuOpen ? t("public.navigation.closeMenu") : t("public.navigation.openMenu")}
+          </span>
         </button>
       </div>
 
       {menuOpen ? (
         <div ref={panelRef} id={panelId} className="pub-mobile-panel">
           <nav aria-label={t("public.navigation.mobileLabel")}>
-            {links.map((link) => (
-              <NavAnchor key={link.key} link={link} onNavigate={() => setMenuOpen(false)} />
-            ))}
-            {actions.map((action) => (
-              <ActionAnchor
-                key={action.key}
-                action={action}
-                onNavigate={() => setMenuOpen(false)}
-              />
-            ))}
+            <div className="pub-mobile-links">
+              {links.map((link) => (
+                <NavAnchor key={link.key} link={link} onNavigate={() => setMenuOpen(false)} />
+              ))}
+            </div>
+            {actions.length > 0 ? (
+              <div className="pub-mobile-actions">
+                {actions.map((action) => (
+                  <ActionAnchor
+                    key={action.key}
+                    action={action}
+                    onNavigate={() => setMenuOpen(false)}
+                  />
+                ))}
+              </div>
+            ) : null}
             <Link className="pub-cta" href={contactHref} onClick={() => setMenuOpen(false)}>
               {t("public.common.contactCta")}
             </Link>

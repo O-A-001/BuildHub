@@ -13,10 +13,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
+import { IconClose, IconSearch } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 // Аз худи модул, на аз barrel-и `./index` — вагарна даври воридот пайдо мешуд.
 import { hydratedAttribute, useHydrated } from "./form-fields";
-import { crmColors, srOnly } from "./styles";
+import { crmColors, srOnly, useCrmSharedStyles } from "./styles";
 
 export interface CrmSearchInputProps {
   /** Қимати ҶОРИИ филтр (сарчашмаи ҳақиқат — URL/ҳолати саҳифа). */
@@ -109,6 +110,7 @@ export function CrmSearchInput({
 
   const labelText = label ?? t("crm.common.search");
   const hydrated = useHydrated();
+  useCrmSharedStyles();
 
   return (
     <form
@@ -118,36 +120,49 @@ export function CrmSearchInput({
       // қимати `props` иваз мешуд ва бесадо гум мегардид.
       data-hydrated={hydratedAttribute(hydrated)}
       onSubmit={handleSubmit}
-      style={{ display: "grid", gap: 4, minWidth: 200, flex: "1 1 220px", ...style }}
+      style={{ display: "grid", gap: 6, minWidth: 200, flex: "1 1 220px", ...style }}
     >
       <label
         htmlFor={inputId}
-        style={showLabel ? { fontSize: 12, color: crmColors.textMuted } : srOnly}
+        style={
+          showLabel
+            ? { fontSize: 13, fontWeight: 600, color: crmColors.textStrong, lineHeight: "18px" }
+            : srOnly
+        }
       >
         {labelText}
       </label>
       <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-        <input
-          id={inputId}
-          data-testid="crm-search"
-          type="search"
-          value={draft}
-          disabled={disabled}
-          placeholder={placeholder ?? t("crm.common.searchPlaceholder")}
-          autoComplete="off"
-          onChange={(event) => {
-            setDraft(event.target.value);
-            schedule(event.target.value);
-          }}
-        />
+        {/* Икон танҳо ороиш аст — маънои майдон аз `<label>` ва `role="search"` меояд. */}
+        <span style={{ position: "relative", flex: "1 1 auto", minWidth: 0 }}>
+          <span className="crm-search-icon">
+            <IconSearch size={16} />
+          </span>
+          <input
+            id={inputId}
+            data-testid="crm-search"
+            type="search"
+            value={draft}
+            disabled={disabled}
+            placeholder={placeholder ?? t("crm.common.searchPlaceholder")}
+            autoComplete="off"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              schedule(event.target.value);
+            }}
+            style={{ paddingLeft: 32 }}
+          />
+        </span>
         {draft === "" ? null : (
           <button
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="ghost"
             onClick={clear}
             disabled={disabled}
-            style={{ whiteSpace: "nowrap" }}
+            style={{ whiteSpace: "nowrap", flex: "0 0 auto" }}
           >
+            <IconClose size={14} />
             {t("crm.common.clear")}
           </button>
         )}

@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { constructionColors, srOnly, useConstructionSharedStyles } from "../styles";
 
@@ -179,20 +180,20 @@ export function ConstructionDialog({
         maxHeight: "85vh",
         overflowY: "auto",
         border: `1px solid ${constructionColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        borderRadius: bhRadius.xl,
+        padding: 24,
         background: constructionColors.surface,
         color: constructionColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>
           {title}
         </h2>
 
         {message ? (
-          <p id={messageId} style={{ margin: 0 }}>
+          <p id={messageId} style={{ margin: 0, fontSize: 14, color: constructionColors.textStrong }}>
             {message}
           </p>
         ) : null}
@@ -215,11 +216,12 @@ export function ConstructionDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
           <button
             ref={cancelRef}
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -228,15 +230,11 @@ export function ConstructionDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? constructionColors.danger : constructionColors.accent,
-                borderColor: danger ? constructionColors.danger : constructionColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              aria-busy={pending || undefined}
             >
               {pending
                 ? t("construction.common.saving")

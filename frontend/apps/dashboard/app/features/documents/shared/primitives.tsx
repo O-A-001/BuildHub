@@ -5,7 +5,8 @@
 //
 // *** ҚОИДАИ §28 ***
 // Ранг ҳеҷ гоҳ ягона ҳомили маъно нест. Ҳар нишона матн дорад ва ҳар ҳолати
-// хато ном дорад, на танҳо ранги сурх.
+// хато ном дорад, на танҳо ранги сурх. Ҳар икон `aria-hidden` аст — маъно аз
+// матни ҳамсоя меояд.
 //
 // *** ЧАРО ДИАГРАММА SVG-И ХУДӢ АСТ ***
 // Ҳеҷ китобхонаи диаграмма ворид намешавад. `DocumentBarList` як `<svg>`-и
@@ -15,11 +16,25 @@
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  Button,
+  EmptyState,
+  IconDocuments,
+  IconError,
+  IconInfo,
+  IconSearch,
+  IconSuccess,
+  IconWarning,
+  SERIES_COLORS,
+  bhColors,
+  bhRadius,
+  controlStyle,
+  numericStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   DOCUMENT_TONES,
   badgeStyle,
-  documentColors,
   documentToneFromMap,
   panelStyle,
   srOnly,
@@ -92,9 +107,9 @@ export function DocumentBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
-            borderRadius: 999,
+            width: 6,
+            height: 6,
+            borderRadius: bhRadius.pill,
             background: palette.dot,
             flex: "0 0 auto",
           }}
@@ -163,7 +178,7 @@ export function DocumentLoadingState({
       {Array.from({ length: count }, (_unused, index) => (
         <DocumentSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} height={14} />
       ))}
-      <span style={{ fontSize: 12, color: documentColors.textMuted }}>{text}</span>
+      <span style={{ fontSize: 12, color: bhColors.textMuted }}>{text}</span>
     </div>
   );
 }
@@ -184,6 +199,7 @@ export interface DocumentEmptyStateProps {
   style?: CSSProperties;
 }
 
+/** Аломати 44px + унвон + изоҳ + амали мавҷуда; `data-variant` нигоҳ дошта мешавад. */
 export function DocumentEmptyState({
   variant = "empty",
   title,
@@ -201,32 +217,15 @@ export function DocumentEmptyState({
     t(variant === "noResults" ? "documents.common.noResultsHint" : "documents.common.emptyHint");
 
   return (
-    <div
-      className="stack"
-      data-variant={variant}
-      style={{
-        gap: 8,
-        justifyItems: "center",
-        textAlign: "center",
-        padding: compact ? "20px 12px" : "40px 16px",
-        color: documentColors.textMuted,
-        ...style,
-      }}
-    >
-      <p style={{ margin: 0, fontSize: compact ? 14 : 16, fontWeight: 600, color: documentColors.text }}>
-        {resolvedTitle}
-      </p>
-      {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 460 }}>
-          {resolvedHint}
-        </p>
-      )}
-      {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
-          {action}
-        </div>
-      ) : null}
-    </div>
+    <EmptyState
+      variant={variant}
+      compact={compact}
+      icon={variant === "noResults" ? <IconSearch size={22} /> : <IconDocuments size={22} />}
+      title={resolvedTitle}
+      hint={resolvedHint === "" ? undefined : resolvedHint}
+      action={action}
+      style={style}
+    />
   );
 }
 
@@ -274,6 +273,7 @@ export interface DocumentErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панел бо тасмаи 3px-и хатар дар чап; `request_id` дар `<code>` мемонад. */
 export function DocumentErrorState({
   variant = "error",
   title,
@@ -296,18 +296,35 @@ export function DocumentErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        ...panelStyle,
+        gap: 6,
+        padding: compact ? "12px 16px" : "16px 20px",
+        borderLeft: `3px solid ${bhColors.danger}`,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: documentColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: bhColors.text,
+        }}
+      >
+        <span style={{ color: bhColors.danger, display: "inline-flex" }}>
+          <IconError size={18} />
+        </span>
         {title ?? t(keys.title)}
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
-        {hint ?? t(keys.hint)}
-      </p>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p style={{ margin: 0, fontSize: 13, color: bhColors.textMuted }}>{hint ?? t(keys.hint)}</p>
 
       {requiredPermission ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("documents.common.requiredPermission")}:{" "}
           <code style={{ userSelect: "all" }}>{requiredPermission}</code>
         </p>
@@ -316,17 +333,17 @@ export function DocumentErrorState({
       {details}
 
       {requestId ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("documents.common.requestId")}: <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhd-focusable" onClick={onRetry}>
+            <Button variant="secondary" className="bhd-focusable" onClick={onRetry}>
               {retryLabel ?? t("documents.common.action.retry")}
-            </button>
+            </Button>
           ) : null}
           {action}
         </div>
@@ -349,6 +366,14 @@ export interface DocumentBannerProps {
   role?: "alert" | "status";
   testId?: string;
   style?: CSSProperties;
+}
+
+/** Икони оҳанг — ҳамеша `aria-hidden`; матни сарлавҳа маъноро мебарад. */
+function BannerIcon({ tone }: { tone: DocumentTone }) {
+  if (tone === "success") return <IconSuccess size={18} />;
+  if (tone === "warning") return <IconWarning size={18} />;
+  if (tone === "danger") return <IconError size={18} />;
+  return <IconInfo size={18} />;
 }
 
 /**
@@ -374,25 +399,32 @@ export function DocumentBanner({
       role={role}
       data-tone={tone}
       data-testid={testId}
-      className="stack"
       style={{
-        gap: 6,
+        display: "grid",
+        gridTemplateColumns: "auto minmax(0, 1fr)",
+        gap: "4px 10px",
         padding: "12px 14px",
-        borderRadius: 10,
+        borderRadius: bhRadius.lg,
         border: `1px solid ${palette.border}`,
+        borderLeft: `3px solid ${palette.dot}`,
         background: palette.background,
         color: palette.color,
         ...style,
       }}
     >
-      <strong style={{ fontSize: 14 }}>{title}</strong>
-      {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
-      {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
-      {action ? (
-        <div className="row" style={{ gap: 8, marginTop: 4 }}>
-          {action}
-        </div>
-      ) : null}
+      <span style={{ display: "inline-flex", paddingTop: 1, color: palette.dot }}>
+        <BannerIcon tone={tone} />
+      </span>
+      <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+        <strong style={{ fontSize: 14 }}>{title}</strong>
+        {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
+        {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
+        {action ? (
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            {action}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -436,13 +468,16 @@ export function DocumentField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: bhColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: documentColors.danger }}>
+            <span aria-hidden="true" style={{ color: bhColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("documents.common.required")}</span>
@@ -453,7 +488,7 @@ export function DocumentField({
       {children({ describedBy, invalid: Boolean(error), required })}
 
       {hint ? (
-        <span id={hintId} className="muted" style={{ fontSize: 12 }}>
+        <span id={hintId} style={{ fontSize: 12, color: bhColors.textMuted }}>
           {hint}
         </span>
       ) : null}
@@ -462,7 +497,7 @@ export function DocumentField({
         <span
           id={errorId}
           role="alert"
-          style={{ fontSize: 12, color: documentColors.danger, fontWeight: 600 }}
+          style={{ fontSize: 12, color: bhColors.danger, fontWeight: 600 }}
         >
           {error}
         </span>
@@ -473,10 +508,7 @@ export function DocumentField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function documentControlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? documentColors.danger : documentColors.borderStrong,
-  };
+  return controlStyle(invalid);
 }
 
 /** Оё компонент дар БРАУЗЕР зинда шуд (баъди hydration)? */
@@ -516,6 +548,9 @@ export interface DocumentBarListProps {
   style?: CSSProperties;
 }
 
+/** Ранги сутунча — норинҷии силсила; трек сатҳи фурӯрафта. */
+const BAR_FILL = SERIES_COLORS[1] ?? bhColors.accent;
+
 /**
  * Рӯйхати сутунчаҳо + ҷадвали ҲАМРОҲ.
  *
@@ -536,23 +571,23 @@ export function DocumentBarList({
   const max = items.reduce((acc, item) => Math.max(acc, item.value), 0);
 
   return (
-    <div className="stack" style={{ gap: 10, minWidth: 0, ...style }}>
+    <div className="stack" style={{ gap: 12, minWidth: 0, ...style }}>
       <div className="stack" style={{ gap: 6 }} aria-hidden="true">
         {items.map((item) => {
           const width = max === 0 ? 0 : Math.round((item.value / max) * 100);
           return (
             <div key={item.key} className="bhd-bar-row">
-              <span style={{ fontSize: 12, color: documentColors.textMuted }}>{item.label}</span>
+              <span style={{ fontSize: 12, color: bhColors.textMuted }}>{item.label}</span>
               <svg
                 viewBox="0 0 100 10"
                 preserveAspectRatio="none"
                 style={{ width: "100%", height: 10, display: "block" }}
                 role="presentation"
               >
-                <rect x="0" y="0" width="100" height="10" rx="3" fill={documentColors.surfaceMuted} />
-                <rect x="0" y="0" width={width} height="10" rx="3" fill={documentColors.accent} />
+                <rect x="0" y="0" width="100" height="10" rx="2" fill={bhColors.surfaceSunken} />
+                <rect x="0" y="0" width={width} height="10" rx="2" fill={BAR_FILL} />
               </svg>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>{item.value}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, ...numericStyle }}>{item.value}</span>
             </div>
           );
         })}
@@ -563,10 +598,8 @@ export function DocumentBarList({
           <caption style={srOnly}>{caption}</caption>
           <thead>
             <tr>
-              <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
-                {labelHeader}
-              </th>
-              <th scope="col" style={{ fontSize: 12, color: documentColors.textMuted }}>
+              <th scope="col">{labelHeader}</th>
+              <th scope="col" data-numeric="1">
                 {valueHeader}
               </th>
             </tr>
@@ -574,13 +607,13 @@ export function DocumentBarList({
           <tbody>
             {items.map((item) => (
               <tr key={item.key}>
-                <td style={{ fontSize: 13 }}>
+                <td>
                   <span className="bhd-cell-label" aria-hidden="true">
                     {labelHeader}
                   </span>
                   <span>{item.label}</span>
                 </td>
-                <td style={{ fontSize: 13, fontWeight: 600 }}>
+                <td data-numeric="1" style={{ fontWeight: 600 }}>
                   <span className="bhd-cell-label" aria-hidden="true">
                     {valueHeader}
                   </span>

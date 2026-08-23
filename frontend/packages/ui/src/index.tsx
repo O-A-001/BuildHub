@@ -24,6 +24,7 @@ import {
   useInjectedStyles,
 } from "./tokens";
 import type { BhTone } from "./tokens";
+import { IconBack } from "./icons";
 
 export * from "./tokens";
 export * from "./icons";
@@ -78,7 +79,7 @@ export const BH_UI_CSS = `
 @media (max-width: 900px), (pointer: coarse) {
   .bh-btn { min-height: 44px; }
   .bh-btn[data-icon-only="true"] { width: 44px; }
-  .bh-btn[data-size="sm"] { min-height: 36px; }
+  .bh-btn[data-size="sm"] { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .bh-btn { transition: none; } }
 `;
@@ -457,7 +458,7 @@ export function PageHeader({
           {link(
             backHref,
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: bhColors.textMuted }}>
-              <span aria-hidden="true">←</span>
+              <IconBack size={16} />
               {backLabel}
             </span>
           )}

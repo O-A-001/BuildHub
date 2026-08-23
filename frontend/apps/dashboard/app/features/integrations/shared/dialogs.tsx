@@ -16,8 +16,9 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { IconWarning, bhColors, bhFont, bhRadius, bhShadow } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
-import { integrationColors, srOnly, useIntegrationStyles } from "./styles";
+import { monoStyle, srOnly, useIntegrationStyles } from "./styles";
 import { integrationRequestId, isStaleVersionError } from "./errors";
 import { IntegrationField, integrationControlStyle } from "./primitives";
 
@@ -166,48 +167,63 @@ export function IntegrationDialog({
         maxWidth: wide ? 760 : 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${integrationColors.border}`,
-        borderRadius: 12,
-        padding: 20,
-        background: integrationColors.surface,
-        color: integrationColors.text,
+        border: `1px solid ${bhColors.border}`,
+        borderRadius: bhRadius.xl,
+        boxShadow: bhShadow.lg,
+        padding: 24,
+        background: bhColors.surface,
+        color: bhColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600 }}>
           {title}
         </h2>
 
         {message ? (
-          <p id={messageId} style={{ margin: 0 }}>
+          <p id={messageId} style={{ margin: 0, fontSize: 14, color: bhColors.textStrong }}>
             {message}
           </p>
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
+          <p
+            className="error"
+            style={{ margin: 0, display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}
+          >
+            <IconWarning size={16} />
             {t("integrations.common.confirmIrreversible")}
           </p>
         ) : null}
 
         {children ? (
-          <div ref={bodyRef} className="stack" style={{ gap: 10 }}>
+          <div ref={bodyRef} className="stack" style={{ gap: 12 }}>
             {children}
           </div>
         ) : null}
 
         {error ? (
-          <p role="alert" className="error" style={{ margin: 0 }}>
+          <p role="alert" className="error" style={{ margin: 0, fontWeight: 600 }}>
             {error}
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 12,
+            borderTop: `1px solid ${bhColors.border}`,
+          }}
+        >
+          {/* `ref` лозим аст — `Button`-и умумӣ ref намефиристад, бинобар ин `<button class="bh-btn">`. */}
           <button
             ref={cancelRef}
             type="button"
-            className="bhin-focusable"
+            className="bh-btn bhin-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -216,15 +232,10 @@ export function IntegrationDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhin-focusable"
+              className="bh-btn bhin-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? integrationColors.danger : integrationColors.accent,
-                borderColor: danger ? integrationColors.danger : integrationColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {pending
                 ? t("integrations.common.saving")
@@ -253,7 +264,7 @@ export function IntegrationDialog({
           style={{
             position: "fixed",
             inset: 0,
-            background: integrationColors.overlay,
+            background: bhColors.overlay,
             zIndex: 49,
           }}
         />
@@ -331,12 +342,12 @@ export function IntegrationConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("integrations.common.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+          <span style={monoStyle}>
             {requestId}
           </span>
         </p>
       ) : null}
-      <p style={{ margin: 0, fontSize: 12, color: integrationColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
         {t("integrations.common.conflictHint")}
       </p>
     </IntegrationDialog>

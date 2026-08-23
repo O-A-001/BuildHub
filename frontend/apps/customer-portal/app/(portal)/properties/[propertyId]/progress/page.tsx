@@ -25,6 +25,7 @@ import type {
   CustomerProgressPublicationListItem,
   CustomerPropertyDetail,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../../auth";
 import { ProgressUpdateCard } from "../../../../components/ProgressUpdateCard";
 import { portalErrorKey } from "../../../../errors";
@@ -85,6 +86,10 @@ export default function PropertyProgressPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href={`/properties/${propertyId}`}>
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{t("customerPortal.progress.property.title")}</h1>
         <p className="muted">
           {property === null
@@ -108,7 +113,7 @@ export default function PropertyProgressPage() {
           </button>
         </section>
       ) : items === null ? (
-        <p className="muted" role="status">
+        <p className="muted loading" role="status">
           {t("customerPortal.common.state.loading")}
         </p>
       ) : items.length === 0 ? (
@@ -122,10 +127,6 @@ export default function PropertyProgressPage() {
           ))}
         </ul>
       )}
-
-      <Link className="row-link" href={`/properties/${propertyId}`}>
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

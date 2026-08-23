@@ -15,6 +15,7 @@
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconError, IconInbox, IconSearch, monoStyle } from "@buildhub/ui";
 import { useCustomersText } from "./labels";
 import {
   CUSTOMERS_TONES,
@@ -128,8 +129,8 @@ export function CustomersStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",
@@ -184,7 +185,7 @@ export function CustomerMaskedField({
       data-masked="1"
       style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", ...style }}
     >
-      <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+      <span style={monoStyle}>
         {masked ? value : "•••"}
       </span>
       <span
@@ -216,7 +217,7 @@ export interface CustomersSkeletonProps {
 /** Як хати скелет. Ҳамеша `aria-hidden` — матни воқеӣ дар `role="status"`. */
 export function CustomersSkeleton({ width = "100%", height = 12, style }: CustomersSkeletonProps) {
   useCustomersSharedStyles();
-  return <span className="bhc-skeleton" aria-hidden="true" style={{ width, height, ...style }} />;
+  return <span className="bhcu-skeleton" aria-hidden="true" style={{ width, height, ...style }} />;
 }
 
 export type CustomersLoadingVariant = "block" | "inline" | "panel";
@@ -298,6 +299,8 @@ export function CustomersEmptyState({
     hint ??
     ct(variant === "noResults" ? "customers.common.noResultsHint" : "customers.common.emptyHint");
 
+  useCustomersSharedStyles();
+
   return (
     <div
       className="stack"
@@ -311,23 +314,21 @@ export function CustomersEmptyState({
         ...style,
       }}
     >
-      <p
-        style={{
-          margin: 0,
-          fontSize: compact ? 14 : 16,
-          fontWeight: 600,
-          color: customersColors.text,
-        }}
-      >
+      {compact ? null : (
+        <span className="bh-empty-mark">
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
+      <p style={{ margin: 0, fontSize: compact ? 14 : 15, fontWeight: 600, color: customersColors.text }}>
         {resolvedTitle}
       </p>
       {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
           {resolvedHint}
         </p>
       )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -383,19 +384,40 @@ export function CustomersErrorState({
 }: CustomersErrorStateProps) {
   const { ct } = useCustomersText();
   const keys = ERROR_VARIANT_KEYS[variant];
+  useCustomersSharedStyles();
 
+  // Панел бо тасмаи 3px-и хатар дар чап — шакл + матн, на танҳо ранг.
   return (
     <div
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 8,
+        padding: compact ? "10px 14px" : "16px 20px",
+        border: `1px solid ${customersColors.border}`,
+        borderLeft: `3px solid ${customersColors.danger}`,
+        borderRadius: 8,
+        background: customersColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: customersColors.danger }}>
-        {title ?? ct(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: customersColors.text,
+        }}
+      >
+        <IconError size={18} style={{ color: customersColors.danger, flex: "0 0 auto" }} />
+        <span>{title ?? ct(keys.title)}</span>
       </p>
       {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? ct(keys.hint)}
       </p>
 
@@ -417,7 +439,13 @@ export function CustomersErrorState({
       {onRetry || action ? (
         <div className="row" style={{ gap: 8 }}>
           {onRetry ? (
-            <button type="button" className="bhc-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
               {retryLabel ?? ct("customers.common.action.retry")}
             </button>
           ) : null}
@@ -468,7 +496,10 @@ export function CustomersField({
 
   return (
     <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, color: customersColors.textStrong, lineHeight: "18px" }}
+      >
         {label}
         {required ? (
           <>

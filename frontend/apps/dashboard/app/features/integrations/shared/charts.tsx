@@ -21,7 +21,8 @@
 import type { CSSProperties } from "react";
 import { useLocale } from "../../../locale";
 import { countText } from "./constants";
-import { INTEGRATION_TONES, integrationColors, useIntegrationStyles } from "./styles";
+import { bhColors, numericStyle } from "@buildhub/ui";
+import { INTEGRATION_TONES, srOnly, useIntegrationStyles } from "./styles";
 
 /** Як рӯзи диаграмма — рақамҳо ҳамеша аз сатрҳои ВОҚЕИИ журнал ҳисоб мешаванд. */
 export interface DeliveryDayPoint {
@@ -65,7 +66,7 @@ function DeliveryBars({
         width: "100%",
         height: 16,
         borderRadius: 3,
-        background: integrationColors.surfaceMuted,
+        background: bhColors.surfaceSunken,
       }}
     >
       <rect x="0" y="0" width={scale(succeeded)} height="6" fill={INTEGRATION_TONES.success.dot} />
@@ -102,7 +103,7 @@ export function DeliveryChartWithTable({ rows, style }: DeliveryChartWithTablePr
   return (
     <div className="stack" style={{ gap: 10, ...style }} data-testid="bhin-delivery-chart">
       <div className="stack" style={{ gap: 2 }}>
-        <h3 style={{ margin: 0, fontSize: 14 }}>{t("integrations.deliveries.chartTitle")}</h3>
+        <h3 style={{ margin: 0 }}>{t("integrations.deliveries.chartTitle")}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("integrations.deliveries.chartHint")}
         </p>
@@ -112,11 +113,11 @@ export function DeliveryChartWithTable({ rows, style }: DeliveryChartWithTablePr
       <div aria-hidden="true" className="stack" style={{ gap: 6 }}>
         {rows.map((row) => (
           <div key={row.day} className="bhin-chart-row">
-            <span style={{ fontSize: 12, color: integrationColors.text, minWidth: 0 }}>
+            <span style={{ fontSize: 12, color: bhColors.textMuted, minWidth: 0 }}>
               {row.label}
             </span>
             <DeliveryBars succeeded={row.succeeded} failed={row.failed} max={max} />
-            <span style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 12, ...numericStyle }}>
               {countText(locale, row.succeeded)} / {countText(locale, row.failed)}
             </span>
           </div>
@@ -126,29 +127,19 @@ export function DeliveryChartWithTable({ rows, style }: DeliveryChartWithTablePr
       {/* --- ҷадвали ҲАТМӢ: ягона манбаи расмии рақамҳо --- */}
       <div className="bhin-table-wrap">
         <table className="bhin-table">
-          <caption
-            style={{
-              position: "absolute",
-              width: 1,
-              height: 1,
-              overflow: "hidden",
-              clipPath: "inset(50%)",
-            }}
-          >
-            {t("integrations.deliveries.chartTableCaption")}
-          </caption>
+          <caption style={srOnly}>{t("integrations.deliveries.chartTableCaption")}</caption>
           <thead>
             <tr>
-              <th scope="col" style={headCell}>
+              <th scope="col">
                 {t("integrations.deliveries.day")}
               </th>
-              <th scope="col" style={{ ...headCell, textAlign: "right" }}>
+              <th scope="col" data-numeric="1">
                 {t("integrations.deliveries.succeeded")}
               </th>
-              <th scope="col" style={{ ...headCell, textAlign: "right" }}>
+              <th scope="col" data-numeric="1">
                 {t("integrations.deliveries.failed")}
               </th>
-              <th scope="col" style={{ ...headCell, textAlign: "right" }}>
+              <th scope="col" data-numeric="1">
                 {t("integrations.deliveries.total")}
               </th>
             </tr>
@@ -156,25 +147,25 @@ export function DeliveryChartWithTable({ rows, style }: DeliveryChartWithTablePr
           <tbody>
             {rows.map((row) => (
               <tr key={row.day} data-day={row.day}>
-                <td style={bodyCell}>
+                <td>
                   <span className="bhin-cell-label" aria-hidden="true">
                     {t("integrations.deliveries.day")}
                   </span>
                   <span>{row.label}</span>
                 </td>
-                <td style={{ ...bodyCell, textAlign: "right" }}>
+                <td data-numeric="1">
                   <span className="bhin-cell-label" aria-hidden="true">
                     {t("integrations.deliveries.succeeded")}
                   </span>
                   <span>{countText(locale, row.succeeded)}</span>
                 </td>
-                <td style={{ ...bodyCell, textAlign: "right" }}>
+                <td data-numeric="1">
                   <span className="bhin-cell-label" aria-hidden="true">
                     {t("integrations.deliveries.failed")}
                   </span>
                   <span>{countText(locale, row.failed)}</span>
                 </td>
-                <td style={{ ...bodyCell, textAlign: "right" }}>
+                <td data-numeric="1">
                   <span className="bhin-cell-label" aria-hidden="true">
                     {t("integrations.deliveries.total")}
                   </span>
@@ -188,20 +179,3 @@ export function DeliveryChartWithTable({ rows, style }: DeliveryChartWithTablePr
     </div>
   );
 }
-
-const bodyCell: CSSProperties = {
-  padding: "8px 12px",
-  borderBottom: `1px solid ${integrationColors.border}`,
-  fontSize: 13,
-};
-
-const headCell: CSSProperties = {
-  ...bodyCell,
-  fontSize: 12,
-  fontWeight: 700,
-  color: integrationColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${integrationColors.borderStrong}`,
-  textAlign: "left",
-};

@@ -13,6 +13,7 @@ import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { isMaskedValue } from "@buildhub/types";
 import type { Locale } from "@buildhub/i18n";
+import { IconError, IconInbox, IconSearch } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   WORKFORCE_STATUS_TONES,
@@ -141,8 +142,8 @@ export function WorkforceStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
+            width: 6,
+            height: 6,
             borderRadius: 999,
             background: palette.dot,
             flex: "0 0 auto",
@@ -297,6 +298,8 @@ export function WorkforceEmptyState({
     hint ??
     t(variant === "noResults" ? "workforce.common.noResultsHint" : "workforce.common.emptyHint");
 
+  useWorkforceOpsStyles();
+
   return (
     <div
       className="stack"
@@ -310,23 +313,21 @@ export function WorkforceEmptyState({
         ...style,
       }}
     >
-      <p
-        style={{
-          margin: 0,
-          fontSize: compact ? 14 : 16,
-          fontWeight: 600,
-          color: workforceColors.text,
-        }}
-      >
+      {compact ? null : (
+        <span className="bh-empty-mark">
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
+      <p style={{ margin: 0, fontSize: compact ? 14 : 15, fontWeight: 600, color: workforceColors.text }}>
         {resolvedTitle}
       </p>
       {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
           {resolvedHint}
         </p>
       )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -383,18 +384,40 @@ export function WorkforceErrorState({
   const { t } = useLocale();
   const keys = ERROR_VARIANT_KEYS[variant];
 
+  useWorkforceOpsStyles();
+
+  // Панел бо тасмаи 3px-и хатар дар чап — шакл + матн, на танҳо ранг.
   return (
     <div
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 8,
+        padding: compact ? "10px 14px" : "16px 20px",
+        border: `1px solid ${workforceColors.border}`,
+        borderLeft: `3px solid ${workforceColors.danger}`,
+        borderRadius: 8,
+        background: workforceColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: workforceColors.danger }}>
-        {title ?? t(keys.title)}
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: workforceColors.text,
+        }}
+      >
+        <IconError size={18} style={{ color: workforceColors.danger, flex: "0 0 auto" }} />
+        <span>{title ?? t(keys.title)}</span>
       </p>
       {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -416,7 +439,13 @@ export function WorkforceErrorState({
       {onRetry || action ? (
         <div className="row" style={{ gap: 8 }}>
           {onRetry ? (
-            <button type="button" className="bhwo-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
               {retryLabel ?? t("workforce.common.action.retry")}
             </button>
           ) : null}
@@ -467,7 +496,10 @@ export function WorkforceField({
 
   return (
     <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, color: workforceColors.textStrong, lineHeight: "18px" }}
+      >
         {label}
         {required ? (
           <>

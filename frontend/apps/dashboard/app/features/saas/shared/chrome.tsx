@@ -6,9 +6,19 @@
 import Link from "next/link";
 import { useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconCheck, bhFont, numericStyle, useBhUiStyles } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { EMPTY_TEXT, SAAS_NAMESPACES, featureNameKey, moneyText } from "./constants";
-import { PLAN_TONES, SAAS_TONES, badgeStyle, panelStyle, saasColors, saasToneFromMap } from "./styles";
+import {
+  PLAN_TONES,
+  SAAS_TONES,
+  badgeStyle,
+  panelStyle,
+  saasColors,
+  saasToneFromMap,
+  useSaasSharedStyles,
+  type SaasTone,
+} from "./styles";
 
 // --- сарлавҳаи саҳифа --------------------------------------------------------
 
@@ -45,30 +55,19 @@ export function SaasPageHeader({
   style,
 }: SaasPageHeaderProps) {
   const { t } = useLocale();
+  // `.bh-page-header` ва `.bh-breadcrumb` аз варақаи `@buildhub/ui` меоянд.
+  useBhUiStyles();
+  useSaasSharedStyles();
 
   return (
-    <header
-      className="stack"
-      style={{ gap: 8, paddingBottom: 12, borderBottom: `1px solid ${saasColors.border}`, ...style }}
-    >
+    <header className="bh-page-header" style={style}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={t("saas.common.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: saasColors.textMuted,
-            }}
-          >
+          <ol className="bh-breadcrumb">
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6, minWidth: 0 }}>
                   {item.href && !last ? (
                     <Link href={item.href} className="bhsa-focusable">
                       {item.label}
@@ -76,7 +75,11 @@ export function SaasPageHeader({
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{item.label}</span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: saasColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -85,28 +88,55 @@ export function SaasPageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhsa-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("saas.common.action.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhsa-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: saasColors.textMuted,
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? t("saas.common.action.back")}
+          </Link>
+        </div>
       ) : null}
 
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
-              {title}
-            </h1>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1 id={titleId}>{title}</h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: saasColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -114,8 +144,13 @@ export function SaasPageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: saasColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: saasColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -148,6 +183,7 @@ export interface SaasTabsProps {
  */
 export function SaasTabs({ tabs, active, onSelect, label, style }: SaasTabsProps) {
   const generatedId = useId();
+  useSaasSharedStyles();
   return (
     <div role="tablist" aria-label={label} className="bhsa-tabs" style={style}>
       {tabs.map((tab) => {
@@ -227,6 +263,8 @@ export function PlanCard({
   style,
 }: PlanCardProps) {
   const { locale, t } = useLocale();
+  useBhUiStyles();
+  useSaasSharedStyles();
 
   const nameKey = `${SAAS_NAMESPACES.plan}.${code}`;
   const translatedName = t(nameKey);
@@ -242,88 +280,92 @@ export function PlanCard({
 
   return (
     <section
-      className="stack"
       data-plan={code}
       data-current={current ? "true" : "false"}
       aria-label={name}
       style={{
         ...panelStyle,
-        gap: 10,
-        borderColor: current ? tone.dot : saasColors.border,
+        display: "grid",
+        gap: 12,
+        alignContent: "start",
+        minWidth: 0,
+        // Плани ҷорӣ ҳалқаи 2px-и аксент мегирад — ва ҳатман нишонаи матнӣ.
+        borderColor: current ? saasColors.accent : saasColors.border,
+        boxShadow: current ? `inset 0 0 0 1px ${saasColors.accent}` : undefined,
         ...style,
       }}
     >
-      <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: 16 }}>{name}</h3>
-        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          {current ? (
-            <span
-              style={{
-                ...badgeStyle,
-                background: SAAS_TONES.success.background,
-                color: SAAS_TONES.success.color,
-                borderColor: SAAS_TONES.success.border,
-              }}
-            >
-              {t("saas.plan.current")}
-            </span>
-          ) : null}
-          {recommended ? (
-            <span
-              style={{
-                ...badgeStyle,
-                background: SAAS_TONES.info.background,
-                color: SAAS_TONES.info.color,
-                borderColor: SAAS_TONES.info.border,
-              }}
-            >
-              {t("saas.plan.recommended")}
-            </span>
-          ) : null}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: bhFont.size.cardTitle, display: "flex", gap: 8, alignItems: "center" }}>
+          <span
+            aria-hidden="true"
+            style={{ width: 8, height: 8, borderRadius: 999, background: tone.dot, flex: "0 0 auto" }}
+          />
+          {name}
+        </h3>
+        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {current ? <PlanBadge tone="accent">{t("saas.plan.current")}</PlanBadge> : null}
+          {recommended ? <PlanBadge tone="info">{t("saas.plan.recommended")}</PlanBadge> : null}
         </span>
       </div>
 
-      <p style={{ margin: 0 }}>
+      <p style={{ margin: 0, display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
         {/* `data-price` сатри ХОМИ серверро нигоҳ медорад — ҳеҷ табдил. */}
-        <span data-testid="saas-plan-price" data-price={price} style={{ fontSize: 20, fontWeight: 700 }}>
+        <span
+          data-testid="saas-plan-price"
+          data-price={price}
+          style={{
+            ...numericStyle,
+            fontSize: bhFont.size.kpi,
+            fontWeight: 700,
+            lineHeight: 1.1,
+            letterSpacing: "-0.02em",
+            color: saasColors.text,
+          }}
+        >
           {priceText}
         </span>
         {periodText === "" ? null : (
-          <span className="muted" style={{ fontSize: 12, marginLeft: 6 }}>
-            {periodText}
-          </span>
+          <span style={{ fontSize: 12, color: saasColors.textMuted }}>{periodText}</span>
         )}
       </p>
 
       {description ? (
-        <p className="muted" style={{ margin: 0 }}>
-          {description}
-        </p>
+        <p style={{ margin: 0, fontSize: 13, color: saasColors.textMuted }}>{description}</p>
       ) : null}
 
       {features.length > 0 ? (
-        <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 4, fontSize: 13 }}>
+        <ul className="bhsa-features">
           {features.map((feature) => {
             const key = featureNameKey(feature);
             const label = t(key);
-            return <li key={feature}>{label === key ? feature : label}</li>;
+            return (
+              <li key={feature}>
+                <IconCheck size={14} style={{ color: SAAS_TONES.success.dot }} />
+                <span>{label === key ? feature : label}</span>
+              </li>
+            );
           })}
         </ul>
       ) : null}
 
       {onAction ? (
-        <div className="row">
+        <div style={{ marginTop: 4 }}>
           <button
             type="button"
-            className="bhsa-focusable"
+            className="bh-btn bhsa-focusable"
+            data-variant={current ? "secondary" : "outline"}
             disabled={disabled || current}
             onClick={onAction}
-            style={{
-              background: current ? undefined : saasColors.accent,
-              borderColor: current ? undefined : saasColors.accent,
-              color: current ? undefined : "#fff",
-              fontWeight: 600,
-            }}
+            style={{ width: "100%" }}
           >
             {actionLabel ?? (current ? t("saas.plan.current") : t("saas.plan.choose"))}
           </button>
@@ -332,6 +374,23 @@ export function PlanCard({
 
       {footer}
     </section>
+  );
+}
+
+function PlanBadge({ tone, children }: { tone: SaasTone; children: ReactNode }) {
+  const palette = SAAS_TONES[tone];
+  return (
+    <span
+      data-tone={tone}
+      style={{
+        ...badgeStyle,
+        background: palette.background,
+        color: palette.color,
+        borderColor: palette.border,
+      }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -344,25 +403,54 @@ export interface SaasStatCardProps {
   /** Шарҳи истилоҳ — ба `title` меравад ва зери рақам ҳам дида мешавад. */
   hint?: string;
   badge?: ReactNode;
+  /** Ранги тасмаи чап; пешфарз — аксент. */
+  tone?: SaasTone;
   style?: CSSProperties;
 }
 
-/** Як рақами ҷамъбаст. Ҳеҷ ҷамъ дар клиент — ҳар рақам дархости сервер аст. */
-export function SaasStatCard({ label, value, hint, badge, style }: SaasStatCardProps) {
+/**
+ * Як рақами ҷамъбаст. Ҳеҷ ҷамъ дар клиент — ҳар рақам дархости сервер аст.
+ *
+ * Тасмаи 3px дар чап, тамғаи uppercase 12px, қимати tabular. Қимат метавонад
+ * сатри дароз бошад (давра, почта) — барои ҳамин 24px, на 28px-и KPI-и тоза.
+ */
+export function SaasStatCard({ label, value, hint, badge, tone, style }: SaasStatCardProps) {
+  useBhUiStyles();
+  const stripe = tone ? SAAS_TONES[tone].dot : saasColors.accent;
   return (
     <div
-      className="stack"
-      style={{ ...panelStyle, padding: 14, gap: 4, minWidth: 0, ...style }}
+      className="bh-panel bh-kpi"
+      style={{ borderLeft: `3px solid ${stripe}`, ...style }}
       title={hint}
     >
-      <span style={{ fontSize: 12, fontWeight: 600, color: saasColors.textMuted }}>{label}</span>
-      <span style={{ fontSize: 18, fontWeight: 700 }}>{value}</span>
-      {badge}
-      {hint ? (
-        <span className="muted" style={{ fontSize: 11 }}>
-          {hint}
-        </span>
-      ) : null}
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: saasColors.textMuted,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          ...numericStyle,
+          whiteSpace: "normal",
+          fontSize: 24,
+          lineHeight: 1.15,
+          fontWeight: 700,
+          letterSpacing: "-0.02em",
+          color: saasColors.text,
+          overflowWrap: "anywhere",
+        }}
+      >
+        {value}
+      </span>
+      {badge ? <span style={{ display: "flex" }}>{badge}</span> : null}
+      {hint ? <span style={{ fontSize: 12, color: saasColors.textMuted }}>{hint}</span> : null}
     </div>
   );
 }

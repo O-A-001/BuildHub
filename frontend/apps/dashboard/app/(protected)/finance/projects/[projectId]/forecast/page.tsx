@@ -307,7 +307,7 @@ function ForecastContent({ projectId }: { projectId: string }) {
 
       {/* --- танзими усули ETC --- */}
       <section className="stack" style={{ gap: 12, ...panelStyle }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.forecast.method")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.forecast.method")}</h2>
 
         <FinanceField
           label={t("finance.forecast.method")}
@@ -397,7 +397,8 @@ function ForecastContent({ projectId }: { projectId: string }) {
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <button
             type="button"
-            className="bhfi-focusable"
+            className="bh-btn"
+            data-variant="primary"
             disabled={!canManage || save.loading || manualIncomplete}
             onClick={submit}
           >
@@ -416,7 +417,7 @@ function ForecastContent({ projectId }: { projectId: string }) {
           style={{ justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}
         >
           <div className="stack" style={{ gap: 2 }}>
-            <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.forecast.snapshotsTitle")}</h2>
+            <h2 style={{ margin: 0 }}>{t("finance.forecast.snapshotsTitle")}</h2>
             <p className="muted" style={{ margin: 0, fontSize: 12 }}>
               {t("finance.forecast.snapshotsHint")}
             </p>

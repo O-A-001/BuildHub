@@ -15,7 +15,7 @@ import { useEquipmentSharedStyles } from "../styles";
 import { EquipmentErrorState } from "./primitives";
 
 export interface EquipmentGuardProps {
-  /** Рамзи иҷозат барои ХОНДАН; пешфарз `warehouse.view`. */
+  /** Рамзи иҷозат барои ХОНДАН; пешфарз `EQUIPMENT_PERMISSIONS.view`. */
   code?: string;
   children: ReactNode;
 }

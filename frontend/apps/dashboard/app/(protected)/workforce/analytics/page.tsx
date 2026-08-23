@@ -586,7 +586,7 @@ function AnalyticsContent() {
         backLabel={t("workforce.common.moduleName")}
         actions={
           canExport ? (
-            <a className="bhwi-focusable" href={workforceRoutes.reports}>
+            <a className="bh-btn" data-variant="secondary" href={workforceRoutes.reports}>
               {t("workforce.common.nav.reports")}
             </a>
           ) : undefined

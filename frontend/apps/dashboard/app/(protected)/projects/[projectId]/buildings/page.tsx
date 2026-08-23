@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { formatDecimal } from "@buildhub/i18n";
 import { BUILDING_STATUSES, type ApiErrorDetailField, type Building, type BuildingWriteBody } from "@buildhub/types";
+import { Button, IconAdd, IconClose, IconFilter, IconSearch, bhColors, bhRadius } from "@buildhub/ui";
 import Pagination from "../../../../components/Pagination";
 import { useT } from "../../../../components/i18nExtra";
 import { pageFromQuery, useQueryState } from "../../../../components/useQueryState";
@@ -128,6 +129,8 @@ function ProjectBuildingsList() {
     );
   }
 
+  const filtered = values.q !== "" || values.status !== "" || values.archived !== "";
+
   return (
     <div className="stack">
       <PageHeader
@@ -138,9 +141,13 @@ function ProjectBuildingsList() {
         ]}
       >
         {canCreate && (
-          <button type="button" onClick={() => setCreating((current) => !current)}>
+          <Button
+            variant={creating ? "secondary" : "primary"}
+            icon={creating ? <IconClose size={16} /> : <IconAdd size={16} />}
+            onClick={() => setCreating((current) => !current)}
+          >
             {creating ? t("common.cancel") : t("dialog.createBuildingTitle")}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
@@ -157,25 +164,47 @@ function ProjectBuildingsList() {
       )}
 
       <form
-        className="row"
         onSubmit={(event) => {
           event.preventDefault();
           setValues({ q: search, page: "1" });
         }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-end",
+          gap: 10,
+          padding: 12,
+          border: `1px solid ${bhColors.border}`,
+          borderRadius: bhRadius.lg,
+          background: bhColors.surfaceMuted,
+        }}
       >
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t("common.search")}
-          aria-label={t("common.search")}
-          style={{ maxWidth: 240 }}
-        />
-        <label className="row" style={{ gap: 6 }}>
-          <span className="muted">{t("field.status")}</span>
+        <div style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
+          <IconSearch
+            size={16}
+            style={{
+              position: "absolute",
+              left: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: bhColors.textMuted,
+              pointerEvents: "none",
+            }}
+          />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("common.search")}
+            aria-label={t("common.search")}
+            style={{ paddingLeft: 32 }}
+          />
+        </div>
+        <label style={{ display: "grid", gap: 4, fontSize: 12, color: bhColors.textMuted }}>
+          <span>{t("field.status")}</span>
           <select
             value={values.status}
             onChange={(event) => setValues({ status: event.target.value, page: "1" })}
-            style={{ maxWidth: 220 }}
+            style={{ width: "auto", minWidth: 180 }}
           >
             <option value="">{t("common.all")}</option>
             {BUILDING_STATUSES.map((status) => (
@@ -185,20 +214,22 @@ function ProjectBuildingsList() {
             ))}
           </select>
         </label>
-        <label className="row" style={{ gap: 6 }}>
+        <label className="row" style={{ gap: 8, minHeight: 36, fontSize: 13 }}>
           <input
             type="checkbox"
             checked={values.archived === "1"}
             onChange={(event) => setValues({ archived: event.target.checked ? "1" : "", page: "1" })}
-            style={{ width: "auto" }}
           />
-          <span className="muted">{t("filter.includeArchived")}</span>
+          <span>{t("filter.includeArchived")}</span>
         </label>
-        <button type="submit">{t("common.apply")}</button>
+        <button type="submit" className="bh-btn" data-variant="secondary">
+          <IconFilter size={16} />
+          {t("common.apply")}
+        </button>
       </form>
 
       {loading ? (
-        <Loading />
+        <Loading rows={4} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -208,30 +239,36 @@ function ProjectBuildingsList() {
                 <th>{t("field.code")}</th>
                 <th>{t("field.buildingNumber")}</th>
                 <th>{t("field.constructionType")}</th>
-                <th>{t("field.floorsAboveGround")}</th>
+                <th style={{ textAlign: "right" }}>{t("field.floorsAboveGround")}</th>
                 <th>{t("field.status")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((building) => (
                 <tr key={building.id}>
-                  <td>
+                  <td style={{ fontWeight: 500 }}>
                     <Link href={`/buildings/${building.id}`}>{building.name}</Link>
                   </td>
-                  <td>{building.code}</td>
+                  <td>
+                    <code>{building.code}</code>
+                  </td>
                   <td>{building.building_number || "—"}</td>
                   <td>
                     {building.construction_type
                       ? t(`constructionType.${building.construction_type}`)
                       : "—"}
                   </td>
-                  <td>{formatDecimal(locale, String(building.floors_above_ground), 0)}</td>
+                  <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                    {formatDecimal(locale, String(building.floors_above_ground), 0)}
+                  </td>
                   <td>
                     <StatusBadge kind="building" status={building.status} />
                   </td>
                 </tr>
               ))}
-              {rows.length === 0 && <TableEmpty colSpan={6} />}
+              {rows.length === 0 && (
+                <TableEmpty colSpan={6} variant={filtered ? "noResults" : "empty"} />
+              )}
             </tbody>
           </table>
         </div>

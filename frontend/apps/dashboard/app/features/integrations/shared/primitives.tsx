@@ -5,15 +5,28 @@
 //
 // *** ҚОИДАИ §28 ***
 // Ранг ҳеҷ гоҳ ягона ҳомили маъно нест. Ҳар нишона матн дорад ва ҳар ҳолати
-// хато ном дорад, на танҳо ранги сурх.
+// хато ном дорад, на танҳо ранги сурх. Ҳар икон `aria-hidden` аст — маъно аз
+// матни ҳамсоя меояд.
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import {
+  Button,
+  EmptyState,
+  IconError,
+  IconInfo,
+  IconIntegrations,
+  IconSearch,
+  IconSuccess,
+  IconWarning,
+  bhColors,
+  bhRadius,
+  controlStyle,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   INTEGRATION_TONES,
   badgeStyle,
-  integrationColors,
   integrationToneFromMap,
   panelStyle,
   srOnly,
@@ -89,9 +102,9 @@ export function IntegrationBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
-            borderRadius: 999,
+            width: 6,
+            height: 6,
+            borderRadius: bhRadius.pill,
             background: palette.dot,
             flex: "0 0 auto",
           }}
@@ -165,7 +178,7 @@ export function IntegrationLoadingState({
       {Array.from({ length: count }, (_unused, index) => (
         <IntegrationSkeleton key={index} width={index === count - 1 ? "60%" : "100%"} height={14} />
       ))}
-      <span style={{ fontSize: 12, color: integrationColors.textMuted }}>{text}</span>
+      <span style={{ fontSize: 12, color: bhColors.textMuted }}>{text}</span>
     </div>
   );
 }
@@ -186,6 +199,7 @@ export interface IntegrationEmptyStateProps {
   style?: CSSProperties;
 }
 
+/** Аломати 44px + унвон + изоҳ + амали мавҷуда; `data-variant` нигоҳ дошта мешавад. */
 export function IntegrationEmptyState({
   variant = "empty",
   title,
@@ -208,39 +222,15 @@ export function IntegrationEmptyState({
     );
 
   return (
-    <div
-      className="stack"
-      data-variant={variant}
-      style={{
-        gap: 8,
-        justifyItems: "center",
-        textAlign: "center",
-        padding: compact ? "20px 12px" : "40px 16px",
-        color: integrationColors.textMuted,
-        ...style,
-      }}
-    >
-      <p
-        style={{
-          margin: 0,
-          fontSize: compact ? 14 : 16,
-          fontWeight: 600,
-          color: integrationColors.text,
-        }}
-      >
-        {resolvedTitle}
-      </p>
-      {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
-          {resolvedHint}
-        </p>
-      )}
-      {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
-          {action}
-        </div>
-      ) : null}
-    </div>
+    <EmptyState
+      variant={variant}
+      compact={compact}
+      icon={variant === "noResults" ? <IconSearch size={22} /> : <IconIntegrations size={22} />}
+      title={resolvedTitle}
+      hint={resolvedHint === "" ? undefined : resolvedHint}
+      action={action}
+      style={style}
+    />
   );
 }
 
@@ -295,6 +285,7 @@ export interface IntegrationErrorStateProps {
   style?: CSSProperties;
 }
 
+/** Панел бо тасмаи 3px-и хатар дар чап; `request_id` дар `<code>` мемонад. */
 export function IntegrationErrorState({
   variant = "error",
   title,
@@ -317,18 +308,35 @@ export function IntegrationErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        ...panelStyle,
+        gap: 6,
+        padding: compact ? "12px 16px" : "16px 20px",
+        borderLeft: `3px solid ${bhColors.danger}`,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: integrationColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: bhColors.text,
+        }}
+      >
+        <span style={{ color: bhColors.danger, display: "inline-flex" }}>
+          <IconError size={18} />
+        </span>
         {title ?? t(keys.title)}
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
-        {hint ?? t(keys.hint)}
-      </p>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p style={{ margin: 0, fontSize: 13, color: bhColors.textMuted }}>{hint ?? t(keys.hint)}</p>
 
       {requiredPermission ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("integrations.common.requiredPermission")}:{" "}
           <code style={{ userSelect: "all" }}>{requiredPermission}</code>
         </p>
@@ -337,17 +345,17 @@ export function IntegrationErrorState({
       {details}
 
       {requestId ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: bhColors.textMuted }}>
           {t("integrations.common.requestId")}: <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhin-focusable" onClick={onRetry}>
+            <Button variant="secondary" className="bhin-focusable" onClick={onRetry}>
               {retryLabel ?? t("integrations.common.action.retry")}
-            </button>
+            </Button>
           ) : null}
           {action}
         </div>
@@ -370,6 +378,14 @@ export interface IntegrationBannerProps {
   role?: "alert" | "status";
   testId?: string;
   style?: CSSProperties;
+}
+
+/** Икони оҳанг — ҳамеша `aria-hidden`; матни сарлавҳа маъноро мебарад. */
+function BannerIcon({ tone }: { tone: IntegrationTone }) {
+  if (tone === "success") return <IconSuccess size={18} />;
+  if (tone === "warning") return <IconWarning size={18} />;
+  if (tone === "danger") return <IconError size={18} />;
+  return <IconInfo size={18} />;
 }
 
 /**
@@ -395,25 +411,32 @@ export function IntegrationBanner({
       role={role}
       data-tone={tone}
       data-testid={testId}
-      className="stack"
       style={{
-        gap: 6,
+        display: "grid",
+        gridTemplateColumns: "auto minmax(0, 1fr)",
+        gap: "4px 10px",
         padding: "12px 14px",
-        borderRadius: 10,
+        borderRadius: bhRadius.lg,
         border: `1px solid ${palette.border}`,
+        borderLeft: `3px solid ${palette.dot}`,
         background: palette.background,
         color: palette.color,
         ...style,
       }}
     >
-      <strong style={{ fontSize: 14 }}>{title}</strong>
-      {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
-      {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
-      {action ? (
-        <div className="row" style={{ gap: 8, marginTop: 4 }}>
-          {action}
-        </div>
-      ) : null}
+      <span style={{ display: "inline-flex", paddingTop: 1, color: palette.dot }}>
+        <BannerIcon tone={tone} />
+      </span>
+      <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+        <strong style={{ fontSize: 14 }}>{title}</strong>
+        {message ? <span style={{ fontSize: 13 }}>{message}</span> : null}
+        {hint ? <span style={{ fontSize: 12, opacity: 0.85 }}>{hint}</span> : null}
+        {action ? (
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            {action}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -457,13 +480,16 @@ export function IntegrationField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: bhColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: integrationColors.danger }}>
+            <span aria-hidden="true" style={{ color: bhColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("integrations.common.required")}</span>
@@ -474,7 +500,7 @@ export function IntegrationField({
       {children({ describedBy, invalid: Boolean(error), required })}
 
       {hint ? (
-        <span id={hintId} className="muted" style={{ fontSize: 12 }}>
+        <span id={hintId} style={{ fontSize: 12, color: bhColors.textMuted }}>
           {hint}
         </span>
       ) : null}
@@ -483,7 +509,7 @@ export function IntegrationField({
         <span
           id={errorId}
           role="alert"
-          style={{ fontSize: 12, color: integrationColors.danger, fontWeight: 600 }}
+          style={{ fontSize: 12, color: bhColors.danger, fontWeight: 600 }}
         >
           {error}
         </span>
@@ -494,10 +520,7 @@ export function IntegrationField({
 
 /** Услуби ягонаи унсури воридот; ҳангоми хато сарҳад сурх мешавад. */
 export function integrationControlStyle(invalid: boolean): CSSProperties {
-  return {
-    width: "100%",
-    borderColor: invalid ? integrationColors.danger : integrationColors.borderStrong,
-  };
+  return controlStyle(invalid);
 }
 
 /** Оё компонент дар БРАУЗЕР зинда шуд (баъди hydration)? */

@@ -85,8 +85,10 @@ describe("Саҳифаи тафсилоти контакт", () => {
     renderCrm(<ContactDetailPage />);
 
     expect(await screen.findByText(t("crm.contacts.notFound"))).toBeInTheDocument();
+    // Истиноди бозгашти сарлавҳа акнун ҳамон номи дастрасро дорад (тирча икон
+    // шуд, на матн) — роҳи бозгашт МАҲЗ дар дохили ҳолати «ёфт нашуд» санҷида мешавад.
     expect(
-      screen.getByRole("link", { name: t("crm.contacts.backToList") })
+      within(requireNotFound()).getByRole("link", { name: t("crm.contacts.backToList") })
     ).toBeInTheDocument();
   });
 
@@ -203,3 +205,10 @@ describe("Саҳифаи тафсилоти контакт", () => {
     expect(leadCall?.params).toMatchObject({ contact: "c-1" });
   });
 });
+
+/** Блоки «ёфт нашуд» (`CrmErrorState` бо `data-variant="notFound"`). */
+function requireNotFound(): HTMLElement {
+  const node = document.querySelector('[data-variant="notFound"]');
+  if (!(node instanceof HTMLElement)) throw new Error("ҳолати «ёфт нашуд» render нашуд");
+  return node;
+}

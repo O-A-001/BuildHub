@@ -41,13 +41,16 @@ import {
   type PlatformCompanyUser,
   type SupportSession,
 } from "@buildhub/types";
+import { IconRefresh, IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../../auth";
 import { orDash } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
 import { useCompanyDirectory } from "../../features/companyDirectory";
 import {
   PlatformEmptyView,
+  PlatformPageHeader,
   PlatformPager,
+  PlatformStatusPlate,
   PlatformTechnicalId,
 } from "../../features/pageStates";
 import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "../../features/urlFilters";
@@ -249,8 +252,10 @@ function SupportSessionsView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.support.title")}</h1>
-      <p className="muted">{t("platform.support.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.support.title")}
+        subtitle={t("platform.support.subtitle")}
+      />
 
       {/* Огоҳии ДОИМӢ — ҳеҷ гоҳ пӯшида намешавад. */}
       <p className="notice" role="note">
@@ -426,6 +431,7 @@ function SupportSessionsView(): React.ReactElement {
           />
         </div>
         <button type="button" onClick={() => setReloadToken((value) => value + 1)}>
+          <IconRefresh size={16} />
           {t("platform.common.action.refresh")}
         </button>
       </div>
@@ -496,14 +502,21 @@ function SupportSessionsView(): React.ReactElement {
                   <td data-label={t("platform.support.column.expiresAt")}>
                     {formatDateTime(locale, row.expires_at)}
                   </td>
-                  <td data-label={t("platform.support.column.state")}>{stateLabel(row)}</td>
+                  <td data-label={t("platform.support.column.state")}>
+                    <PlatformStatusPlate code={row.is_live ? "active" : "expired"}>
+                      {stateLabel(row)}
+                    </PlatformStatusPlate>
+                  </td>
                   <td data-label={t("platform.common.action.close")}>
+                    {/* Қатъи сессияи дастгирӣ — амали хатарнок, сурх. */}
                     <button
                       type="button"
+                      className="danger"
                       disabled={!row.is_live || !canEnd(row)}
                       title={canEnd(row) ? undefined : t("platform.support.action.endDenied")}
                       onClick={() => void endSession(row.id)}
                     >
+                      <IconWarning size={16} />
                       {t("platform.support.action.end")}
                     </button>
                   </td>

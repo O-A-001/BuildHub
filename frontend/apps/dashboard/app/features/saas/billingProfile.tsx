@@ -32,6 +32,7 @@
 import { useCallback, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import type { BillingProfile, BillingProfileWriteBody } from "@buildhub/types";
+import { Button, Panel, bhColors, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   EMPTY_TEXT,
@@ -170,13 +171,15 @@ export function BillingProfileSection() {
   }
 
   return (
-    <section className="stack" style={{ gap: 8 }} data-testid="billing-profile">
+    <Panel as="section" style={{ display: "grid", gap: 10 }} data-testid="billing-profile">
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.billing.profile")}</h2>
+        <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>
+          {t("saas.billing.profile")}
+        </h2>
         {canManage && !editing ? (
-          <button type="button" data-testid="billing-profile-edit" onClick={startEditing}>
+          <Button variant="secondary" size="sm" data-testid="billing-profile-edit" onClick={startEditing}>
             {profile === null ? t("saas.billing.profileFill") : t("saas.billing.profileEdit")}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -199,7 +202,7 @@ export function BillingProfileSection() {
           </span>
         </div>
       ) : (
-        <dl className="stack" style={{ gap: 4, margin: 0 }}>
+        <dl style={{ margin: 0, display: "grid" }}>
           <Row label={t("saas.billing.legalName")} value={profile.legal_name} />
           <Row label={t("saas.billing.taxId")} value={profile.tax_id} />
           <Row label={t("saas.billing.contactEmail")} value={profile.billing_email} />
@@ -213,23 +216,22 @@ export function BillingProfileSection() {
 
       {editing ? (
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
+          <Button
+            variant="primary"
             data-testid="billing-profile-save"
             onClick={onSubmit}
             disabled={!canSubmit}
-            style={{ fontWeight: 600 }}
           >
             {save.loading ? t("saas.common.saving") : t("saas.common.action.save")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
             data-testid="billing-profile-cancel"
             onClick={() => setEditing(false)}
             disabled={save.loading}
           >
             {t("saas.common.action.cancel")}
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -248,7 +250,7 @@ export function BillingProfileSection() {
           {errors.message(save.error)}
         </p>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -435,11 +437,21 @@ function ProfileFields({ form, fieldErrors, pending, onChange }: ProfileFieldsPr
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-      <dt className="muted" style={{ margin: 0 }}>
-        {label}
-      </dt>
-      <dd style={{ margin: 0, fontWeight: 600 }}>{value || EMPTY_TEXT}</dd>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        gap: 12,
+        flexWrap: "wrap",
+        padding: "6px 0",
+        borderBottom: `1px solid ${bhColors.border}`,
+        fontSize: 13,
+      }}
+    >
+      <dt style={{ margin: 0, color: bhColors.textMuted }}>{label}</dt>
+      <dd style={{ margin: 0, fontWeight: 600, textAlign: "right", overflowWrap: "anywhere" }}>
+        {value || EMPTY_TEXT}
+      </dd>
     </div>
   );
 }

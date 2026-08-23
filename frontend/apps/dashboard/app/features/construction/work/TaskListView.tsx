@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { ConstructionTaskListItem, ConstructionTaskStatus } from "@buildhub/types";
+import { IconAdd, IconChevronLeft, IconChevronRight, IconDown, IconUp } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   ConstructionDialog,
@@ -267,13 +268,14 @@ export function TaskListView({
         titleId="construction-tasks-title"
         actions={
           canManage ? (
-            <Link href={taskRoutes.create} className="bhc-focusable">
+            <Link href={taskRoutes.create} className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
               {t("construction.tasks.createTitle")}
             </Link>
           ) : null
         }
         meta={
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span>
             {t("construction.common.total")}: {list.count}
           </span>
         }
@@ -471,22 +473,28 @@ export function TaskListView({
         >
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="sm"
             disabled={list.page <= 1}
             onClick={() => list.setPage(list.page - 1)}
           >
+            <IconChevronLeft size={14} />
             {t("construction.common.previous")}
           </button>
-          <span style={{ fontSize: 13 }}>
+          <span style={{ fontSize: 12, color: constructionColors.textMuted, fontVariantNumeric: "tabular-nums" }}>
             {list.page} / {list.pageCount}
           </span>
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
+            data-size="sm"
             disabled={list.page >= list.pageCount}
             onClick={() => list.setPage(list.page + 1)}
           >
             {t("construction.common.next")}
+            <IconChevronRight size={14} />
           </button>
           <label className="row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
             <span>{t("construction.common.showing")}</span>
@@ -577,20 +585,14 @@ function ViewSwitcher({
     <div
       role="group"
       aria-label={t("construction.timeline.viewSwitch")}
-      className="row"
-      style={{ gap: 4 }}
+      className="bhc-segmented"
     >
       {(["list", "board", "calendar"] as const).map((mode) => (
         <button
           key={mode}
           type="button"
-          className="bhc-focusable"
           aria-pressed={value === mode}
           data-testid={`construction-task-view-${mode}`}
-          style={{
-            fontWeight: value === mode ? 700 : 400,
-            borderColor: value === mode ? constructionColors.accent : constructionColors.border,
-          }}
           onClick={() => onChange(mode)}
         >
           {t(VIEW_MODE_KEYS[mode])}
@@ -656,13 +658,15 @@ function OrderingControl({
       </ConstructionField>
       <button
         type="button"
-        className="bhc-focusable"
+        className="bh-btn"
+        data-variant="secondary"
+        data-icon-only="true"
         aria-pressed={descending}
         aria-label={t("construction.common.sortOrder")}
         data-testid="construction-task-ordering-direction"
         onClick={() => onChange(`${descending ? "" : "-"}${known}`)}
       >
-        <span aria-hidden="true">{descending ? "↓" : "↑"}</span>
+        {descending ? <IconDown size={16} /> : <IconUp size={16} />}
       </button>
     </div>
   );
@@ -693,9 +697,16 @@ function BulkBar({
       aria-label={t("construction.common.actions")}
       data-testid="construction-task-bulk-bar"
       className="row"
-      style={{ ...panelStyle, gap: 10, alignItems: "center", flexWrap: "wrap" }}
+      style={{
+        ...panelStyle,
+        padding: "10px 14px",
+        background: constructionColors.surfaceMuted,
+        gap: 10,
+        alignItems: "center",
+        flexWrap: "wrap",
+      }}
     >
-      <strong style={{ fontSize: 13 }}>
+      <strong style={{ fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
         {t("construction.common.selected")}: {count}
       </strong>
 
@@ -707,6 +718,7 @@ function BulkBar({
           <select
             id="construction-bulk-status"
             value={status}
+            style={{ width: "auto", minWidth: 180 }}
             onChange={(event) => onStatusChange(event.target.value)}
           >
             <option value="">{t("construction.common.select")}</option>
@@ -718,7 +730,8 @@ function BulkBar({
           </select>
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             disabled={status === ""}
             onClick={onTransition}
           >
@@ -728,12 +741,12 @@ function BulkBar({
       ) : null}
 
       {canArchive ? (
-        <button type="button" className="bhc-focusable" onClick={onArchive}>
+        <button type="button" className="bh-btn" data-variant="secondary" onClick={onArchive}>
           {t("construction.common.archive")}
         </button>
       ) : null}
 
-      <button type="button" className="bhc-focusable" onClick={onClear}>
+      <button type="button" className="bh-btn" data-variant="ghost" onClick={onClear}>
         {t("construction.common.clear")}
       </button>
     </section>
@@ -788,7 +801,8 @@ function TaskListBody(props: TaskListBodyProps) {
         hint={hasFilters ? undefined : t("construction.tasks.emptyHint")}
         action={
           props.canCreate && !hasFilters ? (
-            <Link href={taskRoutes.create} className="bhc-focusable">
+            <Link href={taskRoutes.create} className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
               {t("construction.tasks.createTitle")}
             </Link>
           ) : null
@@ -813,14 +827,19 @@ function TaskTable({
   onToggleAll,
 }: TaskListBodyProps) {
   const { t } = useLocale();
+  const label = (key: string) => (
+    <span className="bhc-cell-label" aria-hidden="true">
+      {t(key)}
+    </span>
+  );
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
+    <div className="bhc-table-wrap">
+      <table className="bhc-table">
         <caption style={srOnly}>{t("construction.tasks.title")}</caption>
         <thead>
           <tr>
             {selectable ? (
-              <th scope="col" style={{ width: 36 }}>
+              <th scope="col" style={{ width: 40 }}>
                 <label style={srOnly} htmlFor="construction-task-select-all">
                   {t("construction.common.selectAll")}
                 </label>
@@ -832,22 +851,22 @@ function TaskTable({
                 />
               </th>
             ) : null}
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.title")}
             </th>
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.status")}
             </th>
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.priority")}
             </th>
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.plannedEndDate")}
             </th>
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.responsibleUser")}
             </th>
-            <th scope="col" style={cellHead}>
+            <th scope="col">
               {t("construction.tasks.field.progressPercent")}
             </th>
           </tr>
@@ -858,7 +877,7 @@ function TaskTable({
             return (
               <tr key={row.id} data-testid="construction-task-row" data-task-id={row.id}>
                 {selectable ? (
-                  <td style={cell}>
+                  <td>
                     <label style={srOnly} htmlFor={`construction-task-select-${row.id}`}>
                       {row.title}
                     </label>
@@ -870,8 +889,13 @@ function TaskTable({
                     />
                   </td>
                 ) : null}
-                <td style={cell}>
-                  <Link href={taskRoutes.detail(row.id)} className="bhc-focusable">
+                <td>
+                  {label("construction.tasks.field.title")}
+                  <Link
+                    href={taskRoutes.detail(row.id)}
+                    className="bhc-focusable"
+                    style={{ fontWeight: 600, color: constructionColors.text }}
+                  >
                     {row.title}
                   </Link>
                   <div className="muted" style={{ fontSize: 12 }}>
@@ -885,16 +909,19 @@ function TaskTable({
                     </span>
                   ) : null}
                 </td>
-                <td style={cell}>
+                <td>
+                  {label("construction.tasks.field.status")}
                   <ConstructionStatusBadge code={row.status} namespace="construction.taskStatus" />
                 </td>
-                <td style={cell}>
+                <td>
+                  {label("construction.tasks.field.priority")}
                   <ConstructionPriorityBadge
                     code={row.priority}
                     namespace="construction.taskPriority"
                   />
                 </td>
-                <td style={cell}>
+                <td>
+                  {label("construction.tasks.field.plannedEndDate")}
                   {row.planned_end_date === null ? (
                     <span className="muted">{t("construction.common.noDate")}</span>
                   ) : (
@@ -909,14 +936,16 @@ function TaskTable({
                     </span>
                   ) : null}
                 </td>
-                <td style={cell}>
+                <td>
+                  {label("construction.tasks.field.responsibleUser")}
                   {row.responsible_user_name === "" ? (
                     <span className="muted">{t("construction.common.none")}</span>
                   ) : (
                     row.responsible_user_name
                   )}
                 </td>
-                <td style={{ ...cell, minWidth: 140 }}>
+                <td style={{ minWidth: 160 }}>
+                  {label("construction.tasks.field.progressPercent")}
                   <ConstructionProgressBar
                     value={row.progress_percent}
                     label={t("construction.tasks.field.progressPercent")}
@@ -969,18 +998,40 @@ function TaskBoard({
             key={status}
             aria-label={t(`construction.taskStatus.${status}`)}
             data-status={status}
-            style={{ ...panelStyle, minWidth: 0 }}
+            style={{ ...panelStyle, padding: 10, background: constructionColors.surfaceMuted, minWidth: 0 }}
           >
             <header className="row" style={{ justifyContent: "space-between", gap: 8 }}>
               <ConstructionStatusBadge code={status} namespace="construction.taskStatus" />
-              <span className="muted" style={{ fontSize: 12 }}>
+              <span
+                className="muted"
+                style={{
+                  fontSize: 12,
+                  fontVariantNumeric: "tabular-nums",
+                  background: constructionColors.surfaceSunken,
+                  borderRadius: 999,
+                  padding: "0 8px",
+                  lineHeight: "20px",
+                }}
+              >
                 {rows.length}
               </span>
             </header>
-            <ul className="stack" style={{ listStyle: "none", margin: "8px 0 0", padding: 0, gap: 8 }}>
+            <ul className="stack" style={{ listStyle: "none", margin: "10px 0 0", padding: 0, gap: 8 }}>
               {rows.map((row) => (
-                <li key={row.id} style={{ border: `1px solid ${constructionColors.border}`, borderRadius: 8, padding: 8 }}>
-                  <Link href={taskRoutes.detail(row.id)} className="bhc-focusable">
+                <li
+                  key={row.id}
+                  style={{
+                    border: `1px solid ${constructionColors.border}`,
+                    borderRadius: 6,
+                    background: constructionColors.surface,
+                    padding: "10px 12px",
+                  }}
+                >
+                  <Link
+                    href={taskRoutes.detail(row.id)}
+                    className="bhc-focusable"
+                    style={{ fontWeight: 600, color: constructionColors.text }}
+                  >
                     {row.title}
                   </Link>
                   <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
@@ -1050,13 +1101,27 @@ function TaskCalendar({
       aria-label={t("construction.tasks.view.calendar")}
       data-testid="construction-task-calendar"
     >
-      <header className="row" style={{ gap: 8, alignItems: "center", marginBottom: 8 }}>
-        <button type="button" className="bhc-focusable" onClick={() => setMonth(shiftMonth(month, -1))}>
+      <header className="row" style={{ gap: 8, alignItems: "center", marginBottom: 10 }}>
+        <button
+          type="button"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
+          onClick={() => setMonth(shiftMonth(month, -1))}
+        >
+          <IconChevronLeft size={14} />
           {t("construction.common.previous")}
         </button>
-        <strong>{month}</strong>
-        <button type="button" className="bhc-focusable" onClick={() => setMonth(shiftMonth(month, 1))}>
+        <strong style={{ fontVariantNumeric: "tabular-nums" }}>{month}</strong>
+        <button
+          type="button"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
+          onClick={() => setMonth(shiftMonth(month, 1))}
+        >
           {t("construction.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </header>
 
@@ -1079,7 +1144,9 @@ function TaskCalendar({
               data-day={day}
               style={{
                 border: `1px solid ${day === today ? constructionColors.accent : constructionColors.border}`,
+                boxShadow: day === today ? `inset 0 0 0 1px ${constructionColors.accent}` : undefined,
                 borderRadius: 8,
+                background: constructionColors.surface,
                 padding: 8,
                 minHeight: 72,
               }}
@@ -1143,16 +1210,3 @@ export function shiftMonth(month: string, step: number): string {
   return `${String(nextYear).padStart(4, "0")}-${String(nextIndex).padStart(2, "0")}`;
 }
 
-const cellHead = {
-  textAlign: "start",
-  padding: "8px 6px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-  fontSize: 12,
-  color: constructionColors.textMuted,
-} as const;
-
-const cell = {
-  padding: "8px 6px",
-  borderBottom: `1px solid ${constructionColors.border}`,
-  verticalAlign: "top",
-} as const;

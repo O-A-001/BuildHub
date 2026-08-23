@@ -16,6 +16,7 @@
 
 import Link from "next/link";
 import type { ExecutiveActionItem } from "@buildhub/types";
+import { IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   EXECUTIVE_TONES,
@@ -26,6 +27,7 @@ import {
   executiveColors,
   panelStyle,
   toneFromMap,
+  useExecutiveSharedStyles,
 } from "../shared";
 import { sourceLinkHref } from "./routes";
 
@@ -52,20 +54,45 @@ export interface ActionRequiredPanelProps {
 
 export function ActionRequiredPanel({ items }: ActionRequiredPanelProps) {
   const { t, locale } = useLocale();
+  useExecutiveSharedStyles();
 
   return (
     <section
       className="stack"
-      style={{ ...panelStyle, gap: 12 }}
+      style={{ ...panelStyle, padding: 0, gap: 0, overflow: "hidden" }}
       aria-labelledby="bhx-action-required"
     >
-      <div className="stack" style={{ gap: 2 }}>
-        <h2 id="bhx-action-required" style={{ margin: 0, fontSize: 16 }}>
-          {t("executive.dashboard.actionRequired")}
-        </h2>
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("executive.dashboard.actionRequiredHint")}
-        </p>
+      <div
+        className="row"
+        style={{
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 12,
+          padding: "16px 18px 12px",
+          borderBottom: `1px solid ${executiveColors.border}`,
+        }}
+      >
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h2 id="bhx-action-required" className="bhx-section-title">
+            {t("executive.dashboard.actionRequired")}
+          </h2>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            {t("executive.dashboard.actionRequiredHint")}
+          </p>
+        </div>
+        {items.length === 0 ? null : (
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: executiveColors.textMuted,
+              fontVariantNumeric: "tabular-nums",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {countText(locale, items.length)}
+          </span>
+        )}
       </div>
 
       {items.length === 0 ? (
@@ -75,7 +102,7 @@ export function ActionRequiredPanel({ items }: ActionRequiredPanelProps) {
           hint=""
         />
       ) : (
-        <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 10 }}>
+        <ol className="bhx-list">
           {items.map((item) => {
             const href = sourceLinkHref(item.source_link);
             const tone = toneFromMap(SEVERITY_TONES, item.severity, "neutral");
@@ -88,10 +115,8 @@ export function ActionRequiredPanel({ items }: ActionRequiredPanelProps) {
                 className="stack"
                 style={{
                   gap: 6,
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  border: `1px solid ${EXECUTIVE_TONES[tone].border}`,
-                  background: EXECUTIVE_TONES[tone].background,
+                  padding: "10px 16px",
+                  boxShadow: `inset 3px 0 0 0 ${EXECUTIVE_TONES[tone].dot}`,
                 }}
               >
                 <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -100,18 +125,23 @@ export function ActionRequiredPanel({ items }: ActionRequiredPanelProps) {
                     namespace="executive.severity"
                     toneMap={SEVERITY_TONES}
                   />
-                  <strong style={{ fontSize: 14 }}>{reason}</strong>
-                  <span className="muted" style={{ fontSize: 12 }}>
+                  <strong style={{ fontSize: 14, color: executiveColors.text }}>{reason}</strong>
+                  <span className="muted" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
                     {`${t("executive.dashboard.occurrences")}: ${countText(locale, item.count)}`}
                   </span>
                 </div>
 
-                <div className="row" style={{ gap: 8, flexWrap: "wrap", fontSize: 13 }}>
+                <div className="row" style={{ gap: 10, flexWrap: "wrap", fontSize: 13 }}>
                   {href === null ? (
                     <span>{`${item.project_code} — ${item.project_name}`}</span>
                   ) : (
-                    <Link href={href} className="bhx-focusable">
+                    <Link
+                      href={href}
+                      className="bhx-focusable"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+                    >
                       {`${item.project_code} — ${item.project_name}`}
+                      <IconChevronRight size={14} />
                     </Link>
                   )}
                   <span className="muted">
@@ -123,7 +153,10 @@ export function ActionRequiredPanel({ items }: ActionRequiredPanelProps) {
 
                 {/* §27 — формулаи ОШКОР, на «модели ҳушманд». */}
                 <details style={{ fontSize: 12, color: executiveColors.textMuted }}>
-                  <summary className="bhx-focusable" style={{ cursor: "pointer" }}>
+                  <summary
+                    className="bhx-focusable"
+                    style={{ cursor: "pointer", fontVariantNumeric: "tabular-nums" }}
+                  >
                     {`${t("executive.dashboard.priority")}: ${decimalText(
                       locale,
                       item.priority,

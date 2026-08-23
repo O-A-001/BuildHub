@@ -20,6 +20,7 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { formatDate, formatDateTime } from "@buildhub/i18n";
+import { IconForward } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import type { ConstructionHistoryRow } from "../contracts";
 import {
@@ -163,23 +164,17 @@ export function ConstructionTimeline({
 
   const toolbar = (
     <div
-      className="row"
+      className="bhc-segmented"
       role="group"
       aria-label={t("construction.timeline.viewSwitch")}
-      style={{ gap: 8 }}
     >
       {(["timeline", "table"] as const).map((candidate) => (
         <button
           key={candidate}
           type="button"
-          className="bhc-focusable"
           // `aria-pressed` — на `aria-selected`: ин тугмаи иваз аст, на tab.
           aria-pressed={view === candidate}
           onClick={() => setView(candidate)}
-          style={{
-            fontWeight: view === candidate ? 700 : 400,
-            borderColor: view === candidate ? constructionColors.accent : undefined,
-          }}
         >
           {t(`construction.timeline.view.${candidate}`)}
         </button>
@@ -190,7 +185,13 @@ export function ConstructionTimeline({
   const loadMore =
     hasMore && onLoadMore ? (
       <div className="row">
-        <button type="button" className="bhc-focusable" onClick={onLoadMore} disabled={loadingMore}>
+        <button
+          type="button"
+          className="bh-btn"
+          data-variant="secondary"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+        >
           {loadingMore
             ? t("construction.common.loadingMore")
             : t("construction.timeline.loadMore")}
@@ -203,7 +204,14 @@ export function ConstructionTimeline({
       <>
         <div className="bhc-table-wrap">
           <table className="bhc-table">
-            <caption style={{ textAlign: "left", paddingBottom: 8, fontSize: 12 }}>
+            <caption
+              style={{
+                textAlign: "left",
+                padding: "10px 12px",
+                fontSize: 12,
+                color: constructionColors.textMuted,
+              }}
+            >
               {t("construction.timeline.tableCaption")}
             </caption>
             <thead>
@@ -306,38 +314,23 @@ export function ConstructionTimeline({
                 const palette = CONSTRUCTION_TONES[tone];
 
                 return (
+                  // Ҷойгиршавии нуқта/хат аз `moduleCss` меояд
+                  // (`.bhc-timeline-item` + `.bhc-timeline-line`); ин ҷо танҳо
+                  // ранги нуқта аз оҳанги объект меояд.
                   <li
                     key={entry.id}
                     className="bhc-timeline-item"
                     data-entity={entry.entity_type}
-                    style={{ display: "flex", gap: 12, alignItems: "stretch" }}
+                    style={{ paddingBottom: 16 }}
                   >
-                    <div
+                    <span
                       aria-hidden="true"
-                      style={{ display: "flex", flexDirection: "column", alignItems: "center" }}
-                    >
-                      <span
-                        style={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: 999,
-                          marginTop: 5,
-                          background: palette.dot,
-                          flex: "0 0 auto",
-                        }}
-                      />
-                      <span
-                        className="bhc-timeline-line"
-                        style={{
-                          flex: 1,
-                          width: 2,
-                          background: constructionColors.border,
-                          marginTop: 4,
-                        }}
-                      />
-                    </div>
+                      className="bhc-timeline-dot"
+                      style={{ background: palette.dot }}
+                    />
+                    <span aria-hidden="true" className="bhc-timeline-line" />
 
-                    <div className="stack" style={{ gap: 4, paddingBottom: 14, minWidth: 0 }}>
+                    <div className="stack" style={{ gap: 4, minWidth: 0 }}>
                       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         {entry.from_status === "" ? null : (
                           <>
@@ -345,7 +338,11 @@ export function ConstructionTimeline({
                               code={entry.from_status}
                               namespace={statusNamespace}
                             />
-                            <span aria-hidden="true">→</span>
+                            <span
+                              style={{ display: "inline-flex", color: constructionColors.textSubtle }}
+                            >
+                              <IconForward size={14} />
+                            </span>
                           </>
                         )}
                         <ConstructionStatusBadge

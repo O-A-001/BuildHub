@@ -34,6 +34,7 @@ import type {
   CustomerPropertyDetail,
   PortalPendingSection,
 } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { PortalBadge } from "../../../components/PortalBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
@@ -258,7 +259,8 @@ export default function PropertyDetailPage() {
         <p className="error" role="alert">
           {t(errorKey)}
         </p>
-        <Link className="row-link" href="/properties">
+        <Link className="row-link row-link--back" href="/properties">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </section>
@@ -267,7 +269,7 @@ export default function PropertyDetailPage() {
 
   if (item === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );
@@ -284,6 +286,10 @@ export default function PropertyDetailPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/properties">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>
           {t("customerPortal.properties.field.unit")} {item.unit.number}
         </h1>
@@ -437,7 +443,7 @@ export default function PropertyDetailPage() {
             {t(balanceErrorKey)}
           </p>
         ) : balance === null ? (
-          <p className="muted" role="status">
+          <p className="muted loading" role="status">
             {t("customerPortal.common.state.loading")}
           </p>
         ) : (
@@ -573,10 +579,6 @@ export default function PropertyDetailPage() {
           {t("customerPortal.handover.title")}
         </Link>
       </section>
-
-      <Link className="row-link" href="/properties">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

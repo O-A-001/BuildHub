@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { bhFont, bhRadius, monoStyle, useBhUiStyles } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { saasColors, srOnly, useSaasSharedStyles } from "./styles";
 import { isStaleVersionError, saasRequestId } from "./errors";
@@ -61,6 +62,7 @@ export function SaasDialog({
 }: SaasDialogProps) {
   const { t } = useLocale();
   useSaasSharedStyles();
+  useBhUiStyles();
 
   const generatedId = useId();
   const titleId = `saas-dialog-title-${generatedId}`;
@@ -157,15 +159,15 @@ export function SaasDialog({
         maxHeight: "85vh",
         overflowY: "auto",
         border: `1px solid ${saasColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        borderRadius: bhRadius.xl,
+        padding: 24,
         background: saasColors.surface,
         color: saasColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600 }}>
           {title}
         </h2>
 
@@ -176,7 +178,16 @@ export function SaasDialog({
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
+          <p
+            className="error"
+            style={{
+              margin: 0,
+              fontWeight: 600,
+              padding: "8px 12px",
+              borderRadius: bhRadius.md,
+              background: saasColors.dangerSoft,
+            }}
+          >
             {t("saas.common.confirmIrreversible")}
           </p>
         ) : null}
@@ -193,11 +204,20 @@ export function SaasDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 6,
+            borderTop: `1px solid ${saasColors.border}`,
+          }}
+        >
           <button
             ref={cancelRef}
             type="button"
-            className="bhsa-focusable"
+            className="bh-btn bhsa-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -206,15 +226,10 @@ export function SaasDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhsa-focusable"
+              className="bh-btn bhsa-focusable"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? saasColors.danger : saasColors.accent,
-                borderColor: danger ? saasColors.danger : saasColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {pending ? t("saas.common.saving") : (confirmLabel ?? t("saas.common.action.confirm"))}
             </button>
@@ -334,10 +349,7 @@ export function SaasVersionConflictDialog({
 
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("saas.common.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          {t("saas.common.requestId")}: <code style={monoStyle}>{requestId}</code>
         </p>
       ) : null}
 

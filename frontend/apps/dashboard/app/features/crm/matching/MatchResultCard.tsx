@@ -18,7 +18,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { CrmMatchedUnit, UUID } from "@buildhub/types";
 import { useLocale } from "../../../locale";
-import { CrmStatusBadge, crmColors, panelStyle } from "../shared/components";
+import { CrmStatusBadge, panelStyle } from "../shared/components";
 import { MatchReasons } from "./MatchReasons";
 import { MatchScore } from "./MatchScore";
 import { MatchUnitFacts } from "./MatchUnitFacts";
@@ -41,15 +41,8 @@ export interface MatchResultCardProps {
   style?: CSSProperties;
 }
 
-/** Тугмаи оддии сатр — ҳамон намуд дар ҳамаи амалҳои корт. */
-const actionButtonStyle: CSSProperties = {
-  padding: "6px 12px",
-  borderRadius: 8,
-  border: `1px solid ${crmColors.borderStrong}`,
-  background: crmColors.surface,
-  fontSize: 13,
-  cursor: "pointer",
-};
+/** Тугмаҳои корт — `bh-btn`; ягона тугмаи асосӣ (норинҷӣ) «Таваҷҷуҳ» аст. */
+const actionButtonStyle: CSSProperties = { fontSize: 13 };
 
 export function MatchResultCard({
   match,
@@ -108,13 +101,9 @@ export function MatchResultCard({
           onClick={() => onAddInterest(match)}
           disabled={interestDisabled}
           title={interestDisabled ? t("crm.matching.action.addInterestBlocked") : undefined}
-          style={{
-            ...actionButtonStyle,
-            background: interestDisabled ? crmColors.surfaceMuted : crmColors.accent,
-            color: interestDisabled ? crmColors.textMuted : "#ffffff",
-            borderColor: interestDisabled ? crmColors.border : crmColors.accent,
-            cursor: interestDisabled ? "not-allowed" : "pointer",
-          }}
+          className="bh-btn crm-focusable"
+          data-variant="primary"
+          style={{ ...actionButtonStyle, cursor: interestDisabled ? "not-allowed" : "pointer" }}
         >
           {t("crm.matching.action.addInterest")}
         </button>
@@ -122,7 +111,8 @@ export function MatchResultCard({
         {showingHref === null ? null : (
           <Link
             href={showingHref}
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
             data-testid="crm-action-create-showing"
             style={actionButtonStyle}
           >
@@ -138,14 +128,17 @@ export function MatchResultCard({
             disabled
             data-testid="crm-action-create-hold"
             title={t("crm.matching.action.createHoldBlocked")}
-            style={{ ...actionButtonStyle, color: crmColors.textMuted, cursor: "not-allowed" }}
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
+            style={{ ...actionButtonStyle, cursor: "not-allowed" }}
           >
             {t("crm.matching.action.createHold")}
           </button>
         ) : (
           <Link
             href={holdHref}
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
             data-testid="crm-action-create-hold"
             style={actionButtonStyle}
           >
@@ -159,12 +152,9 @@ export function MatchResultCard({
           disabled={compareDisabled}
           aria-pressed={compared}
           title={compareDisabled ? t("crm.matching.compare.full") : undefined}
-          style={{
-            ...actionButtonStyle,
-            marginInlineStart: "auto",
-            background: compared ? crmColors.surfaceMuted : crmColors.surface,
-            cursor: compareDisabled ? "not-allowed" : "pointer",
-          }}
+          className="bh-btn crm-focusable"
+          data-variant={compared ? "outline" : "secondary"}
+          style={{ ...actionButtonStyle, marginInlineStart: "auto", cursor: compareDisabled ? "not-allowed" : "pointer" }}
         >
           {compared ? t("crm.matching.action.compareRemove") : t("crm.matching.action.compareAdd")}
         </button>

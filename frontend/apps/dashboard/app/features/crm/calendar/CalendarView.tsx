@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { IconWarning } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { BADGE_TONES, crmColors, srOnly } from "../shared/components/styles";
 import { formatDate } from "../shared/format";
@@ -217,7 +218,7 @@ function CalendarGrid({
                       style={chipStyle(event)}
                       title={event.title}
                     >
-                      {event.overlapping ? <span aria-hidden="true">⚠ </span> : null}
+                      {event.overlapping ? <IconWarning size={12} /> : null}
                       {event.title}
                     </span>
                   ))}

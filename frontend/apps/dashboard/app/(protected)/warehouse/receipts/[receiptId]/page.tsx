@@ -28,6 +28,7 @@ import {
   WarehouseGuard,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   WarehouseVersionConflictDialog,
@@ -67,22 +68,7 @@ interface InspectionDraftLine {
   reason: string;
 }
 
-const primaryButton = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  background: warehouseColors.accent,
-  color: "#fff",
-  fontWeight: 600,
-  border: `1px solid ${warehouseColors.accent}`,
-  cursor: "pointer",
-} as const;
 
-const dangerButton = {
-  ...primaryButton,
-  background: warehouseColors.surface,
-  color: warehouseColors.danger,
-  border: `1px solid ${warehouseColors.danger}`,
-} as const;
 
 /** Оё хато маҳз over-receipt аст? — барои огоҳии мушаххас. */
 function isOverReceipt(error: unknown): boolean {
@@ -309,8 +295,8 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
               {canReceive && isDraft ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={receive.loading}
                   onClick={() =>
                     void receive.mutate(
@@ -324,15 +310,20 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
                 </button>
               ) : null}
               {canReceive && isInspectionPending ? (
-                <button type="button" className="bhw-focusable" style={primaryButton} onClick={openInspect}>
+                <button
+                  type="button"
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
+                  onClick={openInspect}
+                >
                   {t("warehouse.receiving.action.inspect")}
                 </button>
               ) : null}
               {canReceive && canPost ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={primaryButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={post.loading}
                   onClick={() => void post.mutate(receipt.id, receipt.row_version)}
                 >
@@ -342,8 +333,8 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
               {canAdjust && isPosted ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={dangerButton}
+                  className="bh-btn bhw-focusable"
+                  data-variant="danger"
                   onClick={() => {
                     reverse.reset();
                     setReverseOpen(true);
@@ -386,8 +377,7 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
         />
       ) : null}
 
-      <section aria-label={t("warehouse.common.lines")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.lines")}</h2>
+      <WarehouseSection title={t("warehouse.common.lines")} aria-label={t("warehouse.common.lines")}>
         {receipt.lines.length === 0 ? (
           <WarehouseEmptyState compact />
         ) : (
@@ -398,10 +388,10 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
             rowKey={(line) => line.id}
           />
         )}
-      </section>
+      </WarehouseSection>
 
       <section aria-label={t("warehouse.receiving.inspection.title")} className="stack" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("warehouse.receiving.inspection.title")}</h2>
+        <h2 style={{ margin: 0, fontSize: 15 }}>{t("warehouse.receiving.inspection.title")}</h2>
         {inspections.loading ? (
           <WarehouseLoadingState rows={2} />
         ) : inspectionRows.length === 0 ? (
@@ -414,8 +404,9 @@ function ReceiptDetailContent({ receiptId }: { receiptId: string }) {
               style={{
                 gap: 8,
                 border: `1px solid ${warehouseColors.border}`,
-                borderRadius: 12,
+                borderRadius: 8,
                 padding: 16,
+                background: warehouseColors.surface,
               }}
             >
               <div className="row" style={{ gap: 8 }}>

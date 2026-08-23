@@ -31,6 +31,7 @@ import {
   RESERVATION_STATUS_ENUM,
   RESERVATION_TYPE_ENUM,
 } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CrmCurrency,
@@ -41,7 +42,6 @@ import {
   CrmPagination,
   CrmSearchInput,
   CrmStatusBadge,
-  crmColors,
   type CrmColumn,
 } from "../../../features/crm/shared/components";
 import { CrmPermissionGuard } from "../../../features/crm/shared/stateful";
@@ -214,15 +214,10 @@ function ReservationsList() {
           <CrmPermissionGuard permission={RESERVATION_CREATE_HOLD} fallback={null}>
             <Link
               href={NEW_RESERVATION_HREF}
-              className="crm-focusable"
-              style={{
-                padding: "8px 14px",
-                borderRadius: 8,
-                border: `1px solid ${crmColors.accent}`,
-                color: crmColors.accent,
-                fontWeight: 600,
-              }}
+              className="bh-btn crm-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("crm.reservations.newHold")}
             </Link>
           </CrmPermissionGuard>

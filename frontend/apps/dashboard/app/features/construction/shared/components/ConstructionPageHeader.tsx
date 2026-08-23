@@ -14,11 +14,15 @@
 // Бе роҳи ноншикаста корбар пас аз се клик намедонист, ки дар куҷост. Роҳ
 // ҲАМЕША як `<nav aria-label>` дорад, то screen reader онро аз менюи асосӣ
 // фарқ кунад.
+//
+// Зинанизом (боло -> поён): ноншикаста 12px хира -> бозгашт бо икон -> `<h1>`
+// 24px + плейтҳо -> амалҳо дар рост -> мета 12px хира; хати 1px дар поён.
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { constructionColors } from "../styles";
+import { constructionColors, useConstructionSharedStyles } from "../styles";
 
 export interface ConstructionBreadcrumbItem {
   label: string;
@@ -59,13 +63,16 @@ export function ConstructionPageHeader({
   style,
 }: ConstructionPageHeaderProps) {
   const { t } = useLocale();
+  // Сарлавҳа дар ҲАР саҳифа ҳаст — ҷои бехатартарин барои ворид кардани CSS-и
+  // муштарак (ҷадвал, `bh-btn`, скелет) як маротиба.
+  useConstructionSharedStyles();
 
   return (
     <header
       className="stack"
       style={{
-        gap: 8,
-        paddingBottom: 12,
+        gap: 10,
+        paddingBottom: 16,
         borderBottom: `1px solid ${constructionColors.border}`,
         ...style,
       }}
@@ -77,6 +84,7 @@ export function ConstructionPageHeader({
               listStyle: "none",
               display: "flex",
               flexWrap: "wrap",
+              alignItems: "center",
               gap: 6,
               margin: 0,
               padding: 0,
@@ -87,17 +95,30 @@ export function ConstructionPageHeader({
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6, minWidth: 0 }}>
                   {item.href && !last ? (
-                    <Link href={item.href} className="bhc-focusable">
+                    <Link
+                      href={item.href}
+                      className="bhc-focusable"
+                      style={{ color: constructionColors.textMuted }}
+                    >
                       {item.label}
                     </Link>
                   ) : (
                     // Унсури охирин ҳеҷ гоҳ истинод намешавад ва
                     // `aria-current="page"` мегирад — ҳамон қарордоди WAI-ARIA.
-                    <span aria-current={last ? "page" : undefined}>{item.label}</span>
+                    <span
+                      aria-current={last ? "page" : undefined}
+                      style={last ? { color: constructionColors.textStrong, fontWeight: 500 } : undefined}
+                    >
+                      {item.label}
+                    </span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: constructionColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -106,31 +127,69 @@ export function ConstructionPageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhc-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? t("construction.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhc-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: constructionColors.textMuted,
+              fontWeight: 500,
+            }}
+          >
+            <IconBack size={16} />
+            <span>{backLabel ?? t("construction.common.back")}</span>
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
+        <div className="stack" style={{ gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1
+              id={titleId}
+              style={{
+                margin: 0,
+                fontSize: bhFont.size.pageTitle,
+                lineHeight: 1.25,
+                fontWeight: 600,
+                letterSpacing: "-0.01em",
+                color: constructionColors.text,
+                overflowWrap: "anywhere",
+              }}
+            >
               {title}
             </h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: constructionColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -138,8 +197,13 @@ export function ConstructionPageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: constructionColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: constructionColors.textMuted,
+          }}
         >
           {meta}
         </div>

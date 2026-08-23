@@ -191,7 +191,9 @@ function AttendanceContent() {
           {canCorrect ? (
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="ghost"
+              data-size="sm"
               onClick={() => {
                 correct.reset();
                 setField("check_out");
@@ -205,7 +207,9 @@ function AttendanceContent() {
           ) : null}
           <button
             type="button"
-            className="bhwo-focusable"
+            className="bh-btn"
+            data-variant="ghost"
+            data-size="sm"
             onClick={() => setHistoryFor(row)}
           >
             {t("workforce.corrections.title")}
@@ -225,10 +229,10 @@ function AttendanceContent() {
         ]}
         actions={
           <>
-            <Link href={workforceOperationsRoutes.attendanceToday} className="bhwo-focusable">
+            <Link href={workforceOperationsRoutes.attendanceToday} className="bh-btn" data-variant="primary">
               {t("workforce.attendance.today")}
             </Link>
-            <Link href={workforceOperationsRoutes.attendanceCalendar} className="bhwo-focusable">
+            <Link href={workforceOperationsRoutes.attendanceCalendar} className="bh-btn" data-variant="secondary">
               {t("workforce.attendance.calendar")}
             </Link>
           </>

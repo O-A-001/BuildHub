@@ -80,15 +80,31 @@ export function DefectBoard({ rows, isOverdue, loading = false, style }: DefectB
             <h3
               style={{
                 margin: "0 0 10px",
-                fontSize: 13,
-                fontWeight: 700,
+                fontSize: 12,
+                fontWeight: 600,
+                letterSpacing: "0.04em",
+                textTransform: "uppercase",
+                color: constructionColors.textMuted,
                 display: "flex",
                 justifyContent: "space-between",
+                alignItems: "center",
                 gap: 8,
               }}
             >
               <span>{t(`${QUALITY_NAMESPACES.defectStatus}.${status}`)}</span>
-              <span style={{ color: constructionColors.textMuted }}>{items.length}</span>
+              <span
+                style={{
+                  fontVariantNumeric: "tabular-nums",
+                  background: constructionColors.surfaceSunken,
+                  color: constructionColors.textStrong,
+                  borderRadius: 999,
+                  padding: "0 8px",
+                  lineHeight: "20px",
+                  letterSpacing: 0,
+                }}
+              >
+                {items.length}
+              </span>
             </h3>
             {items.length === 0 ? (
               <p style={{ margin: 0, fontSize: 12, color: constructionColors.textMuted }}>
@@ -110,9 +126,9 @@ export function DefectBoard({ rows, isOverdue, loading = false, style }: DefectB
                       color: constructionColors.textMuted,
                     }}
                   >
-                    <span>{row.short_code}</span>
+                    <span style={{ fontVariantNumeric: "tabular-nums" }}>{row.short_code}</span>
                     {isOverdue(row) ? (
-                      <span style={{ color: constructionColors.danger, fontWeight: 700 }}>
+                      <span style={{ color: constructionColors.danger, fontWeight: 600 }}>
                         {t("construction.defects.overdueBadge")}
                       </span>
                     ) : null}

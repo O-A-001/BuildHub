@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { numericStyle } from "@buildhub/ui";
 import type {
   RfqAwardResult,
   RfqAwardSelection,
@@ -26,6 +27,7 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementVersionConflictDialog,
   checkboxStyle,
@@ -33,7 +35,6 @@ import {
   isForbiddenError,
   isNotFoundError,
   panelStyle,
-  procurementColors,
   procurementRoutes,
   rfqActionsFor,
   shortId,
@@ -69,12 +70,12 @@ function ComparisonRowCard({
   return (
     <section className="stack" style={{ ...panelStyle, gap: 10 }}>
       <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>{row.supplier_name}</h3>
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{row.supplier_name}</h3>
         <ProcurementStatusBadge
           code={row.status}
           namespace={PROCUREMENT_NAMESPACES.quotationStatus}
         />
-        <span style={{ fontWeight: 700 }}>
+        <span style={{ ...numericStyle, fontWeight: 700, marginLeft: "auto" }}>
           {`${t("procurement.quotations.field.total")}: ${row.total} ${row.currency}`}
         </span>
         <span className="muted" style={{ fontSize: 13 }}>
@@ -116,10 +117,18 @@ function ComparisonRowCard({
             <tr>
               {awardEnabled ? <th scope="col">{t("procurement.rfq.action.award")}</th> : null}
               <th scope="col">{t("procurement.deliveries.line.orderLine")}</th>
-              <th scope="col">{t("procurement.requests.line.quantity")}</th>
-              <th scope="col">{t("procurement.quotations.line.unitPrice")}</th>
-              <th scope="col">{t("procurement.quotations.line.discountPercent")}</th>
-              <th scope="col">{t("procurement.quotations.line.lineTotal")}</th>
+              <th scope="col" data-numeric="1">
+                {t("procurement.requests.line.quantity")}
+              </th>
+              <th scope="col" data-numeric="1">
+                {t("procurement.quotations.line.unitPrice")}
+              </th>
+              <th scope="col" data-numeric="1">
+                {t("procurement.quotations.line.discountPercent")}
+              </th>
+              <th scope="col" data-numeric="1">
+                {t("procurement.quotations.line.lineTotal")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -152,7 +161,7 @@ function ComparisonRowCard({
                     </span>
                     {shortId(line.rfq_line)}
                   </td>
-                  <td>
+                  <td data-numeric="1">
                     <span className="bhp-cell-label" aria-hidden="true">
                       {t("procurement.requests.line.quantity")}
                     </span>
@@ -169,19 +178,19 @@ function ComparisonRowCard({
                       line.quantity
                     )}
                   </td>
-                  <td>
+                  <td data-numeric="1">
                     <span className="bhp-cell-label" aria-hidden="true">
                       {t("procurement.quotations.line.unitPrice")}
                     </span>
                     {line.unit_price}
                   </td>
-                  <td>
+                  <td data-numeric="1">
                     <span className="bhp-cell-label" aria-hidden="true">
                       {t("procurement.quotations.line.discountPercent")}
                     </span>
                     {line.discount_percent}
                   </td>
-                  <td>
+                  <td data-numeric="1">
                     <span className="bhp-cell-label" aria-hidden="true">
                       {t("procurement.quotations.line.lineTotal")}
                     </span>
@@ -322,8 +331,7 @@ function ComparisonContent({ rfqId }: { rfqId: string }) {
       )}
 
       {awardAllowed ? (
-        <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.rfq.action.award")}</h2>
+        <ProcurementSection title={t("procurement.rfq.action.award")}>
           <ProcurementField
             label={t("procurement.rfq.award.warehouse")}
             htmlFor="award-warehouse"
@@ -364,25 +372,19 @@ function ComparisonContent({ rfqId }: { rfqId: string }) {
           <div className="row" style={{ gap: 8 }}>
             <button
               type="button"
-              className="bhp-focusable"
+              className="bh-btn bhp-focusable"
               disabled={award.loading || warehouse === "" || chosen.length === 0}
               onClick={() => void award.mutate({ warehouse, selections: chosen })}
-              style={{
-                background: procurementColors.accent,
-                borderColor: procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              data-variant="primary"
             >
               {award.loading ? t("procurement.common.saving") : t("procurement.rfq.action.award")}
             </button>
           </div>
-        </section>
+        </ProcurementSection>
       ) : null}
 
       {awardResult !== null ? (
-        <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.rfq.award.ordersCreated")}</h2>
+        <ProcurementSection title={t("procurement.rfq.award.ordersCreated")} style={{ gap: 10 }}>
           <ul className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 6 }}>
             {awardResult.orders.map((order) => (
               <li key={order.id} className="row" style={{ gap: 10, flexWrap: "wrap" }}>
@@ -399,7 +401,7 @@ function ComparisonContent({ rfqId }: { rfqId: string }) {
               </li>
             ))}
           </ul>
-        </section>
+        </ProcurementSection>
       ) : null}
 
       <ProcurementVersionConflictDialog

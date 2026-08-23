@@ -104,7 +104,7 @@ export function LeadContactPicker({
           gap: 8,
           flex: "1 1 100%",
           border: `1px solid ${crmColors.border}`,
-          borderRadius: 10,
+          borderRadius: 8,
           padding: 12,
         }}
       >

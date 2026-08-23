@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { IconWarning } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { crmColors, srOnly, useCrmSharedStyles } from "./styles";
 
@@ -176,14 +177,14 @@ export function CrmConfirmDialog({
         overflowY: "auto",
         border: `1px solid ${crmColors.border}`,
         borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: crmColors.surface,
         color: crmColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>
           {title}
         </h2>
 
@@ -194,8 +195,22 @@ export function CrmConfirmDialog({
         ) : null}
 
         {danger ? (
-          <p className="error" style={{ margin: 0, fontWeight: 600 }}>
-            {t("crm.common.irreversible")}
+          <p
+            className="error"
+            style={{
+              margin: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontWeight: 600,
+              padding: "8px 12px",
+              borderRadius: 6,
+              background: crmColors.dangerSoft,
+              borderLeft: `3px solid ${crmColors.danger}`,
+            }}
+          >
+            <IconWarning size={16} style={{ flex: "0 0 auto" }} />
+            <span>{t("crm.common.irreversible")}</span>
           </p>
         ) : null}
 
@@ -206,16 +221,17 @@ export function CrmConfirmDialog({
         ) : null}
 
         {error ? (
-          <p role="alert" className="error" style={{ margin: 0 }}>
+          <p role="alert" className="error" style={{ margin: 0, fontWeight: 600 }}>
             {error}
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
           <button
             ref={cancelRef}
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -223,15 +239,11 @@ export function CrmConfirmDialog({
           </button>
           <button
             type="button"
-            className="crm-focusable"
+            className="bh-btn crm-focusable"
+            data-variant={danger ? "danger" : "primary"}
             onClick={onConfirm}
             disabled={pending || confirmDisabled}
-            style={{
-              background: danger ? crmColors.danger : crmColors.accent,
-              borderColor: danger ? crmColors.danger : crmColors.accent,
-              color: "#fff",
-              fontWeight: 600,
-            }}
+            aria-busy={pending || undefined}
           >
             {pending ? t("crm.common.saving") : confirmLabel ?? t("crm.common.confirm")}
           </button>

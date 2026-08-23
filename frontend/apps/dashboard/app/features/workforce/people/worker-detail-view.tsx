@@ -27,6 +27,7 @@ import {
   MaskedField,
   TIMESHEET_STATUS_TONES,
   WorkerStatusBadge,
+  WorkforceAvatar,
   WorkforceDialog,
   WorkforceEmptyState,
   WorkforceErrorState,
@@ -247,17 +248,13 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
                 <button
                   key={spec.action}
                   type="button"
-                  className="bhw-focusable"
+                  className="bh-btn"
+                  data-variant={spec.danger === true ? "danger" : "secondary"}
                   onClick={() => {
                     transition.reset();
                     setReason("");
                     setPendingAction(spec);
                   }}
-                  style={
-                    spec.danger === true
-                      ? { borderColor: "#b91c1c", color: "#b91c1c" }
-                      : undefined
-                  }
                 >
                   {t(spec.labelKey)}
                 </button>
@@ -284,8 +281,19 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
 
       {tab === "overview" ? (
         <div className="stack" style={{ gap: 16 }}>
-          <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-            <div className="bhw-grid-3">
+          <section className="stack" style={{ ...panelStyle, gap: 16 }}>
+            <div className="row" style={{ gap: 14, alignItems: "center", flexWrap: "nowrap" }}>
+              <WorkforceAvatar name={title} size="lg" />
+              <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+                <span style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>
+                  {title}
+                </span>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {t(`${WORKFORCE_NAMESPACES.employmentType}.${worker.employment_type}`)}
+                </span>
+              </div>
+            </div>
+            <div className="bhwf-grid-3">
               <InfoRow label={t("workforce.common.field.workerNumber")}>
                 {worker.worker_number}
               </InfoRow>
@@ -328,7 +336,7 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
           </section>
 
           <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>{t("workforce.workers.addresses")}</h2>
+            <h2 style={{ margin: 0, fontSize: 15 }}>{t("workforce.workers.addresses")}</h2>
             {canViewSensitive ? (
               <TabTable
                 query={addresses}
@@ -354,7 +362,7 @@ export function WorkerDetailView({ workerId }: { workerId: string }) {
               </p>
             )}
 
-            <h2 style={{ margin: 0, fontSize: 16 }}>{t("workforce.workers.emergencyContacts")}</h2>
+            <h2 style={{ margin: 0, fontSize: 15 }}>{t("workforce.workers.emergencyContacts")}</h2>
             {canViewSensitive ? (
               <TabTable
                 query={emergencyContacts}

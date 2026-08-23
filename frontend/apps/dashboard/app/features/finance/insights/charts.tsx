@@ -18,13 +18,17 @@
 // ЯГОН КИТОБХОНАИ ДИАГРАММА илова карда намешавад — талаботи қатъии лоиҳа.
 
 import type { CSSProperties, ReactNode } from "react";
+import { SERIES_COLORS as BH_SERIES_COLORS, bhColors } from "@buildhub/ui";
 import { financeColors } from "./shared";
 
-/** Рангҳои силсилаҳо — се ченаки ҶУДО се ранги ҶУДО доранд. */
-export const SERIES_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#7c3aed"] as const;
+/**
+ * Рангҳои силсилаҳо — палитраи ягонаи маҳсулот (графит, норинҷӣ, пӯлод, мос,
+ * амбар, шифер): се ченаки ҶУДО се ранги ҶУДО доранд.
+ */
+export const SERIES_COLORS: readonly string[] = BH_SERIES_COLORS;
 
 export function seriesColor(index: number): string {
-  return SERIES_COLORS[index % SERIES_COLORS.length] ?? SERIES_COLORS[0];
+  return SERIES_COLORS[index % SERIES_COLORS.length] ?? bhColors.textStrong;
 }
 
 /**
@@ -53,7 +57,13 @@ export function ChartBar({ ratio, color }: { ratio: number; color: string }) {
       preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"
-      style={{ display: "block", width: "100%", height: 10, borderRadius: 3, background: "#f1f5f9" }}
+      style={{
+        display: "block",
+        width: "100%",
+        height: 10,
+        borderRadius: 3,
+        background: bhColors.surfaceSunken,
+      }}
     >
       <rect x="0" y="0" width={width} height="10" fill={color} />
     </svg>

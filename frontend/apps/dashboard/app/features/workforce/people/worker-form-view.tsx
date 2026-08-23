@@ -148,13 +148,13 @@ function WorkerFormContent() {
           submit();
         }}
       >
-        <div className="bhw-grid-3">
+        <div className="bhwf-grid-3">
           {textField("last_name", t("workforce.workers.lastName"), { required: true })}
           {textField("first_name", t("workforce.workers.firstName"), { required: true })}
           {textField("middle_name", t("workforce.workers.middleName"))}
         </div>
 
-        <div className="bhw-grid-3">
+        <div className="bhwf-grid-3">
           {textField("display_name", t("workforce.workers.displayName"))}
 
           <WorkforceField
@@ -202,13 +202,13 @@ function WorkerFormContent() {
           </WorkforceField>
         </div>
 
-        <div className="bhw-grid-3">
+        <div className="bhwf-grid-3">
           {textField("work_phone", t("workforce.workers.workPhone"))}
           {textField("personal_phone", t("workforce.workers.personalPhone"))}
           {textField("hire_date", t("workforce.workers.hireDate"), { type: "date" })}
         </div>
 
-        <div className="bhw-grid-3">
+        <div className="bhwf-grid-3">
           {textField("work_email", t("workforce.workers.workEmail"), { type: "email" })}
           {textField("personal_email", t("workforce.workers.personalEmail"), { type: "email" })}
         </div>
@@ -247,12 +247,13 @@ function WorkerFormContent() {
         ) : null}
 
         <div className="row" style={{ gap: 8 }}>
-          <button type="submit" className="bhw-focusable" disabled={create.loading}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={create.loading}>
             {create.loading ? t("workforce.common.saving") : t("workforce.common.action.create")}
           </button>
           <button
             type="button"
-            className="bhw-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={() => router.push(workforcePeopleRoutes.workers)}
             disabled={create.loading}
           >

@@ -75,7 +75,7 @@ export function InterestSnapshot({
         style={{
           gap: 12,
           padding: 12,
-          borderRadius: 10,
+          borderRadius: 8,
           border: `1px dashed ${crmColors.borderStrong}`,
           background: crmColors.surfaceMuted,
         }}

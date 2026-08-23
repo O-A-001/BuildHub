@@ -139,7 +139,8 @@ export function CustomerOverviewTab({ customer, onReload }: CustomerOverviewTabP
             {canInvite ? (
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 onClick={() => {
                   setInvitation(null);
                   setDialog("invite");
@@ -152,7 +153,8 @@ export function CustomerOverviewTab({ customer, onReload }: CustomerOverviewTabP
               <>
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
                   onClick={() => {
                     setToStatus(customer.portal_status);
                     setDialog("status");
@@ -162,7 +164,8 @@ export function CustomerOverviewTab({ customer, onReload }: CustomerOverviewTabP
                 </button>
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
                   onClick={() => {
                     setLanguage(customer.preferred_language);
                     setNotes(customer.notes);
@@ -283,7 +286,8 @@ export function CustomerOverviewTab({ customer, onReload }: CustomerOverviewTabP
                 <div className="row" style={{ gap: 8 }}>
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
                     onClick={() => copyLink(invitation.activation_url ?? "")}
                   >
                     {ct("customers.common.action.copy")}

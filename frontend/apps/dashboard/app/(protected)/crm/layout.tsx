@@ -32,6 +32,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import {
+  IconChevronDown,
+  IconChevronUp,
+  bhColors,
+  bhLayout,
+  bhRadius,
+  useInjectedStyles,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   CRM_NAV_GROUPS,
@@ -45,7 +53,7 @@ import {
   CrmBreadcrumbs,
   CrmErrorState,
   CrmLoadingState,
-  crmColors,
+  useCrmSharedStyles,
 } from "../../features/crm/shared/components";
 // *** ЧАРО ИН ҶО ДИГАР `configureCrmRealtime` НЕСТ (Phase 14) ***
 //
@@ -65,22 +73,27 @@ const SHELL_STYLE_ELEMENT_ID = "crm-shell-styles";
 /**
  * CSS-и қабат.
  *
- * Дар экрани васеъ — ду сутун (меню + мазмун). Дар экрани танг меню пинҳон
- * мешавад ва танҳо баъди пахши тугма кушода мешавад: сутуни доимии 232px дар
- * телефон нисфи экранро мегирифт.
+ * Зерменюи бахш ДАР ДОХИЛИ shell-и асосии барнома меистад: сайдбари асосӣ
+ * графитӣ аст, ин панел равшан — сафед, бо ҳошияи 1px ва истинодҳои 13px.
+ * Бахши фаъол бо матни графитӣ, заминаи хира ва тасмаи 3px-и норинҷӣ дар чап
+ * нишон дода мешавад (ниг. `.crm-subnav-link` дар CSS-и муштарак) — ҳамон
+ * нишондиҳандае, ки сайдбари асосӣ дорад, то корбар як забонро бинад.
+ *
+ * Дар экрани васеъ — ду сутун (зерменю + мазмун), зерменю зери topbar часпак
+ * аст. Дар экрани танг зерменю пинҳон мешавад ва танҳо баъди пахши тугма
+ * кушода мешавад: сутуни доимӣ дар телефон нисфи экранро мегирифт.
  */
 const SHELL_CSS = `
-.crm-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 24px; align-items: start; }
+.crm-shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 24px; align-items: start; }
 .crm-shell-toggle { display: none; }
-.crm-shell-side { position: sticky; top: 16px; }
-.crm-shell-group + .crm-shell-group { margin-top: 16px; }
-.crm-shell-link { display: block; padding: 6px 10px; border-radius: 8px; color: #0f172a; }
-.crm-shell-link:hover { background: #f1f5f9; }
-.crm-shell-link[aria-current="page"] { background: #dbeafe; color: #1e40af; font-weight: 600; }
-.crm-shell-link:focus-visible, .crm-shell-toggle:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.crm-shell-side { position: sticky; top: ${bhLayout.topbarHeight + 16}px; border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.lg}px; background: ${bhColors.surface}; padding: 8px; }
+.crm-shell-group + .crm-shell-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid ${bhColors.border}; }
+.crm-shell-group-title { margin: 0 0 4px; padding: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${bhColors.textMuted}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crm-shell-link:focus-visible, .crm-shell-toggle:focus-visible { outline: 2px solid ${bhColors.focus}; outline-offset: 2px; }
+.crm-shell-title { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; color: ${bhColors.text}; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
   .crm-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .crm-shell-toggle { display: inline-flex; align-items: center; gap: 8px; }
+  .crm-shell-toggle { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
   .crm-shell-side { position: static; display: none; }
   .crm-shell-side[data-open="true"] { display: block; }
 }
@@ -88,14 +101,11 @@ const SHELL_CSS = `
 
 /** Варақаи қабатро як маротиба ба `document.head` мегузорад. */
 function useCrmShellStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(SHELL_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = SHELL_STYLE_ELEMENT_ID;
-    element.textContent = SHELL_CSS;
-    document.head.appendChild(element);
-  }, []);
+  // CSS-и муштараки CRM (`.crm-subnav-link`, тугмаҳои `bh-btn`) низ аз ҳамин ҷо
+  // меояд, то зерменю ҳатто дар саҳифае, ки ҳеҷ компоненти муштарак надорад,
+  // услуби худро гум накунад.
+  useCrmSharedStyles();
+  useInjectedStyles(SHELL_STYLE_ELEMENT_ID, SHELL_CSS);
 }
 
 export default function CrmLayout({ children }: { children: ReactNode }) {
@@ -145,11 +155,13 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
     <div className="crm-shell" data-hydrated={hydrated ? "true" : "false"}>
       <button
         type="button"
-        className="crm-shell-toggle"
+        className="crm-shell-toggle bh-btn"
+        data-variant="secondary"
         aria-expanded={menuOpen}
         aria-controls={navId}
         onClick={() => setMenuOpen((open) => !open)}
       >
+        {menuOpen ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
         {t("crm.navigation.sectionLabel")}
       </button>
 
@@ -160,19 +172,7 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
             if (groupItems.length === 0) return null;
             return (
               <div key={group.group} className="crm-shell-group">
-                <p
-                  style={{
-                    margin: "0 0 6px",
-                    padding: "0 10px",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.04em",
-                    textTransform: "uppercase",
-                    color: crmColors.textMuted,
-                  }}
-                >
-                  {t(group.labelKey)}
-                </p>
+                <p className="crm-shell-group-title">{t(group.labelKey)}</p>
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 2 }}>
                   {groupItems.map((item) => (
                     <li key={item.href}>
@@ -187,9 +187,9 @@ export default function CrmLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="crm-shell-main" style={{ minWidth: 0 }}>
-        <header className="stack" style={{ gap: 6, marginBottom: 16 }}>
+        <header className="stack" style={{ gap: 4, marginBottom: 16 }}>
           <CrmBreadcrumbs items={trail} />
-          <p id={titleId} style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+          <p id={titleId} className="crm-shell-title">
             {sectionTitle}
           </p>
         </header>
@@ -218,7 +218,7 @@ function CrmNavLink({ item, active }: { item: CrmNavItem; active: boolean }) {
   return (
     <Link
       href={item.href}
-      className="crm-shell-link"
+      className="crm-shell-link crm-subnav-link"
       aria-current={active ? "page" : undefined}
     >
       {t(item.labelKey)}

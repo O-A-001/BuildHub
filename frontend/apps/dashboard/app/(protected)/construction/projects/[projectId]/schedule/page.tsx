@@ -20,6 +20,7 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { PermissionGate } from "@buildhub/permissions";
 import type { ScheduleEntry, TaskDependency } from "@buildhub/types/src/construction";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../../../locale";
 import { useQueryState } from "../../../../../components/unit/useQueryState";
 import {
@@ -325,13 +326,15 @@ function SchedulePageBody({ projectId }: { projectId: string }) {
           hasSchedule && canPlan ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="primary"
               disabled={mutation.loading || availableNodes.length === 0}
               onClick={() => {
                 setEntryTarget(null);
                 setEntryDialog("create");
               }}
             >
+              <IconAdd size={16} />
               {t("construction.schedule.entry.createTitle")}
             </button>
           ) : null
@@ -350,10 +353,12 @@ function SchedulePageBody({ projectId }: { projectId: string }) {
             <span className="row">
               <button
                 type="button"
-                className="bhc-focusable"
+                className="bh-btn"
+                data-variant="primary"
                 disabled={mutation.loading}
                 onClick={createSchedule}
               >
+                <IconAdd size={16} />
                 {t("construction.schedule.createTitle")}
               </button>
             </span>

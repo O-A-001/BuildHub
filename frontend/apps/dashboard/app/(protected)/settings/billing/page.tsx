@@ -22,6 +22,16 @@ import {
   type BillingInvoice,
   type Subscription,
 } from "@buildhub/types";
+import {
+  IconCheck,
+  IconForward,
+  IconLock,
+  Panel,
+  bhColors,
+  bhFont,
+  numericStyle,
+  useBhUiStyles,
+} from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { saasNavTrail, type SaasNavTrailItem } from "../../../features/saas/navigation";
 import {
@@ -43,6 +53,7 @@ import {
   saasRoutes,
   useSaasError,
   useSaasQuery,
+  useSaasSharedStyles,
 } from "../../../features/saas/shared";
 import {
   INVOICE_STATUS_TONES,
@@ -63,6 +74,8 @@ function BillingBody() {
   const { client } = useAuth();
   const { t, locale } = useLocale();
   const errors = useSaasError();
+  useSaasSharedStyles();
+  useBhUiStyles();
 
   const query = useSaasQuery<Subscription>(() => client.saas.subscription.current());
   const { data } = query;
@@ -83,7 +96,11 @@ function BillingBody() {
         requestId={errors.requestId(query.error)}
         onRetry={query.reload}
         action={
-          missing ? <Link href={saasRoutes.plans}>{t("saas.plan.catalogTitle")}</Link> : undefined
+          missing ? (
+            <Link className="bh-btn" data-variant="primary" href={saasRoutes.plans}>
+              {t("saas.plan.catalogTitle")}
+            </Link>
+          ) : undefined
         }
       />
     );
@@ -119,12 +136,17 @@ function BillingBody() {
             withDot
           />
         }
-        actions={<Link href={saasRoutes.plans}>{t("saas.common.action.changePlan")}</Link>}
-        meta={<span className="muted">{t(`saas.subscription.hint.${data.status}`)}</span>}
+        actions={
+          // Истинод (на тугма): e2e ва корбар онро ҳамчун гузариш мешиносанд.
+          <Link className="bh-btn" data-variant="primary" href={saasRoutes.plans}>
+            {t("saas.common.action.changePlan")}
+          </Link>
+        }
+        meta={<span>{t(`saas.subscription.hint.${data.status}`)}</span>}
       />
 
       {/* --- рақамҳои асосӣ --- */}
-      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+      <div className="bhsa-metrics">
         <SaasStatCard
           label={t("saas.subscription.plan")}
           value={plan?.name ?? data.plan_code ?? EMPTY_TEXT}
@@ -155,6 +177,7 @@ function BillingBody() {
         />
         {data.is_trial ? (
           <SaasStatCard
+            tone="info"
             label={t("saas.trial.title")}
             value={
               data.trial_days_left === null
@@ -166,6 +189,7 @@ function BillingBody() {
         ) : null}
         {data.grace_until === null ? null : (
           <SaasStatCard
+            tone="warning"
             label={t("saas.subscription.graceUntil")}
             value={dateText(locale, data.grace_until)}
             hint={t("saas.subscription.hint.grace_period")}
@@ -174,9 +198,9 @@ function BillingBody() {
       </div>
 
       {/* --- хусусиятҳо: Included / Upgrade required --- */}
-      <section className="stack" style={{ gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.plan.features")}</h2>
-        <div className="row" style={{ gap: 24, flexWrap: "wrap", alignItems: "flex-start" }}>
+      <Panel as="section" style={{ display: "grid", gap: 14 }}>
+        <SectionTitle>{t("saas.plan.features")}</SectionTitle>
+        <div className="bhsa-groups">
           <FeatureList
             title={t("saas.plan.features")}
             codes={FEATURE_CODES.filter((code) => data.effective_entitlements[code] === true)}
@@ -188,27 +212,29 @@ function BillingBody() {
             enabled={false}
           />
         </div>
-      </section>
+      </Panel>
 
       {/* --- истифода: ҳамон рақамҳои ҳамон ҷавоб --- */}
-      <section className="stack" style={{ gap: 12 }}>
+      <Panel as="section" style={{ display: "grid", gap: 16 }}>
         <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.usage.title")}</h2>
-          <Link href={saasRoutes.usage}>{t("saas.common.action.manage")}</Link>
+          <SectionTitle>{t("saas.usage.title")}</SectionTitle>
+          <SectionLink href={saasRoutes.usage}>{t("saas.common.action.manage")}</SectionLink>
         </div>
-        {LIMIT_CODES.map((code) => (
-          <UsageMeter
-            key={code}
-            metric={code}
-            used={data.usage[code] ?? 0}
-            limit={data.effective_limits[code] ?? null}
-            formatValue={(value) =>
-              // `storage_bytes` ягона метрикаи воҳиди `bytes` аст.
-              code === "storage_bytes" ? bytesText(locale, value, t) : countText(locale, value)
-            }
-          />
-        ))}
-      </section>
+        <div className="bhsa-groups">
+          {LIMIT_CODES.map((code) => (
+            <UsageMeter
+              key={code}
+              metric={code}
+              used={data.usage[code] ?? 0}
+              limit={data.effective_limits[code] ?? null}
+              formatValue={(value) =>
+                // `storage_bytes` ягона метрикаи воҳиди `bytes` аст.
+                code === "storage_bytes" ? bytesText(locale, value, t) : countText(locale, value)
+              }
+            />
+          ))}
+        </div>
+      </Panel>
 
       {/*
         --- бекор кардан ва барқарор кардани обуна (P0-1) ---
@@ -245,10 +271,10 @@ function RecentInvoices() {
   });
 
   return (
-    <section className="stack" style={{ gap: 8 }}>
+    <Panel as="section" style={{ display: "grid", gap: 12 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.billing.invoices")}</h2>
-        <Link href={saasRoutes.invoices}>{t("saas.common.action.manage")}</Link>
+        <SectionTitle>{t("saas.billing.invoices")}</SectionTitle>
+        <SectionLink href={saasRoutes.invoices}>{t("saas.common.action.manage")}</SectionLink>
       </div>
 
       {query.loading && query.data === null ? (
@@ -261,19 +287,31 @@ function RecentInvoices() {
           compact
         />
       ) : (query.data ?? []).length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           {t("saas.billing.noInvoices")} · {t("saas.billing.noInvoicesHint")}
         </p>
       ) : (
-        <ul className="stack" style={{ margin: 0, paddingLeft: 18, gap: 4 }}>
-          {(query.data ?? []).map((invoice) => (
-            <li key={invoice.id} data-invoice={invoice.id}>
-              <span>{invoice.number}</span> · <span>{dateText(locale, invoice.issued_at)}</span> ·{" "}
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid" }}>
+          {(query.data ?? []).map((invoice, index) => (
+            <li
+              key={invoice.id}
+              data-invoice={invoice.id}
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 12,
+                padding: "10px 0",
+                borderTop: index === 0 ? undefined : `1px solid ${bhColors.border}`,
+                fontSize: 13,
+              }}
+            >
+              <span style={{ fontWeight: 600, flex: "1 1 140px", minWidth: 0 }}>{invoice.number}</span>
+              <span style={{ color: bhColors.textMuted }}>{dateText(locale, invoice.issued_at)}</span>
               {/* Сатри ХОМИ сервер — ҳеҷ `parseFloat`. */}
-              <span data-amount={invoice.total}>
+              <span data-amount={invoice.total} style={{ ...numericStyle, fontWeight: 600 }}>
                 {moneyText(locale, invoice.total, invoice.currency)}
-              </span>{" "}
-              ·{" "}
+              </span>
               <SaasStatusBadge
                 code={invoice.status}
                 namespace={SAAS_NAMESPACES.invoiceStatus}
@@ -283,7 +321,27 @@ function RecentInvoices() {
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
+  );
+}
+
+/** Сарлавҳаи бахш дар дохили панел — 15px, ҳамон андозаи корт. */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>{children}</h2>
+  );
+}
+
+/** Истиноди «идора кардан» дар кунҷи бахш — матни 13px бо тирча. */
+function SectionLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link
+      href={href}
+      style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, fontWeight: 500 }}
+    >
+      {children}
+      <IconForward size={14} />
+    </Link>
   );
 }
 
@@ -299,20 +357,38 @@ function FeatureList({
   const { t } = useLocale();
   if (codes.length === 0) return null;
 
+  // Ранг ягона аломат нест: модули баста аломати қулф ва сарлавҳаи худро дорад.
+  const Mark = enabled ? IconCheck : IconLock;
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 220 }}>
-      <h3 style={{ margin: 0, fontSize: 13 }}>{title}</h3>
-      <ul
-        className="stack"
-        data-feature-group={enabled ? "included" : "upgrade"}
-        style={{ margin: 0, paddingLeft: 18, gap: 2, fontSize: 13 }}
+    <div className="stack" style={{ gap: 8, minWidth: 0 }}>
+      <h3
+        style={{
+          margin: 0,
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: bhColors.textMuted,
+        }}
       >
+        {title}
+      </h3>
+      <ul className="bhsa-features" data-feature-group={enabled ? "included" : "upgrade"}>
         {codes.map((code) => {
           const key = featureNameKey(code);
           const label = t(key);
           return (
-            <li key={code} data-feature={code} data-enabled={enabled ? "true" : "false"}>
-              {label === key ? code : label}
+            <li
+              key={code}
+              data-feature={code}
+              data-enabled={enabled ? "true" : "false"}
+              style={{ color: enabled ? bhColors.text : bhColors.textMuted }}
+            >
+              <Mark
+                size={14}
+                style={{ color: enabled ? bhColors.positive : bhColors.textSubtle }}
+              />
+              <span>{label === key ? code : label}</span>
             </li>
           );
         })}

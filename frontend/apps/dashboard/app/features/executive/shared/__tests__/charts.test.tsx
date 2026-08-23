@@ -21,6 +21,7 @@ import {
   RiskMatrix,
   Sparkline,
   chartValue,
+  seriesColor,
   widthPercent,
 } from "../charts";
 import type { ExecutiveColumn } from "../table";
@@ -60,7 +61,7 @@ describe("chartValue / widthPercent", () => {
 
 describe("ChartBar", () => {
   function renderBar(ratio: number): SVGRectElement {
-    const { container } = renderWithLocale(<ChartBar ratio={ratio} color="#2563eb" />);
+    const { container } = renderWithLocale(<ChartBar ratio={ratio} color={seriesColor(0)} />);
     const rect = container.querySelector("rect");
     if (rect === null) throw new Error("rect ёфт нашуд");
     return rect as SVGRectElement;
@@ -79,7 +80,7 @@ describe("ChartBar", () => {
   });
 
   it("SVG аз дарахти дастрасӣ хориҷ аст ва ҳеҷ <text> надорад", () => {
-    const { container } = renderWithLocale(<ChartBar ratio={0.4} color="#2563eb" />);
+    const { container } = renderWithLocale(<ChartBar ratio={0.4} color={seriesColor(0)} />);
     const svg = container.querySelector("svg");
 
     expect(svg).not.toBeNull();

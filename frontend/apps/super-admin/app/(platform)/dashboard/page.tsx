@@ -19,10 +19,12 @@
 
 import React, { useCallback, useState } from "react";
 import { formatDateTime } from "@buildhub/i18n";
+import { IconRefresh } from "@buildhub/ui";
 import { usePlatformAuth } from "../../auth";
 import { formatBytes } from "../../components/platformValue";
 import { platformErrorKey } from "../../errors";
 import { BillingSummarySection } from "../../features/BillingSummarySection";
+import { PlatformPageHeader } from "../../features/pageStates";
 import { useLocale } from "../../locale";
 
 export default function DashboardPage() {
@@ -53,14 +55,21 @@ export default function DashboardPage() {
 
   return (
     <section>
-      <h1>{t("platform.dashboard.title")}</h1>
-      <p className="muted">{t("platform.dashboard.subtitle")}</p>
-      <p className="muted">
-        {t("platform.dashboard.generatedAt")}: {formatDateTime(locale, dashboard.generated_at)}
-      </p>
-      <button type="button" onClick={() => void onRefresh()} disabled={refreshing}>
-        {refreshing ? t("platform.common.loading") : t("platform.common.action.refresh")}
-      </button>
+      <PlatformPageHeader
+        title={t("platform.dashboard.title")}
+        subtitle={t("platform.dashboard.subtitle")}
+        meta={
+          <span>
+            {t("platform.dashboard.generatedAt")}: {formatDateTime(locale, dashboard.generated_at)}
+          </span>
+        }
+        actions={
+          <button type="button" onClick={() => void onRefresh()} disabled={refreshing}>
+            <IconRefresh size={16} />
+            {refreshing ? t("platform.common.loading") : t("platform.common.action.refresh")}
+          </button>
+        }
+      />
 
       {errorKey !== null ? (
         <p className="error" role="alert">

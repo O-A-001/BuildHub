@@ -2,57 +2,41 @@
 
 // Токенҳои услуб ва CSS-и муштараки модули МОЛИЯ (Phase 7).
 //
-// Ҳамон нақшаи `features/procurement/shared/styles.ts` (Phase 6), вале бо
-// сарҳади тозаи домен: луғати `finance.*` ва префикси синфҳои `bhf-`, то ду
-// варақа дар як саҳифа якдигарро напӯшонанд.
+// Ҳамаи ранг, оҳанг ва объектҳои style аз `@buildhub/ui` МЕОЯНД — ин файл танҳо
+// номҳои кӯҳнаи модулро нигоҳ медорад (`financeColors`, `FINANCE_TONES`, …),
+// то 60+ файли воридкунанда бетағйир монанд. Сарҳади домен ҳамон аст: луғати
+// `finance.*` ва префикси синфҳои `bhf-`, то ду варақа дар як саҳифа якдигарро
+// напӯшонанд.
 //
 // ҚОИДА (§28): ранг ҳеҷ гоҳ ягона ҳомили маъно нест — ҳар оҳанг ҷуфти худро
 // дар МАТН дорад. Коди ношинос ба `"neutral"` меафтад, яъне ҳолати нави
 // backend саҳифаро намешиканад.
 
-import { useEffect } from "react";
 import type { CSSProperties } from "react";
+import {
+  BH_TONES,
+  type BhTone,
+  badgeStyle as bhBadgeStyle,
+  bhColors,
+  bhToneFromMap,
+  checkboxStyle as bhCheckboxStyle,
+  moduleCss,
+  moneyStyle as bhMoneyStyle,
+  panelStyle as bhPanelStyle,
+  srOnly as bhSrOnly,
+  useBhUiStyles,
+  useInjectedStyles,
+} from "@buildhub/ui";
 
-// --- рангҳои асосӣ (ҳамон палитраи `globals.css`) ----------------------------
-export const financeColors = {
-  surface: "#ffffff",
-  surfaceMuted: "#f8fafc",
-  border: "#e5e7eb",
-  borderStrong: "#cbd5e1",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  accent: "#2563eb",
-  danger: "#b91c1c",
-  positive: "#15803d",
-  overlay: "rgba(15,23,42,0.45)",
-} as const;
+// --- рангҳои асосӣ (ҳамон палитраи `@buildhub/ui`) ----------------------------
+export const financeColors = { ...bhColors } as const;
 
 /** Оҳанги визуалӣ; ҳеҷ маънои доменӣ надорад — танҳо ранг. */
-export type FinanceTone =
-  | "neutral"
-  | "info"
-  | "success"
-  | "warning"
-  | "danger"
-  | "accent"
-  | "muted";
+export type FinanceTone = BhTone;
 
-export interface FinanceToneStyle {
-  background: string;
-  color: string;
-  border: string;
-  dot: string;
-}
+export type FinanceToneStyle = (typeof BH_TONES)[BhTone];
 
-export const FINANCE_TONES: Readonly<Record<FinanceTone, FinanceToneStyle>> = {
-  neutral: { background: "#f1f5f9", color: "#334155", border: "#cbd5e1", dot: "#64748b" },
-  info: { background: "#dbeafe", color: "#1e40af", border: "#bfdbfe", dot: "#2563eb" },
-  success: { background: "#dcfce7", color: "#166534", border: "#bbf7d0", dot: "#16a34a" },
-  warning: { background: "#fef3c7", color: "#92400e", border: "#fde68a", dot: "#f59e0b" },
-  danger: { background: "#fee2e2", color: "#991b1b", border: "#fecaca", dot: "#dc2626" },
-  accent: { background: "#ede9fe", color: "#5b21b6", border: "#ddd6fe", dot: "#7c3aed" },
-  muted: { background: "#f8fafc", color: "#64748b", border: "#e5e7eb", dot: "#94a3b8" },
-};
+export const FINANCE_TONES = BH_TONES;
 
 /**
  * Оҳанги ПЕШФАРЗ барои кодҳои ҳолати молия.
@@ -113,106 +97,46 @@ export function toneFromMap(
   code: string | null | undefined,
   fallback: FinanceTone = "neutral"
 ): FinanceTone {
-  if (!code) return fallback;
-  return map[code] ?? fallback;
+  return bhToneFromMap(map, code, fallback);
 }
 
 // --- объектҳои style-и такроршаванда -----------------------------------------
 /** Матн танҳо барои screen reader. */
-export const srOnly: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: "hidden",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-  border: 0,
-};
+export const srOnly: CSSProperties = bhSrOnly;
 
-export const badgeStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: "18px",
-  border: "1px solid transparent",
-  whiteSpace: "nowrap",
-};
+/** Плейти ҳолат — росткунҷаи радиуси 4, на pill. */
+export const badgeStyle: CSSProperties = bhBadgeStyle;
 
-export const panelStyle: CSSProperties = {
-  border: `1px solid ${financeColors.border}`,
-  borderRadius: 12,
-  background: financeColors.surface,
-  padding: 20,
-};
+/** Панел — ҳошияи 1px, радиуси 8, бе соя. */
+export const panelStyle: CSSProperties = bhPanelStyle;
 
 /** `globals.css` ба ҳамаи `input` бари 100% медиҳад — checkbox барқарор шавад. */
-export const checkboxStyle: CSSProperties = {
-  width: 16,
-  height: 16,
-  minWidth: 16,
-  padding: 0,
-  margin: 0,
-  accentColor: financeColors.accent,
-};
+export const checkboxStyle: CSSProperties = bhCheckboxStyle;
 
 /**
  * Услуби рақами пулӣ: ҳамаи рақамҳо ҳамбар (tabular) мешаванд, то сутуни
  * маблағ дар ҷадвал ба чашм рост биёяд.
  */
-export const moneyStyle: CSSProperties = {
-  fontVariantNumeric: "tabular-nums",
-  fontFeatureSettings: '"tnum" 1',
-  whiteSpace: "nowrap",
-};
+export const moneyStyle: CSSProperties = bhMoneyStyle;
 
 export const FINANCE_STYLE_ELEMENT_ID = "finance-shared-styles";
 
 /**
- * CSS-и муштарак — танҳо он чизе, ки бо `style`-и inline имконнопазир аст:
- * media query, keyframes ва `::backdrop`. Префикси `bhf-` (BuildHub Finance).
+ * CSS-и муштарак. Қоидаҳои умумӣ (ҷадвал, скелет, фокус, диалог, grid-ҳо ва
+ * намуди кортии ≤720px) аз `moduleCss("bhf")` меоянд; ин ҷо танҳо қоидаҳои
+ * ХОСИ молия — бо токенҳо.
  */
-export const FINANCE_SHARED_CSS = `
-.bhf-table-wrap { overflow-x: auto; }
-.bhf-table { width: 100%; border-collapse: collapse; }
-.bhf-table th, .bhf-table td { vertical-align: top; }
-.bhf-table th { white-space: nowrap; text-align: left; }
-.bhf-cell-label { display: none; }
-.bhf-skeleton { display: block; height: 12px; border-radius: 6px; background: #e2e8f0; animation: bhf-pulse 1.4s ease-in-out infinite; }
-@keyframes bhf-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .bhf-skeleton { animation: none; } }
-.bhf-focusable:focus-visible, .bhf-table button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.bhf-dialog::backdrop { background: rgba(15,23,42,0.45); }
-.bhf-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
-.bhf-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+export const FINANCE_SHARED_CSS = `${moduleCss("bhf")}
+/* танҳо қоидаҳои хоси модул — бо токенҳо */
 .bhf-tree { list-style: none; margin: 0; padding: 0; }
-.bhf-tree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 1px solid #e5e7eb; }
-@media (max-width: 900px) { .bhf-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .bhf-grid-3 { grid-template-columns: 1fr; } }
-@media (max-width: 720px) {
-  .bhf-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .bhf-table, .bhf-table tbody, .bhf-table tr, .bhf-table td { display: block; width: 100%; }
-  .bhf-table tr { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 10px; }
-  .bhf-table td { border-bottom: 1px solid #f1f5f9; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .bhf-table tr td:last-child { border-bottom: 0; }
-  .bhf-table td[data-hide-mobile="1"] { display: none; }
-  .bhf-cell-label { display: block; color: #64748b; font-size: 12px; font-weight: 600; flex: 0 0 auto; }
-}
+.bhf-metrics { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.bhf-table tfoot td { background: ${bhColors.surfaceMuted}; border-top: 1px solid ${bhColors.borderStrong}; border-bottom: 0; font-weight: 600; }
 `;
 
 /** Варақаи муштаракро ЯК маротиба ба `document.head` ворид мекунад. */
 export function useFinanceSharedStyles(): void {
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    if (document.getElementById(FINANCE_STYLE_ELEMENT_ID) !== null) return;
-    const element = document.createElement("style");
-    element.id = FINANCE_STYLE_ELEMENT_ID;
-    element.textContent = FINANCE_SHARED_CSS;
-    document.head.appendChild(element);
-  }, []);
+  // Тугмаҳои `bh-btn`, сарлавҳа ва панелҳо аз `@buildhub/ui` меоянд — CSS-и
+  // онҳо низ бояд дар саҳифа бошад (дар тест shell-и layout нест).
+  useBhUiStyles();
+  useInjectedStyles(FINANCE_STYLE_ELEMENT_ID, FINANCE_SHARED_CSS);
 }

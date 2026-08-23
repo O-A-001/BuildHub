@@ -57,8 +57,10 @@ const EMPTY_DRAFT: BaselineCaptureDraft = { name: "", reason: "", supersede: fal
 const summaryItemStyle: CSSProperties = {
   border: `1px solid ${constructionColors.border}`,
   borderRadius: 8,
-  padding: "6px 10px",
+  background: constructionColors.surfaceMuted,
+  padding: "8px 12px",
   minWidth: 110,
+  fontVariantNumeric: "tabular-nums",
 };
 
 export function BaselinePanel({
@@ -81,7 +83,9 @@ export function BaselinePanel({
 
   return (
     <section className="stack" style={{ gap: 12, ...style }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("construction.schedule.baseline.title")}</h2>
+      <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+        {t("construction.schedule.baseline.title")}
+      </h2>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {t("construction.schedule.baseline.subtitle")}
       </p>
@@ -179,7 +183,7 @@ export function BaselinePanel({
             setDraft(EMPTY_DRAFT);
           }}
         >
-          <h3 style={{ margin: 0, fontSize: 14 }}>
+          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
             {t("construction.schedule.baseline.captureTitle")}
           </h3>
 
@@ -242,7 +246,8 @@ export function BaselinePanel({
           <span className="row" style={{ gap: 8 }}>
             <button
               type="submit"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant="secondary"
               disabled={busy || draft.reason.trim() === ""}
             >
               {t("construction.schedule.baseline.captureAction")}

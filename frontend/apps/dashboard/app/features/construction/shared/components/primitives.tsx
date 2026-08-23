@@ -13,6 +13,7 @@
 
 import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconError, IconInbox, IconLock, IconSearch, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { constructionColors, panelStyle, srOnly, useConstructionSharedStyles } from "../styles";
 
@@ -117,6 +118,7 @@ export function ConstructionEmptyState({
   style,
 }: ConstructionEmptyStateProps) {
   const { t } = useLocale();
+  useConstructionSharedStyles();
 
   const resolvedTitle =
     title ??
@@ -142,21 +144,36 @@ export function ConstructionEmptyState({
         ...style,
       }}
     >
+      {/* Нишонаи 44px рӯи заминаи фурӯрафта — танҳо ороиш, маъно дар матн аст. */}
+      <span
+        aria-hidden="true"
+        style={{
+          width: compact ? 36 : 44,
+          height: compact ? 36 : 44,
+          borderRadius: bhRadius.lg,
+          display: "grid",
+          placeItems: "center",
+          background: constructionColors.surfaceSunken,
+          color: constructionColors.textMuted,
+        }}
+      >
+        {variant === "noResults" ? <IconSearch size={20} /> : <IconInbox size={20} />}
+      </span>
       <p
         style={{
           margin: 0,
-          fontSize: compact ? 14 : 16,
+          fontSize: compact ? 14 : 15,
           fontWeight: 600,
           color: constructionColors.text,
         }}
       >
         {resolvedTitle}
       </p>
-      <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
+      <p style={{ margin: 0, maxWidth: 420, fontSize: 13, color: constructionColors.textMuted }}>
         {resolvedHint}
       </p>
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -218,6 +235,7 @@ export function ConstructionErrorState({
   style,
 }: ConstructionErrorStateProps) {
   const { t } = useLocale();
+  useConstructionSharedStyles();
 
   const keys = ERROR_VARIANT_KEYS[variant];
 
@@ -226,18 +244,41 @@ export function ConstructionErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      // Панел бо тасмаи 3px-и хатар дар чап: хато ҳамчун сатҳи ҷудо хонда
+      // мешавад, на ҳамчун матни сурхи партофташуда.
+      style={{
+        gap: 8,
+        padding: compact ? "10px 14px" : "16px 18px",
+        border: `1px solid ${constructionColors.border}`,
+        borderLeft: `3px solid ${constructionColors.danger}`,
+        borderRadius: bhRadius.lg,
+        background: constructionColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: constructionColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: constructionColors.text,
+        }}
+      >
+        <span style={{ color: constructionColors.danger, display: "inline-flex" }}>
+          {variant === "forbidden" ? <IconLock size={18} /> : <IconError size={18} />}
+        </span>
         {title ?? t(keys.title)}
       </p>
-      {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      {message ? <p style={{ margin: 0, fontSize: 14 }}>{message}</p> : null}
+      <p style={{ margin: 0, fontSize: 13, color: constructionColors.textMuted }}>
         {hint ?? t(keys.hint)}
       </p>
 
       {requiredPermission ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: constructionColors.textMuted }}>
           {t("construction.errors.requiredPermission")}:{" "}
           <code style={{ userSelect: "all" }}>{requiredPermission}</code>
         </p>
@@ -246,16 +287,16 @@ export function ConstructionErrorState({
       {details}
 
       {requestId ? (
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        <p style={{ margin: 0, fontSize: 12, color: constructionColors.textMuted }}>
           {t("construction.errors.requestId")}:{" "}
           <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 
       {onRetry || action ? (
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, marginTop: 4 }}>
           {onRetry ? (
-            <button type="button" className="bhc-focusable" onClick={onRetry}>
+            <button type="button" className="bh-btn" data-variant="secondary" onClick={onRetry}>
               {retryLabel ?? t("construction.common.retry")}
             </button>
           ) : null}
@@ -313,13 +354,16 @@ export function ConstructionField({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="stack" style={{ gap: 4, minWidth: 0, ...style }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 13, fontWeight: 600 }}>
+    <div className="stack" style={{ gap: 6, minWidth: 0, ...style }}>
+      <label
+        htmlFor={htmlFor}
+        style={{ fontSize: 13, fontWeight: 600, lineHeight: "18px", color: constructionColors.textStrong }}
+      >
         {label}
         {required ? (
           <>
             {" "}
-            <span aria-hidden="true" style={{ color: constructionColors.danger }}>
+            <span aria-hidden="true" style={{ color: constructionColors.accentText }}>
               *
             </span>
             <span style={srOnly}>{t("construction.common.required")}</span>
@@ -330,7 +374,7 @@ export function ConstructionField({
       {children({ describedBy, invalid: Boolean(error), required })}
 
       {hint ? (
-        <span id={hintId} className="muted" style={{ fontSize: 12 }}>
+        <span id={hintId} style={{ fontSize: 12, color: constructionColors.textMuted }}>
           {hint}
         </span>
       ) : null}

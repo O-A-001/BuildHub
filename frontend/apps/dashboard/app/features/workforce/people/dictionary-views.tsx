@@ -81,7 +81,8 @@ export function TradeListView() {
           canManage ? (
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);
@@ -261,7 +262,8 @@ export function SkillListView() {
           canManage ? (
             <button
               type="button"
-              className="bhw-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);

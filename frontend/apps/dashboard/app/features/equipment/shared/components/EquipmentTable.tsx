@@ -3,11 +3,13 @@
 // Ҷадвали RESPONSIVE ва саҳифабандии серверӣ — ҳамон нақшаи `QualityTable`.
 //
 // Дар телефон сатр ба «корт» табдил меёбад: CSS-и муштарак `thead`-ро пинҳон
-// мекунад ва ҳар ячейка номи худро аз `.bhe-cell-label` мегирад.
+// мекунад ва ҳар ячейка номи худро аз `.bhe-cell-label` мегирад. Сарлавҳаи
+// болохати часпак ва рақамҳои рост (`data-numeric`) аз `moduleCss("bhe")`.
 
 import type { CSSProperties, ReactNode } from "react";
+import { IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
-import { equipmentColors } from "../styles";
+import { equipmentColors, srOnly, useEquipmentSharedStyles } from "../styles";
 import { EquipmentSkeleton } from "./primitives";
 
 export interface EquipmentColumn<TRow> {
@@ -33,22 +35,6 @@ export interface EquipmentTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${equipmentColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: equipmentColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${equipmentColors.borderStrong}`,
-};
-
 export function EquipmentTable<TRow>({
   columns,
   rows,
@@ -60,32 +46,20 @@ export function EquipmentTable<TRow>({
   style,
 }: EquipmentTableProps<TRow>) {
   const { t } = useLocale();
+  useEquipmentSharedStyles();
 
   return (
     <div className="bhe-table-wrap" style={style}>
       <table className="bhe-table">
-        <caption
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            clipPath: "inset(50%)",
-          }}
-        >
-          {caption}
-        </caption>
+        <caption style={srOnly}>{caption}</caption>
         <thead>
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                style={{
-                  ...headStyle,
-                  textAlign: column.numeric === true ? "right" : "left",
-                  width: column.width,
-                }}
+                data-numeric={column.numeric === true ? "1" : undefined}
+                style={{ width: column.width }}
               >
                 {column.header}
               </th>
@@ -97,7 +71,7 @@ export function EquipmentTable<TRow>({
             ? Array.from({ length: skeletonRows }, (_, index) => (
                 <tr key={`skeleton-${index}`}>
                   {columns.map((column) => (
-                    <td key={column.key} style={cellStyle}>
+                    <td key={column.key}>
                       <span className="bhe-cell-label" aria-hidden="true">
                         {column.header}
                       </span>
@@ -118,10 +92,7 @@ export function EquipmentTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={{
-                        ...cellStyle,
-                        textAlign: column.numeric === true ? "right" : "left",
-                      }}
+                      data-numeric={column.numeric === true ? "1" : undefined}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhe-cell-label" aria-hidden="true">
@@ -135,7 +106,16 @@ export function EquipmentTable<TRow>({
         </tbody>
       </table>
       {loading && rows.length > 0 ? (
-        <p role="status" style={{ margin: "8px 0 0", fontSize: 12, color: equipmentColors.textMuted }}>
+        <p
+          role="status"
+          style={{
+            margin: 0,
+            padding: "8px 12px",
+            fontSize: 12,
+            color: equipmentColors.textMuted,
+            borderTop: `1px solid ${equipmentColors.border}`,
+          }}
+        >
           {t("equipment.common.loading")}
         </p>
       ) : null}
@@ -162,19 +142,11 @@ export function EquipmentPagination({
   disabled = false,
 }: EquipmentPaginationProps) {
   const { t } = useLocale();
+  useEquipmentSharedStyles();
   if (count === 0) return null;
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
-
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${equipmentColors.borderStrong}`,
-    background: equipmentColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
 
   return (
     <nav
@@ -185,33 +157,47 @@ export function EquipmentPagination({
         gap: 12,
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 12,
+        marginTop: 4,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: equipmentColors.textMuted }}>
+      <p
+        style={{
+          margin: 0,
+          fontSize: 12,
+          color: equipmentColors.textMuted,
+          fontVariantNumeric: "tabular-nums",
+        }}
+      >
         {`${t("equipment.common.showing")}: ${from}–${to} ${t("equipment.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button
           type="button"
-          className="bhe-focusable"
-          style={buttonStyle}
+          className="bh-btn bhe-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
+          <IconChevronLeft size={14} />
           {t("equipment.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        <span
+          style={{ fontSize: 12, color: equipmentColors.textMuted, fontVariantNumeric: "tabular-nums" }}
+          aria-live="polite"
+        >
           {`${page} ${t("equipment.common.of")} ${pageCount}`}
         </span>
         <button
           type="button"
-          className="bhe-focusable"
-          style={buttonStyle}
+          className="bh-btn bhe-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >
           {t("equipment.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </div>
     </nav>

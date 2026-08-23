@@ -397,7 +397,7 @@ export function ExecutiveAlertsView() {
           className="stack"
           style={{ ...panelStyle, gap: 10 }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>{alertTitle(t, dialog.alert)}</h2>
+          <h2 style={{ margin: 0 }}>{alertTitle(t, dialog.alert)}</h2>
 
           {dialog.kind === "assign" ? (
             <label className="stack" style={{ gap: 4 }}>
@@ -437,7 +437,8 @@ export function ExecutiveAlertsView() {
           <div className="row" style={{ gap: 8 }}>
             <button
               type="button"
-              className="bhx-focusable"
+              className="bh-btn"
+              data-variant="primary"
               disabled={
                 (dialog.kind === "dismiss" && reason.trim() === "") ||
                 (dialog.kind === "assign" && assignee.trim() === "") ||
@@ -462,7 +463,7 @@ export function ExecutiveAlertsView() {
             >
               {t("executive.alerts.confirm")}
             </button>
-            <button type="button" className="bhx-focusable" onClick={closeDialog}>
+            <button type="button" className="bh-btn" data-variant="secondary" onClick={closeDialog}>
               {t("executive.common.action.cancel")}
             </button>
           </div>

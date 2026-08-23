@@ -22,10 +22,16 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { platformStatusLabel } from "@buildhub/i18n";
 import type { PlatformPlan, PlatformPlanFilters } from "@buildhub/types";
+import { IconAdd, IconDown, IconEdit, IconUp } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import {
+  PlatformErrorView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "./pageStates";
 import { PLATFORM_PAGE_SIZE, triStateFlag, useUrlFilters } from "./urlFilters";
 
 /** Ҷамъбасти ҳудудҳо барои сутуни ҷадвал — «3 аз 6». */
@@ -167,14 +173,18 @@ export function PlansView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.plans.title")}</h1>
-      <p className="muted">{t("platform.plans.subtitle")}</p>
-
-      {canManage ? (
-        <p>
-          <Link href="/plans/new">{t("platform.plans.action.create")}</Link>
-        </p>
-      ) : null}
+      <PlatformPageHeader
+        title={t("platform.plans.title")}
+        subtitle={t("platform.plans.subtitle")}
+        actions={
+          canManage ? (
+            <Link href="/plans/new" className="btn primary">
+              <IconAdd size={16} />
+              {t("platform.plans.action.create")}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <div className="filters">
         <div className="field">
@@ -329,16 +339,28 @@ export function PlansView(): React.ReactElement {
                       {plan.trial_days}
                     </td>
                     <td data-label={t("platform.plans.column.visibility")}>
-                      {plan.is_public
-                        ? t("platform.plans.badge.public")
-                        : t("platform.plans.badge.internal")}
+                      <PlatformStatusPlate code={plan.is_public ? "open" : "draft"}>
+                        {plan.is_public
+                          ? t("platform.plans.badge.public")
+                          : t("platform.plans.badge.internal")}
+                      </PlatformStatusPlate>
                     </td>
                     <td data-label={t("platform.plans.column.state")}>
-                      {plan.is_archived
-                        ? t("platform.plans.badge.archived")
-                        : plan.is_active
-                          ? t("platform.plans.badge.active")
-                          : t("platform.plans.badge.inactive")}
+                      <PlatformStatusPlate
+                        code={
+                          plan.is_archived
+                            ? "archived"
+                            : plan.is_active
+                              ? "active"
+                              : "pending"
+                        }
+                      >
+                        {plan.is_archived
+                          ? t("platform.plans.badge.archived")
+                          : plan.is_active
+                            ? t("platform.plans.badge.active")
+                            : t("platform.plans.badge.inactive")}
+                      </PlatformStatusPlate>
                     </td>
                     <td data-label={t("platform.plans.column.features")}>
                       {featureCount(plan)}
@@ -356,6 +378,7 @@ export function PlansView(): React.ReactElement {
                             disabled={index === 0}
                             onClick={() => move(index, -1)}
                           >
+                            <IconUp size={14} />
                             {t("platform.plans.action.moveUp")}
                           </button>
                           <button
@@ -364,6 +387,7 @@ export function PlansView(): React.ReactElement {
                             disabled={index === visible.length - 1}
                             onClick={() => move(index, 1)}
                           >
+                            <IconDown size={14} />
                             {t("platform.plans.action.moveDown")}
                           </button>
                         </>
@@ -379,7 +403,8 @@ export function PlansView(): React.ReactElement {
                     <td data-label={t("platform.common.actions")}>
                       {canManage ? (
                         <>
-                          <Link href={`/plans/${plan.id}`}>
+                          <Link href={`/plans/${plan.id}`} className="btn">
+                            <IconEdit size={14} />
                             {t("platform.plans.action.edit")}
                           </Link>
                           {plan.is_archived ? null : (
@@ -453,24 +478,27 @@ export function PlansView(): React.ReactElement {
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => void confirmArchive()}
-            disabled={archiving}
-          >
-            {archiving
-              ? t("platform.common.saving")
-              : t("platform.common.action.confirm")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setArchiveTarget(null);
-              setArchiveReason("");
-            }}
-          >
-            {t("platform.common.action.cancel")}
-          </button>
+          <div className="reorder dialog-footer">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void confirmArchive()}
+              disabled={archiving}
+            >
+              {archiving
+                ? t("platform.common.saving")
+                : t("platform.common.action.confirm")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setArchiveTarget(null);
+                setArchiveReason("");
+              }}
+            >
+              {t("platform.common.action.cancel")}
+            </button>
+          </div>
         </div>
       ) : null}
     </section>

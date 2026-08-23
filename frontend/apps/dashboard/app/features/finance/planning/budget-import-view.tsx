@@ -339,15 +339,10 @@ export function BudgetImportView({ projectId }: BudgetImportViewProps) {
                   </button>
                   <button
                     type="button"
-                    className="bhf-focusable"
+                    className="bh-btn"
+                    data-variant="primary"
                     disabled={!canCommit || runImport.loading}
                     onClick={commit}
-                    style={{
-                      background: canCommit ? financeColors.accent : undefined,
-                      borderColor: canCommit ? financeColors.accent : undefined,
-                      color: canCommit ? "#fff" : undefined,
-                      fontWeight: 600,
-                    }}
                   >
                     {t("finance.budgets.importCommit")}
                   </button>

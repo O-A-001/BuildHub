@@ -118,7 +118,7 @@ function ItemsPanel({ estimate }: { estimate: Estimate }) {
   return (
     <section className="stack" style={{ ...panelStyle, gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.estimates.sectionsAndItems")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.estimates.sectionsAndItems")}</h2>
         <span className="muted" style={{ fontSize: 12 }}>
           {t("finance.estimateSections.noOwnTotal")}
         </span>
@@ -196,7 +196,7 @@ function ComparePanel({ estimate, kind }: { estimate: Estimate; kind: EstimateKi
 
   return (
     <section className="stack" style={{ ...panelStyle, gap: 10 }}>
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.estimates.compareTitle")}</h2>
+      <h2 style={{ margin: 0 }}>{t("finance.estimates.compareTitle")}</h2>
       <p className="muted" style={{ margin: 0 }}>
         {t("finance.estimates.compareHint")}
       </p>

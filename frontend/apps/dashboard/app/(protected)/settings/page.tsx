@@ -17,13 +17,28 @@
 // корти «Аъзоён»-ро медид ва ба 403 мезад.
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useAuth } from "@buildhub/auth";
+import {
+  IconChecklist,
+  IconChevronRight,
+  IconMembers,
+  IconNotifications,
+  IconPayment,
+  IconSettings,
+  IconWebsite,
+  Panel,
+  bhColors,
+  bhFont,
+  type BhIconProps,
+} from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   SAAS_NAV_GROUPS,
   canSeeSaasNavItem,
   hasAnySaasPermission,
   visibleSaasNavItems,
+  type SaasNavGroup,
   type SaasNavItem,
 } from "../../features/saas/navigation";
 import {
@@ -82,6 +97,13 @@ const WEBSITE_LINKS: readonly { href: string; labelKey: string }[] = [
   { href: "/settings/website/homepage", labelKey: "landingCms.title" },
 ];
 
+/** Аломати ҳар гурӯҳи реестр — танҳо ороиш, маъно аз сарлавҳаи матнӣ меояд. */
+const GROUP_ICONS: Readonly<Record<SaasNavGroup, (props: BhIconProps) => JSX.Element>> = {
+  company: IconSettings,
+  billing: IconPayment,
+  access: IconMembers,
+};
+
 export default function SettingsHomePage() {
   const { hasPermission } = useAuth();
   const { hasFeature } = useEntitlements();
@@ -119,26 +141,25 @@ export default function SettingsHomePage() {
   );
 
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="stack" style={{ gap: 20 }}>
       <SaasPageHeader
         title={t("saas.company.settingsTitle")}
         subtitle={t("saas.company.settingsSubtitle")}
       />
 
-      {SAAS_NAV_GROUPS.map((group) => {
-        const items = visible.filter((item) => item.group === group.group);
-        if (items.length === 0) return null;
-        return (
-          <section key={group.group} className="stack" style={{ gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 15 }}>{t(group.labelKey)}</h2>
-            <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+      <div className="bhsa-settings-grid">
+        {SAAS_NAV_GROUPS.map((group) => {
+          const items = visible.filter((item) => item.group === group.group);
+          if (items.length === 0) return null;
+          const Icon = GROUP_ICONS[group.group];
+          return (
+            <SettingsGroup key={group.group} title={t(group.labelKey)} icon={<Icon size={18} />}>
               {items.map((item) => (
                 <SectionCard key={item.href} item={item} />
               ))}
-            </div>
-          </section>
-        );
-      })}
+            </SettingsGroup>
+          );
+        })}
 
       {/*
         *** ТАНЗИМОТИ ОГОҲИНОМА (Phase 14) ***
@@ -151,90 +172,108 @@ export default function SettingsHomePage() {
         Гейт ҳамон савол аст, ки худи саҳифа медиҳад (`NotificationGuard`) — ду
         ҷавоби гуногун наметавонанд бошанд.
       */}
-      {showNotificationSettings(hasPermission) ? (
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("notifications.common.moduleName")}</h2>
-          <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
-            <Link
-              data-nav={notificationRoutes.settings}
+        {showNotificationSettings(hasPermission) ? (
+          <SettingsGroup
+            title={t("notifications.common.moduleName")}
+            icon={<IconNotifications size={18} />}
+          >
+            <NavRow
               href={notificationRoutes.settings}
-              style={{
-                display: "block",
-                minWidth: 220,
-                flex: "1 1 220px",
-                border: "1px solid #e5e7eb",
-                borderRadius: 10,
-                padding: 12,
-              }}
-            >
-              <span className="stack" style={{ gap: 4 }}>
-                <strong>{t("notifications.nav.settings")}</strong>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  {notificationRoutes.settings}
-                </span>
-              </span>
-            </Link>
-          </div>
-        </section>
-      ) : null}
+              label={t("notifications.nav.settings")}
+              path={notificationRoutes.settings}
+            />
+          </SettingsGroup>
+        ) : null}
 
-      {canSeeHandoverPolicy ? (
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{ct("customers.common.moduleName")}</h2>
-          <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
-            <Link
-              data-nav={customersRoutes.handoverPolicy}
+        {canSeeHandoverPolicy ? (
+          <SettingsGroup title={ct("customers.common.moduleName")} icon={<IconChecklist size={18} />}>
+            <NavRow
               href={customersRoutes.handoverPolicy}
-              style={{
-                display: "block",
-                minWidth: 220,
-                flex: "1 1 220px",
-                border: "1px solid #e5e7eb",
-                borderRadius: 10,
-                padding: 12,
-              }}
-            >
-              <span className="stack" style={{ gap: 4 }}>
-                <strong>{ct("customers.handoverPolicy.title")}</strong>
-                <span className="muted" style={{ fontSize: 12 }}>
-                  {customersRoutes.handoverPolicy}
-                </span>
-              </span>
-            </Link>
-          </div>
-        </section>
-      ) : null}
+              label={ct("customers.handoverPolicy.title")}
+              path={customersRoutes.handoverPolicy}
+            />
+          </SettingsGroup>
+        ) : null}
 
-      {canSeeWebsite ? (
-        <section className="stack" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>{t("websiteSettings.title")}</h2>
-          <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "stretch" }}>
+        {canSeeWebsite ? (
+          <SettingsGroup title={t("websiteSettings.title")} icon={<IconWebsite size={18} />}>
             {WEBSITE_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                data-nav={link.href}
-                href={link.href}
-                style={{
-                  display: "block",
-                  minWidth: 220,
-                  flex: "1 1 220px",
-                  border: "1px solid #e5e7eb",
-                  borderRadius: 10,
-                  padding: 12,
-                }}
-              >
-                <span className="stack" style={{ gap: 4 }}>
-                  <strong>{t(link.labelKey)}</strong>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {link.href}
-                  </span>
-                </span>
-              </Link>
+              <NavRow key={link.href} href={link.href} label={t(link.labelKey)} path={link.href} />
             ))}
-          </div>
-        </section>
-      ) : null}
+          </SettingsGroup>
+        ) : null}
+      </div>
     </div>
+  );
+}
+
+/**
+ * Як гурӯҳи танзимот — корт бо аломат ва рӯйхати истинодҳо.
+ *
+ * Аломат ороиш аст (`aria-hidden` дар худи икон); номи гурӯҳ ҳамеша матн аст.
+ */
+function SettingsGroup({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Panel as="section" padding="16px 18px" style={{ display: "grid", gap: 10, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <span className="bhsa-nav-mark">{icon}</span>
+        <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>{title}</h2>
+      </div>
+      <ul className="bhsa-nav-list">{children}</ul>
+    </Panel>
+  );
+}
+
+/** Сатри истинод: тамға + роҳ, тирча дар рост. `data-nav` қарордоди тест аст. */
+function NavRow({
+  href,
+  label,
+  path,
+  hint,
+  pending = false,
+}: {
+  href: string;
+  label: string;
+  path: string;
+  hint?: string;
+  pending?: boolean;
+}) {
+  const body = (
+    <>
+      <span style={{ display: "grid", gap: 2, minWidth: 0, flex: "1 1 auto" }}>
+        <strong style={{ fontSize: 14, fontWeight: 600, overflowWrap: "anywhere" }}>{label}</strong>
+        <span style={{ fontSize: 12, color: bhColors.textMuted, overflowWrap: "anywhere" }}>{path}</span>
+        {hint ? <span style={{ fontSize: 12, color: bhColors.textMuted }}>{hint}</span> : null}
+      </span>
+      <IconChevronRight size={16} />
+    </>
+  );
+
+  if (pending) {
+    // Ҳеҷ `Link` — вагарна клик ба 404-и Next мебурд.
+    return (
+      <li>
+        <span className="bhsa-nav-card" data-nav={href} data-pending="true" aria-disabled="true">
+          {body}
+        </span>
+      </li>
+    );
+  }
+
+  return (
+    <li>
+      <Link className="bhsa-nav-card" data-nav={href} data-pending="false" href={href}>
+        {body}
+      </Link>
+    </li>
   );
 }
 
@@ -245,44 +284,15 @@ function SectionCard({ item }: { item: SaasNavItem }) {
   // Гейт барои ҳар корт алоҳида — ниг. сарлавҳаи файл.
   if (!canSeeSaasNavItem(item, hasPermission)) return null;
 
-  const label = t(item.labelKey);
   const pending = PENDING_ROUTES.includes(item.href);
 
-  const body = (
-    <span className="stack" style={{ gap: 4 }}>
-      <strong>{label}</strong>
-      <span className="muted" style={{ fontSize: 12 }}>
-        {item.href}
-      </span>
-      {pending ? (
-        <span className="muted" style={{ fontSize: 12 }}>
-          {t("saas.billing.noInvoicesHint")}
-        </span>
-      ) : null}
-    </span>
-  );
-
-  const style = {
-    display: "block",
-    minWidth: 220,
-    flex: "1 1 220px",
-    border: "1px solid #e5e7eb",
-    borderRadius: 10,
-    padding: 12,
-  } as const;
-
-  if (pending) {
-    // Ҳеҷ `Link` — вагарна клик ба 404-и Next мебурд.
-    return (
-      <span data-nav={item.href} data-pending="true" aria-disabled="true" style={{ ...style, opacity: 0.6 }}>
-        {body}
-      </span>
-    );
-  }
-
   return (
-    <Link data-nav={item.href} data-pending="false" href={item.href} style={style}>
-      {body}
-    </Link>
+    <NavRow
+      href={item.href}
+      label={t(item.labelKey)}
+      path={item.href}
+      hint={pending ? t("saas.billing.noInvoicesHint") : undefined}
+      pending={pending}
+    />
   );
 }

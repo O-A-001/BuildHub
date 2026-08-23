@@ -36,7 +36,6 @@ import {
   CrmPageHeader,
   CrmPermissionGuard,
   CrmStatusBadge,
-  crmColors,
   isNotFoundError,
   useCrmError,
 } from "../../../../features/crm/shared";
@@ -224,21 +223,14 @@ export function ContactShell({
         />
 
         <nav aria-label={t("crm.contacts.tabsLabel")}>
-          <ul style={{ display: "flex", gap: 8, listStyle: "none", margin: 0, padding: 0, flexWrap: "wrap" }}>
+          {/* Tab-ҳо бо хати зерини норинҷӣ (`.crm-tabs` аз CSS-и муштарак) — на pill. */}
+          <ul className="crm-tabs" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {tabs.map((tab) => (
-              <li key={tab.key}>
+              <li key={tab.key} style={{ flex: "0 0 auto" }}>
                 <Link
                   href={tab.href}
-                  className="crm-focusable"
+                  className="crm-tab crm-focusable"
                   aria-current={tab.key === active ? "page" : undefined}
-                  style={{
-                    display: "inline-block",
-                    padding: "4px 10px",
-                    borderRadius: 999,
-                    border: `1px solid ${tab.key === active ? crmColors.accent : crmColors.border}`,
-                    color: tab.key === active ? crmColors.accent : crmColors.text,
-                    fontWeight: tab.key === active ? 600 : 400,
-                  }}
                 >
                   {tab.label}
                 </Link>

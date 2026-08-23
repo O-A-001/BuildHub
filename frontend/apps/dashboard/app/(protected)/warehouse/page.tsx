@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useCallback } from "react";
 import { useAuth } from "@buildhub/auth";
+import { IconExecutive } from "@buildhub/ui";
 import type { Paginated, StockMovement } from "@buildhub/types";
 import { useLocale } from "../../locale";
 import {
@@ -16,13 +17,14 @@ import {
   WarehouseEmptyState,
   WarehouseErrorState,
   WarehouseGuard,
+  WarehouseKpi,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   useWarehouseError,
   useWarehouseQuery,
-  warehouseColors,
   type WarehouseColumn,
 } from "../../features/warehouse/shared";
 import { useWarehouseSummary } from "../../features/warehouse/hooks";
@@ -59,29 +61,6 @@ function SectionError({ error, onRetry }: { error: unknown; onRetry: () => void 
       requestId={errors.requestId(error)}
       onRetry={onRetry}
     />
-  );
-}
-
-/** Плиткаи як рақам: нишона ҳамеша матн дорад. */
-function SummaryTile({ label, value, href }: { label: string; value: number; href: string }) {
-  return (
-    <Link
-      href={href}
-      className="bhw-focusable"
-      style={{
-        display: "grid",
-        gap: 4,
-        padding: 16,
-        border: `1px solid ${warehouseColors.border}`,
-        borderRadius: 12,
-        background: warehouseColors.surface,
-        textDecoration: "none",
-        color: warehouseColors.text,
-      }}
-    >
-      <span style={{ fontSize: 26, fontWeight: 700 }}>{value}</span>
-      <span style={{ fontSize: 13, color: warehouseColors.textMuted }}>{label}</span>
-    </Link>
   );
 }
 
@@ -141,7 +120,12 @@ function OverviewContent() {
         subtitle={t("warehouse.common.moduleSubtitle")}
         breadcrumbs={[{ label: t("warehouse.common.moduleTitle") }]}
         actions={
-          <Link href={warehouseRoutes.analytics} className="bhw-focusable">
+          <Link
+            href={warehouseRoutes.analytics}
+            className="bh-btn bhw-focusable"
+            data-variant="secondary"
+          >
+            <IconExecutive size={16} />
             {t("warehouse.common.analyticsTitle")}
           </Link>
         }
@@ -152,49 +136,43 @@ function OverviewContent() {
       ) : summary.loading || summary.data === null ? (
         <WarehouseLoadingState rows={2} />
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gap: 12,
-            gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-          }}
-        >
-          <SummaryTile
+        <div className="bhw-kpi-grid">
+          <WarehouseKpi
             label={t("warehouse.catalog.materialsTitle")}
             value={summary.data.materials}
             href={warehouseRoutes.materials}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.stock.warehousesTitle")}
             value={summary.data.warehouses}
             href={warehouseRoutes.warehouses}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.stock.itemsTitle")}
             value={summary.data.stockItems}
             href={warehouseRoutes.stock}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.stock.movementsTitle")}
             value={summary.data.movements}
             href={warehouseRoutes.movements}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.receiving.title")}
             value={summary.data.receipts}
             href={warehouseRoutes.receipts}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.issues.title")}
             value={summary.data.issues}
             href={warehouseRoutes.issues}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.stock.countsTitle")}
             value={summary.data.stockCounts}
             href={warehouseRoutes.stockCounts}
           />
-          <SummaryTile
+          <WarehouseKpi
             label={t("warehouse.wastes.title")}
             value={summary.data.wastes}
             href={warehouseRoutes.waste}
@@ -202,8 +180,7 @@ function OverviewContent() {
         </div>
       )}
 
-      <section aria-label={t("warehouse.common.recentMovements")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.recentMovements")}</h2>
+      <WarehouseSection title={t("warehouse.common.recentMovements")} aria-label={t("warehouse.common.recentMovements")}>
         {recent.error !== null && recent.error !== undefined ? (
           <SectionError error={recent.error} onRetry={recent.reload} />
         ) : !recent.loading && (recent.data?.results.length ?? 0) === 0 ? (
@@ -217,7 +194,7 @@ function OverviewContent() {
             loading={recent.loading}
           />
         )}
-      </section>
+      </WarehouseSection>
     </div>
   );
 }

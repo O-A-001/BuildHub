@@ -18,6 +18,7 @@
 
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
+import { IconAdd, IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import {
   CONSTRUCTION_DOCUMENT_CONFIDENTIALITIES,
   CONSTRUCTION_DOCUMENT_DISCIPLINES,
@@ -34,6 +35,7 @@ import {
   checkboxStyle,
   controlStyle,
   useConstructionError,
+  constructionColors,
 } from "../../../features/construction/shared";
 import {
   CodeSelect,
@@ -173,7 +175,8 @@ export default function ConstructionDocumentsPage() {
         subtitle={t("construction.documents.subtitle")}
         actions={
           canManage ? (
-            <Link href={docsRoutes.documentNew} className="bhc-focusable">
+            <Link href={docsRoutes.documentNew} className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
               {dt("construction.documents.action.newDocument")}
             </Link>
           ) : null
@@ -289,23 +292,29 @@ export default function ConstructionDocumentsPage() {
       >
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={list.page <= 1 || list.loading}
           onClick={() => list.setPage(list.page - 1)}
         >
+          <IconChevronLeft size={14} />
           {t("construction.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }}>
+        <span style={{ fontSize: 12, color: constructionColors.textMuted, fontVariantNumeric: "tabular-nums" }}>
           {t("construction.common.page")} {list.page} {t("construction.common.of")}{" "}
           {list.pageCount} · {t("construction.common.total")}: {list.count}
         </span>
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
+          data-size="sm"
           disabled={list.page >= list.pageCount || list.loading}
           onClick={() => list.setPage(list.page + 1)}
         >
           {t("construction.common.next")}
+          <IconChevronRight size={14} />
         </button>
       </nav>
     </div>

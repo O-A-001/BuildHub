@@ -35,6 +35,7 @@ import {
   type StaffPropertyHandover,
   type UUID,
 } from "@buildhub/types";
+import { IconInfo, IconSuccess, IconWarning } from "@buildhub/ui";
 import {
   CHECKLIST_RESULT_TONES,
   CUSTOMERS_NAMESPACES,
@@ -47,6 +48,7 @@ import {
   CustomersField,
   CustomersPanel,
   CustomersStatusBadge,
+  customersColors,
   CustomersTable,
   CustomersVersionConflictDialog,
   HANDOVER_STATUS_TONES,
@@ -193,7 +195,8 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
       render: (row) => (
         <button
           type="button"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="secondary"
           aria-pressed={selected?.id === row.id}
           onClick={() => setSelected(row)}
         >
@@ -270,14 +273,16 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
                 <>
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
                     onClick={() => setDialog("schedule")}
                   >
                     {ct("customers.handover.schedule")}
                   </button>
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
                     onClick={() => {
                       setToStatus(selected.status);
                       setDialog("transition");
@@ -287,7 +292,8 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
                   </button>
                   <button
                     type="button"
-                    className="bhc-focusable"
+                    className="bh-btn"
+                    data-variant="secondary"
                     onClick={() => setDialog("accept")}
                   >
                     {ct("customers.handover.accept")}
@@ -308,6 +314,12 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
               </p>
             ) : (
               <div className="stack" style={{ gap: 8 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  {readiness.data.ready ? (
+                    <IconSuccess size={18} style={{ color: customersColors.positive }} />
+                  ) : (
+                    <IconWarning size={18} style={{ color: customersColors.warning }} />
+                  )}
                 <CustomersStatusBadge
                   label={ct(
                     readiness.data.ready
@@ -316,12 +328,16 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
                   )}
                   tone={readiness.data.ready ? "success" : "warning"}
                 />
+                </span>
 
                 {readiness.data.blockers.length === 0 ? null : (
-                  <ul style={{ margin: 0, paddingLeft: 20 }}>
+                  <ul className="bhcu-checklist">
                     {readiness.data.blockers.map((blocker) => (
-                      <li key={blocker.code}>
-                        {`${ct(`${CUSTOMERS_NAMESPACES.handoverBlocker}.${blocker.code}`)} — ${blocker.message}`}
+                      <li key={blocker.code} data-tone="danger">
+                        <IconWarning size={16} />
+                        <span>
+                          {`${ct(`${CUSTOMERS_NAMESPACES.handoverBlocker}.${blocker.code}`)} — ${blocker.message}`}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -332,9 +348,12 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
                     <span style={{ fontSize: 12, fontWeight: 600 }}>
                       {ct("customers.handover.warnings")}
                     </span>
-                    <ul style={{ margin: 0, paddingLeft: 20 }}>
+                    <ul className="bhcu-checklist">
                       {readiness.data.warnings.map((warning) => (
-                        <li key={warning.code}>{warning.message}</li>
+                        <li key={warning.code} data-tone="warning">
+                          <IconInfo size={16} />
+                          <span>{warning.message}</span>
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -371,7 +390,8 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
               canManage && !hasChecklist(checklist.data) ? (
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="primary"
                   onClick={() => void createChecklist.mutate()}
                   disabled={createChecklist.loading}
                 >
@@ -413,7 +433,8 @@ export function CustomerHandoverTab({ customerId }: CustomerHandoverTabProps) {
                     ) : null}
                     <button
                       type="button"
-                      className="bhc-focusable"
+                      className="bh-btn"
+                      data-variant="secondary"
                       onClick={() => {
                         setItemId(item.id);
                         setResult(item.result === "pending" ? "ok" : item.result);

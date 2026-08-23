@@ -8,9 +8,10 @@
 // худро мегирад: рӯйхати ҳисобномаҳо аз телефон низ кушода мешавад.
 
 import type { CSSProperties, ReactNode } from "react";
+import { useBhUiStyles } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { SaasSkeleton } from "./primitives";
-import { saasColors } from "./styles";
+import { saasColors, useSaasSharedStyles } from "./styles";
 
 export interface SaasColumn<TRow> {
   key: string;
@@ -37,22 +38,6 @@ export interface SaasTableProps<TRow> {
   style?: CSSProperties;
 }
 
-const cellStyle: CSSProperties = {
-  padding: "10px 12px",
-  borderBottom: `1px solid ${saasColors.border}`,
-  fontSize: 14,
-};
-
-const headStyle: CSSProperties = {
-  ...cellStyle,
-  fontSize: 12,
-  fontWeight: 700,
-  color: saasColors.textMuted,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  borderBottom: `1px solid ${saasColors.borderStrong}`,
-};
-
 export function SaasTable<TRow>({
   columns,
   rows,
@@ -65,6 +50,8 @@ export function SaasTable<TRow>({
   style,
 }: SaasTableProps<TRow>) {
   const { t } = useLocale();
+  // Ҳамаи ранг/ҳошия/сарлавҳаи uppercase аз `moduleCss("bhsa")` меояд.
+  useSaasSharedStyles();
 
   return (
     <div className="bhsa-table-wrap" style={style}>
@@ -84,11 +71,8 @@ export function SaasTable<TRow>({
               <th
                 key={column.key}
                 scope="col"
-                style={{
-                  ...headStyle,
-                  textAlign: column.numeric === true ? "right" : "left",
-                  width: column.width,
-                }}
+                style={{ width: column.width }}
+                data-numeric={column.numeric === true ? "1" : undefined}
                 data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
               >
                 {column.header}
@@ -103,7 +87,7 @@ export function SaasTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={cellStyle}
+                      data-numeric={column.numeric === true ? "1" : undefined}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhsa-cell-label" aria-hidden="true">
@@ -126,7 +110,7 @@ export function SaasTable<TRow>({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      style={{ ...cellStyle, textAlign: column.numeric === true ? "right" : "left" }}
+                      data-numeric={column.numeric === true ? "1" : undefined}
                       data-hide-mobile={column.hideOnMobile === true ? "1" : undefined}
                     >
                       <span className="bhsa-cell-label" aria-hidden="true">
@@ -141,7 +125,7 @@ export function SaasTable<TRow>({
         {footer ? <tfoot>{footer}</tfoot> : null}
       </table>
       {loading && rows.length > 0 ? (
-        <p role="status" style={{ margin: "8px 0 0", fontSize: 12, color: saasColors.textMuted }}>
+        <p role="status" style={{ margin: 0, padding: "8px 12px", fontSize: 12, color: saasColors.textMuted }}>
           {t("saas.common.loading")}
         </p>
       ) : null}
@@ -168,19 +152,11 @@ export function SaasPagination({
   disabled = false,
 }: SaasPaginationProps) {
   const { t } = useLocale();
+  useBhUiStyles();
   if (count === 0) return null;
 
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, count);
-
-  const buttonStyle: CSSProperties = {
-    padding: "6px 14px",
-    borderRadius: 8,
-    border: `1px solid ${saasColors.borderStrong}`,
-    background: saasColors.surface,
-    cursor: "pointer",
-    fontSize: 14,
-  };
 
   return (
     <nav
@@ -191,29 +167,31 @@ export function SaasPagination({
         gap: 12,
         alignItems: "center",
         justifyContent: "space-between",
-        marginTop: 12,
+        marginTop: 4,
       }}
     >
-      <p style={{ margin: 0, fontSize: 13, color: saasColors.textMuted }}>
+      <p style={{ margin: 0, fontSize: 12, color: saasColors.textMuted }}>
         {`${t("saas.common.showing")}: ${from}–${to} ${t("saas.common.of")} ${count}`}
       </p>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <button
           type="button"
-          className="bhsa-focusable"
-          style={buttonStyle}
+          className="bh-btn bhsa-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page <= 1}
           onClick={() => onPage(page - 1)}
         >
           {t("saas.common.previous")}
         </button>
-        <span style={{ fontSize: 13 }} aria-live="polite">
+        <span style={{ fontSize: 12, color: saasColors.textMuted }} aria-live="polite">
           {`${page} ${t("saas.common.of")} ${pageCount}`}
         </span>
         <button
           type="button"
-          className="bhsa-focusable"
-          style={buttonStyle}
+          className="bh-btn bhsa-focusable"
+          data-variant="secondary"
+          data-size="sm"
           disabled={disabled || page >= pageCount}
           onClick={() => onPage(page + 1)}
         >

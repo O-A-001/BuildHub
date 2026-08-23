@@ -22,6 +22,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { CustomerReceipt } from "@buildhub/types";
+import { IconBack, IconPrint } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../../auth";
 import {
   dateOrNone,
@@ -66,7 +67,8 @@ export default function ReceiptPage() {
         <p className="error" role="alert">
           {t(errorKey)}
         </p>
-        <Link className="row-link" href="/payments">
+        <Link className="row-link row-link--back" href="/payments">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </section>
@@ -75,7 +77,7 @@ export default function ReceiptPage() {
 
   if (receipt === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );
@@ -160,9 +162,11 @@ export default function ReceiptPage() {
             window.print();
           }}
         >
+          <IconPrint size={18} />
           {t("customerPortal.receipts.print")}
         </button>
-        <Link className="row-link" href="/payments">
+        <Link className="row-link row-link--back" href="/payments">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </div>

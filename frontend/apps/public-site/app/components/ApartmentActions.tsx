@@ -33,6 +33,7 @@ import Link from "next/link";
 import { CompareButton } from "../features/compare";
 import { FavoriteButton } from "../features/favorites";
 import { mortgageHref } from "../features/mortgage";
+import { IconCalculator } from "./icons";
 import { useTenant } from "./TenantProvider";
 
 // Услуби тугмаҳо дар феатураҳои худашон зиндагӣ мекунад; саҳифаҳои каталог ва
@@ -124,7 +125,7 @@ export function ApartmentActions({
           data-analytics-event="apartment_mortgage_click"
         >
           <span aria-hidden="true" className="pub-apartment-mortgage-glyph">
-            ∑
+            <IconCalculator size={16} />
           </span>
           <span>{t("public.navigation.mortgageCalc")}</span>
         </Link>

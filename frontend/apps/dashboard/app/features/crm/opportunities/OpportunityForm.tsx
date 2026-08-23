@@ -492,7 +492,7 @@ export function OpportunityForm({
         </fieldset>
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="submit" className="primary crm-focusable" disabled={pending}>
+          <button type="submit" className="bh-btn crm-focusable" data-variant="primary" disabled={pending}>
             {pending ? t("crm.common.saving") : submitLabel}
           </button>
           <button

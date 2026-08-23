@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import type { CrmActivityListItem } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CrmDataTable,
@@ -261,7 +262,8 @@ function ActivitiesPage() {
         subtitle={t("crm.activities.subtitle")}
         actions={
           <CrmPermissionGuard permission="crm_activity.create" fallback={null}>
-            <button type="button" className="crm-focusable" onClick={() => setCreateOpen(true)}>
+            <button type="button" className="bh-btn crm-focusable" data-variant="primary" onClick={() => setCreateOpen(true)}>
+              <IconAdd size={16} />
               {t("crm.activities.action.create")}
             </button>
           </CrmPermissionGuard>

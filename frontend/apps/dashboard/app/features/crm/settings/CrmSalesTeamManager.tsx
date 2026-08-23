@@ -332,7 +332,7 @@ export function CrmSalesTeamManager() {
         />
 
         {saved ? (
-          <p role="status" aria-live="polite" style={{ margin: 0, color: crmColors.accent }}>
+          <p role="status" aria-live="polite" style={{ margin: 0, color: crmColors.positive, fontWeight: 600 }}>
             {t("crm.settings.saved")}
           </p>
         ) : null}

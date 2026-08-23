@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { DailySiteReportListItem } from "@buildhub/types";
+import { IconAdd, IconChevronLeft, IconChevronRight } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   ConstructionEmptyState,
@@ -84,13 +85,10 @@ export function DailyReportListView({ api: injected, today = todayIso() }: Daily
         titleId="construction-daily-title"
         actions={
           canManage ? (
-            <Link
-              href={dailyReportRoutes.create}
-              className="bhc-focusable"
-              // Тугмаи асосии саҳифа — дар телефон он бояд бо ангушт ба осонӣ
-              // пахш шавад (ҳадди ақал 44px).
-              style={{ minHeight: 44, display: "inline-flex", alignItems: "center", padding: "0 14px" }}
-            >
+            // Тугмаи асосии саҳифа — дар телефон он бояд бо ангушт ба осонӣ
+            // пахш шавад (`data-size="lg"` = 44px дар ҳар экран).
+            <Link href={dailyReportRoutes.create} className="bh-btn" data-variant="primary" data-size="lg">
+              <IconAdd size={16} />
               {t("construction.dailyReports.createTitle")}
             </Link>
           ) : null
@@ -213,24 +211,26 @@ export function DailyReportListView({ api: injected, today = todayIso() }: Daily
         >
           <button
             type="button"
-            className="bhc-focusable"
-            style={{ minHeight: 44 }}
+            className="bh-btn"
+            data-variant="secondary"
             disabled={list.page <= 1}
             onClick={() => list.setPage(list.page - 1)}
           >
+            <IconChevronLeft size={14} />
             {t("construction.common.previous")}
           </button>
-          <span style={{ fontSize: 13 }}>
+          <span style={{ fontSize: 12, color: constructionColors.textMuted, fontVariantNumeric: "tabular-nums" }}>
             {list.page} / {list.pageCount}
           </span>
           <button
             type="button"
-            className="bhc-focusable"
-            style={{ minHeight: 44 }}
+            className="bh-btn"
+            data-variant="secondary"
             disabled={list.page >= list.pageCount}
             onClick={() => list.setPage(list.page + 1)}
           >
             {t("construction.common.next")}
+            <IconChevronRight size={14} />
           </button>
         </nav>
       ) : null}
@@ -277,7 +277,8 @@ function ReportCards({
         hint={hasFilters ? undefined : t("construction.dailyReports.emptyHint")}
         action={
           canCreate && !hasFilters ? (
-            <Link href={dailyReportRoutes.create} className="bhc-focusable">
+            <Link href={dailyReportRoutes.create} className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
               {t("construction.dailyReports.createTitle")}
             </Link>
           ) : null
@@ -305,7 +306,7 @@ function ReportCards({
             <Link
               href={dailyReportRoutes.detail(row.id)}
               className="bhc-focusable"
-              style={{ fontWeight: 700, fontSize: 15 }}
+              style={{ fontWeight: 600, fontSize: 15, color: constructionColors.text }}
             >
               <time dateTime={row.report_date}>{row.report_date}</time>
               {row.report_date === today ? (
@@ -352,5 +353,8 @@ function ReportCards({
 const termStyle = {
   margin: 0,
   fontSize: 11,
+  fontWeight: 600,
+  letterSpacing: "0.04em",
+  textTransform: "uppercase",
   color: constructionColors.textMuted,
 } as const;

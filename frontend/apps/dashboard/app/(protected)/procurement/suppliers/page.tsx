@@ -4,6 +4,7 @@
 // Ҳолатҳо: скелет, холӣ, «натиҷа нест», хато (request_id + такрор), дастрасӣ.
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import {
   SUPPLIER_RISK_STATUSES,
@@ -25,7 +26,6 @@ import {
   ProcurementTable,
   controlStyle,
   decimalText,
-  procurementColors,
   procurementRoutes,
   useProcurementError,
   useSupplierList,
@@ -104,16 +104,10 @@ function SuppliersContent() {
           canCreate ? (
             <Link
               href={procurementRoutes.supplierNew}
-              className="bhp-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhp-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("procurement.suppliers.createTitle")}
             </Link>
           ) : null

@@ -293,7 +293,7 @@ function TrendPanel({ trend }: { trend: ExecutiveTrend }) {
   return (
     <section className="stack" style={{ gap: 12 }} data-trend={trend.metric}>
       <div className="row" style={{ gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{metricLabel(t, trend.name_key)}</h2>
+        <h2 style={{ margin: 0 }}>{metricLabel(t, trend.name_key)}</h2>
 
         {/* §136 — манбаи рақам МАТН аст, на ранг. */}
         <span

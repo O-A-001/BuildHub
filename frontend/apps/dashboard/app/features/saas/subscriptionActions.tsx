@@ -35,6 +35,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { Subscription } from "@buildhub/types";
+import { Button, Panel, bhFont } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   SAAS_PERMISSIONS,
@@ -115,8 +116,10 @@ export function SubscriptionActions({ subscription, onChanged }: SubscriptionAct
   const suspended = subscription.status === "suspended";
 
   return (
-    <section className="stack" style={{ gap: 8 }} data-testid="subscription-lifecycle">
-      <h2 style={{ margin: 0, fontSize: 15 }}>{t("saas.subscription.lifecycle")}</h2>
+    <Panel as="section" style={{ display: "grid", gap: 10 }} data-testid="subscription-lifecycle">
+      <h2 style={{ margin: 0, fontSize: bhFont.size.cardTitle, fontWeight: 600 }}>
+        {t("saas.subscription.lifecycle")}
+      </h2>
 
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {resumable ? t("saas.subscription.resumeHint") : t("saas.subscription.cancelHint")}
@@ -124,24 +127,23 @@ export function SubscriptionActions({ subscription, onChanged }: SubscriptionAct
 
       <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {resumable ? (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             data-testid="subscription-reactivate"
             onClick={onResume}
             disabled={!canChange || resume.loading}
-            style={{ fontWeight: 600 }}
           >
             {t("saas.subscription.resume")}
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             data-testid="subscription-cancel"
             onClick={openDialog}
             disabled={!canChange}
           >
             {t("saas.subscription.cancel")}
-          </button>
+          </Button>
         )}
 
         {/*
@@ -149,7 +151,9 @@ export function SubscriptionActions({ subscription, onChanged }: SubscriptionAct
           файл) — ягона роҳи воқеӣ пардохти ҳисобнома аст.
         */}
         {suspended ? (
-          <Link href={saasRoutes.invoices}>{t("saas.billing.invoices")}</Link>
+          <Link className="bh-btn" data-variant="primary" href={saasRoutes.invoices}>
+            {t("saas.billing.invoices")}
+          </Link>
         ) : null}
       </div>
 
@@ -221,6 +225,6 @@ export function SubscriptionActions({ subscription, onChanged }: SubscriptionAct
           </span>
         </label>
       </SaasConfirmDialog>
-    </section>
+    </Panel>
   );
 }

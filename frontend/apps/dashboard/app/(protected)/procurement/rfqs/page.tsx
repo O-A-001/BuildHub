@@ -3,6 +3,7 @@
 // Рӯйхати RFQ (дархостҳои нархнома).
 
 import Link from "next/link";
+import { IconAdd } from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import { RFQ_STATUSES, type Rfq } from "@buildhub/types/src/procurement";
 import { useLocale } from "../../../locale";
@@ -20,7 +21,6 @@ import {
   ProcurementTable,
   controlStyle,
   dateText,
-  procurementColors,
   procurementRoutes,
   shortId,
   useProcurementError,
@@ -92,16 +92,10 @@ function RfqsContent() {
           canCreate ? (
             <Link
               href={procurementRoutes.rfqNew}
-              className="bhp-focusable"
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                background: procurementColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className="bh-btn bhp-focusable"
+              data-variant="primary"
             >
+              <IconAdd size={16} />
               {t("procurement.rfq.createTitle")}
             </Link>
           ) : null

@@ -20,6 +20,15 @@ const tg: Dict = {
   // --- саҳифабандӣ ---
   "pagination.label": "Саҳифабандӣ",
   "pagination.pageSize": "Дар саҳифа",
+  "nav.breadcrumb": "Пайроҳа",
+  "form.general": "Маълумоти асосӣ",
+  "form.location": "Ҷойгиршавӣ",
+  "form.schedule": "Мӯҳлатҳо",
+  "form.metrics": "Масоҳат ва нарх",
+  "form.structure": "Сохтор",
+  "form.additional": "Маълумоти иловагӣ",
+  "common.overview": "Шарҳи умумӣ",
+  "common.quickLinks": "Бахшҳо",
 
   // --- филтрҳо ва амалҳои умумӣ ---
   "filter.includeArchived": "Бо бойгонӣ",
@@ -91,6 +100,15 @@ const tg: Dict = {
 const ru: Dict = {
   "pagination.label": "Постраничная навигация",
   "pagination.pageSize": "На странице",
+  "nav.breadcrumb": "Навигационная цепочка",
+  "form.general": "Основные данные",
+  "form.location": "Расположение",
+  "form.schedule": "Сроки",
+  "form.metrics": "Площадь и цена",
+  "form.structure": "Конструкция",
+  "form.additional": "Дополнительно",
+  "common.overview": "Обзор",
+  "common.quickLinks": "Разделы",
 
   "filter.includeArchived": "Включая архив",
   "common.sort": "Сортировка",
@@ -155,6 +173,15 @@ const ru: Dict = {
 const en: Dict = {
   "pagination.label": "Pagination",
   "pagination.pageSize": "Per page",
+  "nav.breadcrumb": "Breadcrumb",
+  "form.general": "General",
+  "form.location": "Location",
+  "form.schedule": "Schedule",
+  "form.metrics": "Area and price",
+  "form.structure": "Structure",
+  "form.additional": "Additional",
+  "common.overview": "Overview",
+  "common.quickLinks": "Sections",
 
   "filter.includeArchived": "Include archived",
   "common.sort": "Sort",

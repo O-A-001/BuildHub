@@ -36,12 +36,26 @@ import {
   UNIT_STATUSES,
   VIEW_TYPES,
 } from "@buildhub/types";
+import {
+  Button,
+  IconAdd,
+  IconDown,
+  IconFilter,
+  IconGrid,
+  IconRefresh,
+  IconUp,
+  IconUpload,
+  bhColors,
+  bhRadius,
+} from "@buildhub/ui";
 import Pagination from "../../components/Pagination";
+import { useCoreSharedStyles, useInventoryStyles } from "../../components/coreStyles";
+import { PageHeader } from "../projects/_shared/state";
 import { useQueryState } from "../../components/unit/useQueryState";
 import { useApiError } from "../../components/unit/useApiError";
 import { useHierarchy } from "../../components/unit/useHierarchy";
 import { useUnitLocale } from "../../components/unit/unitI18n";
-import { LabeledField, StatusBadge } from "../../components/unit/ui";
+import { ErrorBanner, LabeledField, LoadingBlock, StatusBadge } from "../../components/unit/ui";
 import { saveSelection } from "../../components/unit/selection";
 // Панели амали оммавии каталог (Phase 4.5). Бе интихоб ё бе иҷозат `null`
 // render мекунад, бинобар ин рӯйхат бе он ҳамон тавре мемонад, ки буд.
@@ -167,6 +181,8 @@ function UnitsInner() {
   const { t, locale } = useUnitLocale();
   const { error, fail, setError } = useApiError();
   const [query, setQuery] = useQueryState<UnitsQuery>(DEFAULTS);
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [rows, setRows] = useState<UnitListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -336,28 +352,45 @@ function UnitsInner() {
 
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>{t("nav.units")}</h1>
-        <div className="row">
-          <Link href="/units/chessboard">{t("units.list.chessboard")}</Link>
-          {canImport && <Link href={importHref}>{t("units.list.import")}</Link>}
-          {canBulkCreate && <Link href="/units/bulk-create">{t("units.list.bulkCreate")}</Link>}
-          {canBulkUpdate && (
-            <Link href="/units/bulk-update" onClick={goBulkUpdate}>
-              {t("units.list.bulkUpdate")}
-            </Link>
-          )}
-          {canCreate && (
-            <Link href="/units/new">
-              <button type="button">{t("units.list.newUnit")}</button>
-            </Link>
-          )}
-        </div>
-      </div>
+      <PageHeader title={t("nav.units")}>
+        <Link href="/units/chessboard" className="bh-btn" data-variant="ghost">
+          <IconGrid size={16} />
+          {t("units.list.chessboard")}
+        </Link>
+        {canImport && (
+          <Link href={importHref} className="bh-btn" data-variant="secondary">
+            <IconUpload size={16} />
+            {t("units.list.import")}
+          </Link>
+        )}
+        {canBulkCreate && (
+          <Link href="/units/bulk-create" className="bh-btn" data-variant="secondary">
+            {t("units.list.bulkCreate")}
+          </Link>
+        )}
+        {canBulkUpdate && (
+          <Link
+            href="/units/bulk-update"
+            onClick={goBulkUpdate}
+            className="bh-btn"
+            data-variant="secondary"
+          >
+            {t("units.list.bulkUpdate")}
+          </Link>
+        )}
+        {canCreate && (
+          <Link href="/units/new">
+            <button type="button" className="bh-btn" data-variant="primary">
+              <IconAdd size={16} />
+              {t("units.list.newUnit")}
+            </button>
+          </Link>
+        )}
+      </PageHeader>
 
-      {error && <div role="alert" className="error">{error}</div>}
+      <ErrorBanner message={error} />
 
-      <div className="row" style={{ alignItems: "flex-start" }}>
+      <div className="bhinv-filter-grid" style={FILTER_PANEL}>
         <LabeledField label={t("common.search")} htmlFor="bh-search">
           <input
             id="bh-search"
@@ -515,12 +548,15 @@ function UnitsInner() {
         </LabeledField>
       </div>
 
-      <details data-hydrated={hydrated ? "true" : "false"}>
-        <summary className="muted">{t("units.list.moreFilters")}</summary>
-        <p className="muted" style={{ fontSize: 12 }}>
+      <details data-hydrated={hydrated ? "true" : "false"} style={DETAILS}>
+        <summary style={SUMMARY}>
+          <IconFilter size={16} />
+          {t("units.list.moreFilters")}
+        </summary>
+        <p className="muted" style={{ fontSize: 12, margin: "10px 0" }}>
           {t("units.list.moreFiltersHint")}
         </p>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-filter-grid">
           <LabeledField label={t("field.bedrooms")} htmlFor="bh-bedrooms">
             <input
               id="bh-bedrooms"
@@ -662,12 +698,15 @@ function UnitsInner() {
         </div>
       </details>
 
-      <details>
-        <summary className="muted">{t("units.list.localFilters")}</summary>
-        <p className="muted" style={{ fontSize: 12 }}>
+      <details style={DETAILS}>
+        <summary style={SUMMARY}>
+          <IconFilter size={16} />
+          {t("units.list.localFilters")}
+        </summary>
+        <p className="muted" style={{ fontSize: 12, margin: "10px 0" }}>
           {t("units.list.localFiltersHint")}
         </p>
-        <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="bhinv-filter-grid">
           <LabeledField label={t("units.list.feature")} htmlFor="bh-feature">
             <select
               id="bh-feature"
@@ -697,22 +736,22 @@ function UnitsInner() {
         </div>
       </details>
 
-      <div className="row">
-        <button type="button" onClick={clearFilters}>
+      <div className="row" style={{ gap: 8 }}>
+        <Button variant="secondary" onClick={clearFilters}>
           {t("common.clear")}
-        </button>
-        <button type="button" onClick={load} disabled={loading}>
+        </Button>
+        <Button variant="ghost" icon={<IconRefresh size={16} />} onClick={load} disabled={loading}>
           {t("common.refresh")}
-        </button>
-        <span className="muted">{t("units.list.sortHint")}</span>
+        </Button>
+        <span className="muted" style={{ fontSize: 12 }}>{t("units.list.sortHint")}</span>
         {selected.length > 0 && (
           <>
             <span className="muted">
               {t("units.list.selected")}: {selected.length}
             </span>
-            <button type="button" onClick={() => setSelected([])}>
+            <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
               {t("units.list.clearSelection")}
-            </button>
+            </Button>
           </>
         )}
         {query.feature && hidden > 0 && (
@@ -725,7 +764,7 @@ function UnitsInner() {
       <UnitPublicBulkPanel unitIds={selected} onCompleted={load} />
 
       {loading ? (
-        <div>{t("common.loading")}</div>
+        <LoadingBlock rows={5} />
       ) : (
         <div className="table-wrap">
           <table>
@@ -821,7 +860,11 @@ function UnitsInner() {
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={13} className="muted">
+                  <td
+                    colSpan={13}
+                    className="muted"
+                    style={{ textAlign: "center", padding: "28px 12px" }}
+                  >
                     {t("common.noResults")}
                   </td>
                 </tr>
@@ -850,20 +893,61 @@ interface SortHeaderProps {
 }
 
 function SortHeader({ field, label, ordering, onSort }: SortHeaderProps) {
-  const marker = ordering === field ? " ↑" : ordering === `-${field}` ? " ↓" : "";
+  const direction =
+    ordering === field ? "ascending" : ordering === `-${field}` ? "descending" : null;
   return (
-    <th>
+    <th aria-sort={direction ?? undefined}>
       <button
         type="button"
         onClick={() => onSort(field)}
-        style={{ border: "none", background: "none", padding: 0, cursor: "pointer" }}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          border: "none",
+          background: "none",
+          padding: 0,
+          cursor: "pointer",
+          font: "inherit",
+          color: direction ? bhColors.text : "inherit",
+          textTransform: "inherit",
+          letterSpacing: "inherit",
+        }}
       >
         {label}
-        {marker}
+        {direction === "ascending" ? <IconUp size={12} /> : null}
+        {direction === "descending" ? <IconDown size={12} /> : null}
       </button>
     </th>
   );
 }
+
+/** Панели филтрҳо — замина хира, ҳошияи 1px. */
+const FILTER_PANEL: React.CSSProperties = {
+  padding: 14,
+  border: `1px solid ${bhColors.border}`,
+  borderRadius: bhRadius.lg,
+  background: bhColors.surfaceMuted,
+};
+
+const DETAILS: React.CSSProperties = {
+  padding: "0 14px 14px",
+  border: `1px solid ${bhColors.border}`,
+  borderRadius: bhRadius.lg,
+  background: bhColors.surface,
+};
+
+const SUMMARY: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  minHeight: 44,
+  margin: "0 -14px",
+  padding: "0 14px",
+  fontSize: 13,
+  fontWeight: 600,
+  color: bhColors.textStrong,
+};
 
 export default function UnitsPage() {
   return (

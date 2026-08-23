@@ -155,13 +155,9 @@ export function ItemActionDialogs({ item, onChanged }: ItemActionDialogsProps) {
         {canAssign ? (
           <button
             type="button"
-            className="bhe-focusable"
-            style={{
-              ...actionButtonStyle,
-              background: equipmentColors.accent,
-              borderColor: equipmentColors.accent,
-              color: "#fff",
-            }}
+            className="bh-btn bhe-focusable"
+            data-variant="primary"
+            style={{ ...actionButtonStyle }}
             onClick={() => setOpen("assign")}
           >
             {t("equipment.items.action.assign")}

@@ -16,18 +16,19 @@ import { useLocale } from "../../../../locale";
 import {
   EQUIPMENT_NAMESPACES,
   EQUIPMENT_PERMISSIONS,
+  EquipmentDetailField,
   EquipmentDialog,
   EquipmentErrorState,
   EquipmentField,
   EquipmentGuard,
   EquipmentLoadingState,
   EquipmentPageHeader,
+  EquipmentSection,
   EquipmentStatusBadge,
   EquipmentVersionConflictDialog,
   MAINTENANCE_ACTION_STATUSES,
   controlStyle,
   dateTimeText,
-  equipmentColors,
   equipmentRoutes,
   toIsoOrNull,
   useEquipmentError,
@@ -43,14 +44,6 @@ function useMaintenanceIdParam(): string {
 
 type OpenDialog = "schedule" | "complete" | "cancel" | null;
 
-const buttonStyle = {
-  padding: "8px 16px",
-  borderRadius: 8,
-  border: `1px solid ${equipmentColors.borderStrong}`,
-  background: equipmentColors.surface,
-  cursor: "pointer",
-  fontWeight: 600,
-} as const;
 
 function MaintenanceDetailContent() {
   const { t } = useLocale();
@@ -177,8 +170,8 @@ function MaintenanceDetailContent() {
             {may("schedule") ? (
               <button
                 type="button"
-                className="bhe-focusable"
-                style={buttonStyle}
+                className="bh-btn bhe-focusable"
+                  data-variant="secondary"
                 onClick={() => setOpen("schedule")}
               >
                 {t("equipment.maintenance.action.schedule")}
@@ -187,13 +180,8 @@ function MaintenanceDetailContent() {
             {may("start") ? (
               <button
                 type="button"
-                className="bhe-focusable"
-                style={{
-                  ...buttonStyle,
-                  background: equipmentColors.accent,
-                  borderColor: equipmentColors.accent,
-                  color: "#fff",
-                }}
+                className="bh-btn bhe-focusable"
+                data-variant="primary"
                 disabled={start.loading}
                 onClick={() => void start.mutate()}
               >
@@ -203,8 +191,8 @@ function MaintenanceDetailContent() {
             {may("complete") ? (
               <button
                 type="button"
-                className="bhe-focusable"
-                style={buttonStyle}
+                className="bh-btn bhe-focusable"
+                  data-variant="secondary"
                 onClick={() => setOpen("complete")}
               >
                 {t("equipment.maintenance.action.complete")}
@@ -213,8 +201,8 @@ function MaintenanceDetailContent() {
             {may("cancel") ? (
               <button
                 type="button"
-                className="bhe-focusable"
-                style={buttonStyle}
+                className="bh-btn bhe-focusable"
+                  data-variant="secondary"
                 onClick={() => setOpen("cancel")}
               >
                 {t("equipment.maintenance.action.cancel")}
@@ -238,24 +226,16 @@ function MaintenanceDetailContent() {
         />
       ) : null}
 
-      <section aria-label={t("equipment.maintenance.recordsTitle")} className="bhe-grid">
-        {metaEntries.map((entry) => (
-          <div
-            key={entry.label}
-            style={{
-              border: `1px solid ${equipmentColors.border}`,
-              borderRadius: 10,
-              padding: "10px 14px",
-              background: equipmentColors.surface,
-            }}
-          >
-            <p style={{ margin: 0, fontSize: 12, color: equipmentColors.textMuted }}>
-              {entry.label}
-            </p>
-            <p style={{ margin: 0, fontWeight: 600 }}>{entry.value}</p>
-          </div>
-        ))}
-      </section>
+      <EquipmentSection
+        title={t("common.details")}
+        aria-label={t("equipment.maintenance.recordsTitle")}
+      >
+        <div className="bhe-detail-grid">
+          {metaEntries.map((entry) => (
+            <EquipmentDetailField key={entry.label} label={entry.label} value={entry.value} />
+          ))}
+        </div>
+      </EquipmentSection>
 
       {row.notes !== "" ? (
         <section className="stack" style={{ gap: 4 }} aria-label={t("equipment.common.notes")}>

@@ -11,6 +11,17 @@ import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { formatDate, formatDecimal, formatMoney } from "@buildhub/i18n";
 import type { Building, InventoryStats, Project } from "@buildhub/types";
+import {
+  Button,
+  Card,
+  IconDocuments,
+  IconEdit,
+  IconGrid,
+  IconLayers,
+  IconPhoto,
+  IconWebsite,
+} from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../components/coreStyles";
 import { useT } from "../../../components/i18nExtra";
 import { apiMessage, isStaleVersion } from "../../projects/_shared/errors";
 import {
@@ -33,6 +44,8 @@ export default function BuildingDetailPage() {
   const buildingId = params.buildingId;
   const { client, hasPermission } = useAuth();
   const { t, locale } = useT();
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [building, setBuilding] = useState<Building | null>(null);
   const [project, setProject] = useState<Project | null>(null);
@@ -138,7 +151,7 @@ export default function BuildingDetailPage() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading rows={5} />;
   if (!building) {
     return (
       <div className="stack">
@@ -155,6 +168,7 @@ export default function BuildingDetailPage() {
   const archived = building.status === "archived";
   const count = (value: number | null) =>
     value === null ? "—" : formatDecimal(locale, String(value), 0);
+  const canViewHierarchy = canViewBlocks || canViewEntrances || canViewFloors;
 
   return (
     <div className="stack">
@@ -171,79 +185,109 @@ export default function BuildingDetailPage() {
             label: t("nav.buildings"),
           },
         ]}
+        badges={<StatusBadge kind="building" status={building.status} />}
+        meta={
+          <>
+            {building.construction_type ? (
+              <span>{t(`constructionType.${building.construction_type}`)}</span>
+            ) : null}
+            <span>
+              {t("field.floorsAboveGround")}:{" "}
+              {formatDecimal(locale, String(building.floors_above_ground), 0)}
+            </span>
+            <span>
+              {t("field.updatedAt")}: {formatDate(locale, building.updated_at)}
+            </span>
+          </>
+        }
       >
-        <StatusBadge kind="building" status={building.status} />
         {canUpdate && (
-          <Link href={`/buildings/${building.id}/edit`}>
+          <Link
+            href={`/buildings/${building.id}/edit`}
+            className="bh-btn"
+            data-variant="secondary"
+          >
+            <IconEdit size={16} />
             {t("common.edit")}
           </Link>
         )}
         {canArchive && !archived && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             disabled={busy}
             onClick={() => void changeArchiveState("archive")}
           >
             {t("common.archive")}
-          </button>
+          </Button>
         )}
         {canRestore && archived && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={busy}
             onClick={() => void changeArchiveState("restore")}
           >
             {t("common.restore")}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
       <ErrorBox message={error} onRetry={() => void load()} />
 
-      <div className="row" style={{ gap: 16 }}>
-        {(canViewBlocks || canViewEntrances || canViewFloors) && (
-          <Link href={`/buildings/${building.id}/hierarchy`}>
-            {t("nav.hierarchy")}
-          </Link>
-        )}
-        {canViewUnits && (
-          <Link href={`/buildings/${building.id}/chessboard`}>
-            {t("nav.chessboard")}
-          </Link>
-        )}
-        {canViewMedia && (
-          <Link href={`/buildings/${building.id}/media`}>{t("nav.media")}</Link>
-        )}
-        {canViewDocuments && (
-          <Link href={`/buildings/${building.id}/documents`}>
-            {t("nav.documents")}
-          </Link>
-        )}
-        {canViewPublic && (
-          <Link href={`/buildings/${building.id}/public`}>Public page</Link>
-        )}
-      </div>
+      {(canViewHierarchy || canViewUnits || canViewMedia || canViewDocuments || canViewPublic) && (
+        <nav className="bhinv-quicklinks" aria-label={t("common.quickLinks")}>
+          {canViewHierarchy && (
+            <Link href={`/buildings/${building.id}/hierarchy`}>
+              <IconLayers size={16} />
+              {t("nav.hierarchy")}
+            </Link>
+          )}
+          {canViewUnits && (
+            <Link href={`/buildings/${building.id}/chessboard`}>
+              <IconGrid size={16} />
+              {t("nav.chessboard")}
+            </Link>
+          )}
+          {canViewMedia && (
+            <Link href={`/buildings/${building.id}/media`}>
+              <IconPhoto size={16} />
+              {t("nav.media")}
+            </Link>
+          )}
+          {canViewDocuments && (
+            <Link href={`/buildings/${building.id}/documents`}>
+              <IconDocuments size={16} />
+              {t("nav.documents")}
+            </Link>
+          )}
+          {canViewPublic && (
+            <Link href={`/buildings/${building.id}/public`}>
+              <IconWebsite size={16} />
+              {t("unitPublic.publicPage")}
+            </Link>
+          )}
+        </nav>
+      )}
 
-      <div className="cards">
-        <StatCard label={t("count.blocks")} value={count(counts.blocks)} />
-        <StatCard
-          label={t("count.entrances")}
-          value={count(counts.entrances)}
-        />
-        <StatCard label={t("count.floors")} value={count(counts.floors)} />
+      <div className="bhcore-kpi-grid">
+        <StatCard label={t("count.blocks")} value={count(counts.blocks)} tone="neutral" />
+        <StatCard label={t("count.entrances")} value={count(counts.entrances)} tone="neutral" />
+        <StatCard label={t("count.floors")} value={count(counts.floors)} tone="neutral" />
         {stats && (
           <>
             <StatCard
               label={t("inventory.units")}
               value={formatDecimal(locale, String(stats.unit_count), 0)}
+              tone="neutral"
             />
             <StatCard
               label={t("inventory.available")}
               value={formatDecimal(locale, String(stats.available_count), 0)}
+              tone="success"
             />
             <StatCard
               label={t("inventory.sold")}
               value={formatDecimal(locale, String(stats.sold_count), 0)}
+              tone="danger"
             />
             <StatCard
               label={t("inventory.totalValue")}
@@ -253,89 +297,90 @@ export default function BuildingDetailPage() {
         )}
       </div>
 
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("common.details")}</h2>
-      <div className="table-wrap">
-        <table>
-          <tbody>
-            <DetailRow
-              label={t("field.buildingNumber")}
-              value={building.building_number}
-            />
-            <DetailRow
-              label={t("field.constructionType")}
-              value={
-                building.construction_type
-                  ? t(`constructionType.${building.construction_type}`)
-                  : ""
-              }
-            />
-            <DetailRow
-              label={t("field.floorsAboveGround")}
-              value={formatDecimal(
-                locale,
-                String(building.floors_above_ground),
-                0,
-              )}
-            />
-            <DetailRow
-              label={t("field.floorsBelowGround")}
-              value={formatDecimal(
-                locale,
-                String(building.floors_below_ground ?? 0),
-                0,
-              )}
-            />
-            <DetailRow
-              label={t("field.totalArea")}
-              value={formatDecimal(locale, building.total_area, 2)}
-            />
-            <DetailRow
-              label={t("field.saleableArea")}
-              value={formatDecimal(locale, building.saleable_area, 2)}
-            />
-            <DetailRow
-              label={t("field.address")}
-              value={building.address ?? ""}
-            />
-            <DetailRow
-              label={t("field.latitude")}
-              value={formatDecimal(locale, building.latitude, 6)}
-            />
-            <DetailRow
-              label={t("field.longitude")}
-              value={formatDecimal(locale, building.longitude, 6)}
-            />
-            <DetailRow
-              label={t("field.plannedCompletionDate")}
-              value={formatDate(locale, building.planned_completion_date)}
-            />
-            <DetailRow
-              label={t("field.actualCompletionDate")}
-              value={formatDate(locale, building.actual_completion_date)}
-            />
-            <DetailRow
-              label={t("field.sortOrder")}
-              value={formatDecimal(locale, String(building.sort_order), 0)}
-            />
-            <DetailRow
-              label={t("field.description")}
-              value={building.description ?? ""}
-            />
-            <DetailRow
-              label={t("field.createdAt")}
-              value={formatDate(locale, building.created_at)}
-            />
-            <DetailRow
-              label={t("field.updatedAt")}
-              value={formatDate(locale, building.updated_at)}
-            />
-            <DetailRow
-              label={t("field.archivedAt")}
-              value={formatDate(locale, building.archived_at)}
-            />
-          </tbody>
-        </table>
-      </div>
+      <Card title={t("common.details")} padding={0}>
+        <div className="table-wrap" style={{ border: 0, borderRadius: 0 }}>
+          <table>
+            <tbody>
+              <DetailRow
+                label={t("field.buildingNumber")}
+                value={building.building_number}
+              />
+              <DetailRow
+                label={t("field.constructionType")}
+                value={
+                  building.construction_type
+                    ? t(`constructionType.${building.construction_type}`)
+                    : ""
+                }
+              />
+              <DetailRow
+                label={t("field.floorsAboveGround")}
+                value={formatDecimal(
+                  locale,
+                  String(building.floors_above_ground),
+                  0,
+                )}
+              />
+              <DetailRow
+                label={t("field.floorsBelowGround")}
+                value={formatDecimal(
+                  locale,
+                  String(building.floors_below_ground ?? 0),
+                  0,
+                )}
+              />
+              <DetailRow
+                label={t("field.totalArea")}
+                value={formatDecimal(locale, building.total_area, 2)}
+              />
+              <DetailRow
+                label={t("field.saleableArea")}
+                value={formatDecimal(locale, building.saleable_area, 2)}
+              />
+              <DetailRow
+                label={t("field.address")}
+                value={building.address ?? ""}
+              />
+              <DetailRow
+                label={t("field.latitude")}
+                value={formatDecimal(locale, building.latitude, 6)}
+              />
+              <DetailRow
+                label={t("field.longitude")}
+                value={formatDecimal(locale, building.longitude, 6)}
+              />
+              <DetailRow
+                label={t("field.plannedCompletionDate")}
+                value={formatDate(locale, building.planned_completion_date)}
+              />
+              <DetailRow
+                label={t("field.actualCompletionDate")}
+                value={formatDate(locale, building.actual_completion_date)}
+              />
+              <DetailRow
+                label={t("field.sortOrder")}
+                value={formatDecimal(locale, String(building.sort_order), 0)}
+              />
+              <DetailRow
+                label={t("field.description")}
+                value={building.description ?? ""}
+              />
+              <DetailRow
+                label={t("field.createdAt")}
+                value={formatDate(locale, building.created_at)}
+              />
+              <DetailRow
+                label={t("field.updatedAt")}
+                value={formatDate(locale, building.updated_at)}
+              />
+              <DetailRow
+                label={t("field.archivedAt")}
+                value={formatDate(locale, building.archived_at)}
+              />
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </div>
   );
 }

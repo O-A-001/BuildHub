@@ -32,12 +32,18 @@ import {
   type PlatformSubscriptionFilters,
   type PlatformSubscriptionRow,
 } from "@buildhub/types";
+import { IconWarning } from "@buildhub/ui";
 import { usePlatformAuth } from "../auth";
 import { orDash } from "../components/platformValue";
 import { describePlatformError, type PlatformErrorState } from "../errors";
 import { useLocale } from "../locale";
 import { PlatformDialog } from "./PlatformDialog";
-import { PlatformErrorView, PlatformPager } from "./pageStates";
+import {
+  PlatformErrorView,
+  PlatformPageHeader,
+  PlatformPager,
+  PlatformStatusPlate,
+} from "./pageStates";
 import { isStaleVersion, usePlatformMutation } from "./platformMutation";
 import { PLATFORM_PAGE_SIZE, optionalFlag, useUrlFilters } from "./urlFilters";
 
@@ -151,8 +157,10 @@ export function SubscriptionsView(): React.ReactElement {
 
   return (
     <section>
-      <h1>{t("platform.subscriptions.title")}</h1>
-      <p className="muted">{t("platform.subscriptions.subtitle")}</p>
+      <PlatformPageHeader
+        title={t("platform.subscriptions.title")}
+        subtitle={t("platform.subscriptions.subtitle")}
+      />
       <p className="notice">{t("platform.billing.mutationNotice")}</p>
       <p className="muted">{t("platform.billing.serverDecides")}</p>
 
@@ -250,11 +258,14 @@ export function SubscriptionsView(): React.ReactElement {
           title={t(`platform.subscriptions.dialog.${dialog.kind}`)}
           footer={
             <>
+              {/* Бекоркунии обуна амали хатарнок аст — сурх; боқимонда асосӣ. */}
               <button
                 type="button"
+                className={dialog.kind === "cancel" ? "danger" : "primary"}
                 onClick={() => void submit()}
                 disabled={mutation.busy}
               >
+                {dialog.kind === "cancel" ? <IconWarning size={16} /> : null}
                 {mutation.busy
                   ? t("platform.billing.saving")
                   : t("platform.billing.action.submit")}
@@ -456,11 +467,13 @@ export function SubscriptionsView(): React.ReactElement {
                       : `${row.plan_name} (${row.plan_code})`}
                   </td>
                   <td data-label={t("platform.subscriptions.column.status")}>
-                    {platformStatusLabel(
-                      locale,
-                      "subscriptionStatus",
-                      row.status,
-                    )}
+                    <PlatformStatusPlate code={row.status}>
+                      {platformStatusLabel(
+                        locale,
+                        "subscriptionStatus",
+                        row.status,
+                      )}
+                    </PlatformStatusPlate>
                   </td>
                   <td
                     data-label={t(
@@ -522,9 +535,11 @@ export function SubscriptionsView(): React.ReactElement {
                     </button>
                     <button
                       type="button"
+                      className="danger"
                       disabled={mutation.busy}
                       onClick={() => openDialog("cancel", row)}
                     >
+                      <IconWarning size={16} />
                       {t("platform.subscriptions.action.cancel")}
                     </button>
                     <button

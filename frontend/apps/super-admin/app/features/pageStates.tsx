@@ -14,7 +14,124 @@
 // компонент дар тест бе провайдер render мешавад.
 
 import React from "react";
+import Link from "next/link";
+import {
+  IconBack,
+  IconChevronLeft,
+  IconChevronRight,
+  IconError,
+  IconFilter,
+  IconInbox,
+} from "@buildhub/ui";
 import type { PlatformErrorState } from "../errors";
+
+export interface PlatformPageHeaderProps {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  /** Плейтҳо дар паҳлӯи унвон (масалан ҳолати ширкат). */
+  badges?: React.ReactNode;
+  /** Амалҳо — дар рост; ЯК тугмаи `primary` дар саҳифа. */
+  actions?: React.ReactNode;
+  /** Сатри мета (12px, хира) зери унвон. */
+  meta?: React.ReactNode;
+  backHref?: string;
+  backLabel?: string;
+}
+
+/**
+ * Сарлавҳаи саҳифаи консол — ЯК `<h1>`, субтитр, амалҳо дар рост, хати 1px
+ * дар поён.
+ *
+ * *** ЧАРО НА `PageHeader`-и `@buildhub/ui` ***
+ * Он примитив палитраи РАВШАНИ мизи кориро бо CSS-и воридшаванда меорад
+ * (`color: #15181c`), ки рӯи заминаи торики консол нахонда мешавад. Консол
+ * қасдан торик аст (ниг. `globals.css`), пас сарлавҳа ин ҷо бо синфҳои худи
+ * консол сохта мешавад — ҳамон зинанизом, ҳамон андозаҳо.
+ */
+export function PlatformPageHeader({
+  title,
+  subtitle,
+  badges,
+  actions,
+  meta,
+  backHref,
+  backLabel,
+}: PlatformPageHeaderProps): React.ReactElement {
+  return (
+    <header className="page-head">
+      {backHref !== undefined && backLabel !== undefined ? (
+        <Link href={backHref} className="page-back">
+          <IconBack size={16} />
+          {backLabel}
+        </Link>
+      ) : null}
+      <div className="page-head-row">
+        <div className="page-head-title">
+          <h1>{title}</h1>
+          {badges}
+        </div>
+        {actions !== undefined ? <div className="page-head-actions">{actions}</div> : null}
+      </div>
+      {subtitle !== undefined ? <p className="muted page-subtitle">{subtitle}</p> : null}
+      {meta !== undefined ? <div className="page-meta">{meta}</div> : null}
+    </header>
+  );
+}
+
+export type PlatformTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+/**
+ * Оҳанги плейти ҳолат аз рӯи коди сервер — ТАНҲО ранг; матн ҳамеша аз
+ * `platformStatusLabel` меояд ва дар дохили плейт меистад (§28: ранг ҳеҷ гоҳ
+ * ягона ҳомили маъно нест). Коди ношинос → `neutral`, ҳеҷ гоҳ crash.
+ */
+const STATUS_TONES: Readonly<Record<string, PlatformTone>> = {
+  // ширкат
+  pending: "warning",
+  active: "success",
+  suspended: "danger",
+  archived: "neutral",
+  // обуна
+  trial: "info",
+  past_due: "warning",
+  grace_period: "warning",
+  cancelled: "neutral",
+  expired: "neutral",
+  // ҳисобнома
+  draft: "neutral",
+  open: "info",
+  paid: "success",
+  void: "neutral",
+  refunded: "warning",
+  // пардохт
+  succeeded: "success",
+  failed: "danger",
+  // аудит
+  info: "info",
+  warning: "warning",
+  critical: "danger",
+};
+
+export function platformStatusTone(code: string | null | undefined): PlatformTone {
+  if (!code) return "neutral";
+  return STATUS_TONES[code] ?? "neutral";
+}
+
+export interface PlatformStatusPlateProps {
+  /** Коди хом — танҳо барои интихоби ранг. */
+  code: string | null | undefined;
+  /** Матни тарҷумашуда — ҳамеша намоён. */
+  children: React.ReactNode;
+}
+
+/** Плейти ҳолат — росткунҷаи радиуси 4, матн ҳатмист. */
+export function PlatformStatusPlate({ code, children }: PlatformStatusPlateProps): React.ReactElement {
+  return (
+    <span className="plate" data-tone={platformStatusTone(code)}>
+      {children}
+    </span>
+  );
+}
 
 export interface PlatformErrorViewProps {
   state: PlatformErrorState;
@@ -39,16 +156,21 @@ export function PlatformErrorView({
 
   return (
     <div className="error" role="alert">
-      <p>{title}</p>
+      <p className="error-title">
+        <IconError size={16} />
+        {title}
+      </p>
       {state.forbidden && state.requiredPermission !== "" ? (
         // Коди иҷозат ошкоро нишон дода мешавад: оператор онро ба маъмури
         // платформа мефиристад ва ӯ дақиқ медонад, кадом ҳақро додан лозим
         // аст. Бе он гуфтугӯ ба «ба ман дастрасӣ надодед» табдил меёфт.
-        <p className="muted">{state.requiredPermission}</p>
+        <p className="muted">
+          <code className="tech-id">{state.requiredPermission}</code>
+        </p>
       ) : null}
       {state.requestId !== "" ? (
         <p className="muted">
-          {t("platform.common.requestId")}: {state.requestId}
+          {t("platform.common.requestId")}: <code className="tech-id">{state.requestId}</code>
         </p>
       ) : null}
     </div>
@@ -83,8 +205,11 @@ export function PlatformEmptyView({
   t,
 }: PlatformEmptyViewProps): React.ReactElement {
   return (
-    <div>
-      <p className="muted">
+    <div className="empty-state" data-variant={filtered ? "noResults" : "empty"}>
+      <span className="empty-mark" aria-hidden="true">
+        {filtered ? <IconFilter size={22} /> : <IconInbox size={22} />}
+      </span>
+      <p className="empty-title">
         {t(filtered ? "platform.common.noResults" : "platform.common.empty")}
       </p>
       <p className="muted">
@@ -179,6 +304,7 @@ export function PlatformPager({
         disabled={unknown || page <= 1}
         onClick={() => onGo(page - 1)}
       >
+        <IconChevronLeft size={16} />
         {t("platform.common.previous")}
       </button>
       <span className="muted">
@@ -192,6 +318,7 @@ export function PlatformPager({
         onClick={() => onGo(page + 1)}
       >
         {t("platform.common.next")}
+        <IconChevronRight size={16} />
       </button>
     </div>
   );

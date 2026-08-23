@@ -120,13 +120,13 @@ export function StatusBreakdown({
         rowKey={(row) => row.code}
         footer={
           <tr>
-            <th scope="row" style={{ textAlign: "start", padding: "6px 8px" }}>
+            <th scope="row" style={{ textAlign: "start" }}>
               {totalLabel}
             </th>
-            <td style={{ textAlign: "end", padding: "6px 8px", fontWeight: 700 }}>
+            <td data-numeric="1" style={{ textAlign: "end", fontWeight: 700 }}>
               <CountValue value={total} />
             </td>
-            <td style={{ textAlign: "end", padding: "6px 8px" }}>
+            <td data-numeric="1" style={{ textAlign: "end" }}>
               {total > 0 ? formatPercent("100.00", locale, 2) : <NoValue />}
             </td>
           </tr>

@@ -19,6 +19,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { CrmShowingListItem, Project } from "@buildhub/types";
+import { IconAdd } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   CrmDataTable,
@@ -207,7 +208,8 @@ function ShowingsPage() {
         subtitle={t("crm.showings.subtitle")}
         actions={
           <CrmPermissionGuard permission={SHOWING_PERMISSIONS.create} fallback={null}>
-            <button type="button" className="crm-focusable" onClick={() => setCreateOpen(true)}>
+            <button type="button" className="bh-btn crm-focusable" data-variant="primary" onClick={() => setCreateOpen(true)}>
+              <IconAdd size={16} />
               {t("crm.showings.action.create")}
             </button>
           </CrmPermissionGuard>

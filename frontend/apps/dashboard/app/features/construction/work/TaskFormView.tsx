@@ -36,7 +36,6 @@ import {
   ConstructionField,
   ConstructionPageHeader,
   ConstructionVersionConflictDialog,
-  constructionColors,
   controlStyle,
   panelStyle,
   useConstructionError,
@@ -529,15 +528,22 @@ export function TaskFormView({
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         <button
           type="submit"
-          className="bhc-focusable"
+          className="bh-btn"
+          data-variant="primary"
           disabled={save.loading}
+          aria-busy={save.loading || undefined}
           data-testid="construction-task-form-submit"
-          style={{ borderColor: constructionColors.accent, fontWeight: 600 }}
         >
           {save.loading ? t("construction.common.submitInProgress") : t("construction.common.save")}
         </button>
         {onCancel ? (
-          <button type="button" className="bhc-focusable" onClick={onCancel} disabled={save.loading}>
+          <button
+            type="button"
+            className="bh-btn"
+            data-variant="secondary"
+            onClick={onCancel}
+            disabled={save.loading}
+          >
             {t("construction.common.cancel")}
           </button>
         ) : null}

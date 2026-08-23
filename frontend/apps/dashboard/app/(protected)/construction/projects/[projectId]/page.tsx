@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { PermissionGate } from "@buildhub/permissions";
+import { IconActivity, IconCalendar, IconLayers, IconStar, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   ConstructionErrorState,
@@ -42,21 +43,36 @@ import {
 // танҳо истинод, на роҳи нав.
 import { qualityRoutes } from "../../../../features/construction/quality";
 
+/** Карти KPI: тасмаи аксент дар чап, тамғаи uppercase, рақами tabular. */
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
     <div
       style={{
         border: `1px solid ${constructionColors.border}`,
-        borderRadius: 10,
-        padding: "10px 14px",
-        minWidth: 140,
+        borderLeft: `3px solid ${constructionColors.accent}`,
+        borderRadius: 8,
+        padding: "12px 16px",
+        minWidth: 150,
+        flex: "1 1 150px",
         background: constructionColors.surface,
+        display: "grid",
+        gap: 4,
       }}
     >
-      <span style={{ display: "block", fontSize: 12, color: constructionColors.textMuted }}>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: constructionColors.textMuted,
+        }}
+      >
         {label}
       </span>
-      <strong style={{ fontSize: 20 }}>{value}</strong>
+      <strong style={{ ...numericStyle, fontSize: 24, lineHeight: 1.1, letterSpacing: "-0.02em" }}>
+        {value}
+      </strong>
     </div>
   );
 }
@@ -122,17 +138,21 @@ function ProjectPlanBody({ projectId }: { projectId: string }) {
           ) : null
         }
         actions={
-          <span className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-            <Link href={constructionRoutes.wbs(projectId)} className="bhc-focusable">
+          <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <Link href={constructionRoutes.wbs(projectId)} className="bh-btn" data-variant="secondary">
+              <IconLayers size={16} />
               {t("construction.common.navWbs")}
             </Link>
-            <Link href={constructionRoutes.schedule(projectId)} className="bhc-focusable">
+            <Link href={constructionRoutes.schedule(projectId)} className="bh-btn" data-variant="secondary">
+              <IconCalendar size={16} />
               {t("construction.common.navSchedule")}
             </Link>
-            <Link href={constructionRoutes.milestones(projectId)} className="bhc-focusable">
+            <Link href={constructionRoutes.milestones(projectId)} className="bh-btn" data-variant="secondary">
+              <IconStar size={16} />
               {t("construction.schedule.milestone.title")}
             </Link>
-            <Link href={qualityRoutes.projectProgress(projectId)} className="bhc-focusable">
+            <Link href={qualityRoutes.projectProgress(projectId)} className="bh-btn" data-variant="primary">
+              <IconActivity size={16} />
               {t("construction.common.navProgress")}
             </Link>
           </span>

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { monoStyle } from "@buildhub/ui";
 import { useCustomersText } from "./labels";
 import { customersRequestId, isStaleVersionError } from "./errors";
 import { customersColors, srOnly, useCustomersSharedStyles } from "./styles";
@@ -138,7 +139,7 @@ export function CustomersDialog({
   const dialog = (
     <dialog
       ref={dialogRef}
-      className="bhc-dialog"
+      className="bhcu-dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={message ? messageId : undefined}
@@ -154,16 +155,14 @@ export function CustomersDialog({
         maxWidth: 560,
         maxHeight: "85vh",
         overflowY: "auto",
-        border: `1px solid ${customersColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        padding: 24,
         background: customersColors.surface,
         color: customersColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2 id={titleId} style={{ margin: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.3 }}>
           {title}
         </h2>
 
@@ -191,11 +190,12 @@ export function CustomersDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, paddingTop: 4 }}>
           <button
             ref={cancelRef}
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -204,15 +204,10 @@ export function CustomersDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhc-focusable"
+              className="bh-btn"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? customersColors.danger : customersColors.accent,
-                borderColor: danger ? customersColors.danger : customersColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
             >
               {pending
                 ? ct("customers.common.saving")
@@ -331,7 +326,7 @@ export function CustomersVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {ct("customers.common.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+          <span style={monoStyle}>
             {requestId}
           </span>
         </p>

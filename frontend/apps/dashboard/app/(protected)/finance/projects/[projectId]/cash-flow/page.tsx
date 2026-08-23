@@ -159,7 +159,7 @@ function CashFlowContent({ projectId }: { projectId: string }) {
 
           {/* Диаграмма — такрори ВИЗУАЛИИ ҳамон ҷадвал, бе ягон китобхона. */}
           <section className="stack" style={{ gap: 10, ...panelStyle }}>
-            <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.analytics.byMonth")}</h2>
+            <h2 style={{ margin: 0 }}>{t("finance.analytics.byMonth")}</h2>
             <FinanceGroupedBars
               groups={rows.map((row) => row.period)}
               series={[

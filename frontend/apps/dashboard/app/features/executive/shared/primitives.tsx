@@ -13,6 +13,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { formatDateTime } from "@buildhub/i18n";
+import { IconClock, IconError, IconInbox, IconSearch, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   EXECUTIVE_TONES,
@@ -102,9 +103,9 @@ export function ExecutiveStatusBadge({
         <span
           aria-hidden="true"
           style={{
-            width: 8,
-            height: 8,
-            borderRadius: 999,
+            width: 6,
+            height: 6,
+            borderRadius: bhRadius.pill,
             background: palette.dot,
             flex: "0 0 auto",
           }}
@@ -224,23 +225,32 @@ export function ExecutiveEmptyState({
         ...style,
       }}
     >
-      <p
-        style={{
-          margin: 0,
-          fontSize: compact ? 14 : 16,
-          fontWeight: 600,
-          color: executiveColors.text,
-        }}
-      >
+      {compact ? null : (
+        <span
+          aria-hidden="true"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: bhRadius.lg,
+            display: "grid",
+            placeItems: "center",
+            background: executiveColors.surfaceSunken,
+            color: executiveColors.textMuted,
+          }}
+        >
+          {variant === "noResults" ? <IconSearch size={22} /> : <IconInbox size={22} />}
+        </span>
+      )}
+      <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: executiveColors.text }}>
         {resolvedTitle}
       </p>
       {resolvedHint === "" ? null : (
-        <p className="muted" style={{ margin: 0, maxWidth: 420 }}>
+        <p className="muted" style={{ margin: 0, maxWidth: 420, fontSize: 13 }}>
           {resolvedHint}
         </p>
       )}
       {action ? (
-        <div className="row" style={{ justifyContent: "center" }}>
+        <div className="row" style={{ justifyContent: "center", marginTop: 4 }}>
           {action}
         </div>
       ) : null}
@@ -306,13 +316,32 @@ export function ExecutiveErrorState({
       role="alert"
       className="stack"
       data-variant={variant}
-      style={{ gap: 8, padding: compact ? "12px 0" : "24px 0", ...style }}
+      style={{
+        gap: 8,
+        padding: compact ? "10px 14px" : "16px 18px",
+        border: `1px solid ${executiveColors.border}`,
+        borderLeft: `3px solid ${executiveColors.danger}`,
+        borderRadius: bhRadius.lg,
+        background: executiveColors.surface,
+        ...style,
+      }}
     >
-      <p style={{ margin: 0, fontWeight: 700, color: executiveColors.danger }}>
+      <p
+        style={{
+          margin: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 15,
+          fontWeight: 600,
+          color: executiveColors.danger,
+        }}
+      >
+        <IconError size={18} />
         {title ?? t(keys.title)}
       </p>
       {message ? <p style={{ margin: 0 }}>{message}</p> : null}
-      <p className="muted" style={{ margin: 0 }}>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         {hint ?? t(keys.hint)}
       </p>
 
@@ -334,7 +363,13 @@ export function ExecutiveErrorState({
       {onRetry || action ? (
         <div className="row" style={{ gap: 8 }}>
           {onRetry ? (
-            <button type="button" className="bhx-focusable" onClick={onRetry}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
+              onClick={onRetry}
+            >
               {retryLabel ?? t("executive.common.action.retry")}
             </button>
           ) : null}
@@ -502,12 +537,14 @@ export function LastUpdatedBadge({ at, now, style }: LastUpdatedBadgeProps) {
       title={absolute}
       style={{
         ...badgeStyle,
+        fontWeight: 500,
         background: EXECUTIVE_TONES.muted.background,
         color: EXECUTIVE_TONES.muted.color,
         borderColor: EXECUTIVE_TONES.muted.border,
         ...style,
       }}
     >
+      <IconClock size={13} />
       {`${t("executive.common.lastUpdated")}: ${relative ?? absolute}`}
     </span>
   );

@@ -15,6 +15,7 @@ import type {
   VendorInvoiceCreateBody,
   VendorInvoiceLineNestedBody,
 } from "@buildhub/types/src/finance";
+import { IconAdd, IconClose } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
   FINANCE_PERMISSIONS,
@@ -472,12 +473,16 @@ function InvoiceCreateForm() {
               <div className="row" style={{ alignItems: "flex-end" }}>
                 <button
                   type="button"
-                  className="bhf-focusable"
+                  className="bh-btn"
+                  data-variant="ghost"
+                  data-size="sm"
                   disabled={lines.length === 1}
                   onClick={() =>
                     setLines((previous) => previous.filter((item) => item.key !== line.key))
                   }
                 >
+                  <IconClose size={14} />
+
                   {t("finance.common.action.delete")}
                 </button>
               </div>
@@ -487,9 +492,12 @@ function InvoiceCreateForm() {
           <div className="row" style={{ gap: 8 }}>
             <button
               type="button"
-              className="bhf-focusable"
+              className="bh-btn"
+              data-variant="secondary"
+              data-size="sm"
               onClick={() => setLines((previous) => [...previous, emptyLine(previous.length)])}
             >
+              <IconAdd size={16} />
               {t("finance.common.action.create")}
             </button>
           </div>
@@ -510,7 +518,7 @@ function InvoiceCreateForm() {
         ) : null}
 
         <div className="row" style={{ gap: 8 }}>
-          <button type="submit" className="bhf-focusable" disabled={!canSubmit || create.loading}>
+          <button type="submit" className="bh-btn" data-variant="primary" disabled={!canSubmit || create.loading}>
             {create.loading ? t("finance.common.saving") : t("finance.common.action.save")}
           </button>
         </div>

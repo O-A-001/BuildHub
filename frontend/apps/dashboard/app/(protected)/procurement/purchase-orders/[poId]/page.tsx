@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@buildhub/auth";
+import { numericStyle } from "@buildhub/ui";
 import type {
   PurchaseOrder,
   PurchaseOrderAmendBody,
@@ -25,6 +26,7 @@ import {
   ProcurementGuard,
   ProcurementLoadingState,
   ProcurementPageHeader,
+  ProcurementSection,
   ProcurementStatusBadge,
   ProcurementTable,
   ProcurementVersionConflictDialog,
@@ -33,7 +35,6 @@ import {
   isForbiddenError,
   isNotFoundError,
   orderActionsFor,
-  panelStyle,
   procurementColors,
   materialLabel,
   nameResolver,
@@ -52,11 +53,29 @@ import {
   type ProcurementColumn,
 } from "../../../../features/procurement";
 
+/** Сатри ҷамъи дафтари ҳисоб — рақам дар рост, tabular; ҷамъи ниҳоӣ бо хати боло. */
 function TotalRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+    <div
+      className="row"
+      style={{
+        justifyContent: "space-between",
+        gap: 12,
+        padding: strong ? "8px 0 0" : "2px 0",
+        borderTop: strong ? `1px solid ${procurementColors.borderStrong}` : undefined,
+      }}
+    >
       <span style={{ fontSize: 13, color: procurementColors.textMuted }}>{label}</span>
-      <span style={{ fontSize: strong ? 16 : 14, fontWeight: strong ? 700 : 500 }}>{value}</span>
+      <span
+        style={{
+          ...numericStyle,
+          fontSize: strong ? 16 : 14,
+          fontWeight: strong ? 700 : 500,
+          color: procurementColors.text,
+        }}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -121,17 +140,13 @@ function OrderActions({
           <button
             key={spec.action}
             type="button"
-            className="bhp-focusable"
+            className="bh-btn bhp-focusable"
+            data-variant={spec.danger ? "danger" : "secondary"}
             onClick={() => {
               transition.reset();
               setReason("");
               setPendingSpec(spec);
             }}
-            style={
-              spec.danger
-                ? { borderColor: procurementColors.danger, color: procurementColors.danger }
-                : undefined
-            }
           >
             {t(spec.labelKey)}
           </button>
@@ -374,8 +389,7 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
         }
       />
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.common.lines")}</h2>
+      <ProcurementSection title={t("procurement.common.lines")}>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("procurement.deliveries.hint.grnPosts")}
         </p>
@@ -404,10 +418,9 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
         <p className="muted" style={{ margin: 0, fontSize: 12, textAlign: "right" }}>
           {t("procurement.common.serverTotalsHint")}
         </p>
-      </section>
+      </ProcurementSection>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.orders.amendments.title")}</h2>
+      <ProcurementSection title={t("procurement.orders.amendments.title")}>
         {order.amendments.length === 0 ? (
           <ProcurementEmptyState
             compact
@@ -431,12 +444,9 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
             ))}
           </ol>
         )}
-      </section>
+      </ProcurementSection>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>
-          {t("procurement.deliveries.schedule.title")}
-        </h2>
+      <ProcurementSection title={t("procurement.deliveries.schedule.title")}>
         {schedules.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(schedules.data?.results ?? []).length === 0 && !schedules.loading ? (
           <ProcurementEmptyState
@@ -460,10 +470,9 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
             ))}
           </ul>
         )}
-      </section>
+      </ProcurementSection>
 
-      <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("procurement.deliveries.title")}</h2>
+      <ProcurementSection title={t("procurement.deliveries.title")}>
         {deliveries.loading ? <ProcurementLoadingState variant="inline" /> : null}
         {(deliveries.data?.results ?? []).length === 0 && !deliveries.loading ? (
           <ProcurementEmptyState
@@ -491,7 +500,7 @@ function OrderDetailContent({ orderId }: { orderId: string }) {
             ))}
           </ul>
         )}
-      </section>
+      </ProcurementSection>
     </div>
   );
 }

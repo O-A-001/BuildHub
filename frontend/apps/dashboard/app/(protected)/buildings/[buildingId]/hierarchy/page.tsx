@@ -11,6 +11,7 @@
 // Ҳар PATCH `expected_version` мефиристад (`row_version`).
 
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { formatDecimal } from "@buildhub/i18n";
@@ -23,6 +24,18 @@ import type {
   FloorType,
   UUID,
 } from "@buildhub/types";
+import {
+  Badge,
+  Button,
+  Card,
+  IconAdd,
+  IconCheck,
+  IconDelete,
+  IconEdit,
+  bhColors,
+  bhRadius,
+} from "@buildhub/ui";
+import { useCoreSharedStyles, useInventoryStyles } from "../../../../components/coreStyles";
 import { useT } from "../../../../components/i18nExtra";
 import { apiMessage, duplicateField, fieldErrors } from "../../../projects/_shared/errors";
 import { ErrorBox, Loading, PageHeader, TableEmpty } from "../../../projects/_shared/state";
@@ -50,12 +63,86 @@ function toIntOrNull(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function Cell({ label, children }: { label: string; children: React.ReactNode }) {
+const LABEL: CSSProperties = {
+  display: "block",
+  fontSize: 13,
+  fontWeight: 600,
+  color: bhColors.textStrong,
+  lineHeight: "18px",
+  marginBottom: 6,
+};
+
+/** Тамға + назорат дар шабакаи формаи сатрӣ. */
+function Cell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="row" style={{ gap: 6 }}>
-      <span className="muted">{label}</span>
+    <label style={{ display: "block", minWidth: 0 }}>
+      <span style={LABEL}>{label}</span>
       {children}
     </label>
+  );
+}
+
+/** Формаи сатрӣ (илова/таҳрир) — панели хира дар болои ҷадвал. */
+function InlineForm({
+  onSubmit,
+  children,
+  footer,
+}: {
+  onSubmit: (event: React.FormEvent) => void;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
+  return (
+    <form
+      className="stack"
+      onSubmit={onSubmit}
+      style={{
+        gap: 12,
+        padding: 14,
+        border: `1px solid ${bhColors.border}`,
+        borderRadius: bhRadius.lg,
+        background: bhColors.surfaceMuted,
+      }}
+    >
+      <div className="bhinv-form-grid">{children}</div>
+      <div className="row" style={{ gap: 8 }}>
+        {footer}
+      </div>
+    </form>
+  );
+}
+
+/** Тугмаҳои «таҳрир/ҳазф»-и сатри ҷадвал. */
+function RowActions({
+  busy,
+  onEdit,
+  onDelete,
+  editLabel,
+  deleteLabel,
+}: {
+  busy: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  editLabel: string;
+  deleteLabel: string;
+}) {
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <Button variant="secondary" size="sm" icon={<IconEdit size={14} />} onClick={onEdit} disabled={busy}>
+        {editLabel}
+      </Button>
+      <Button variant="ghost" size="sm" icon={<IconDelete size={14} />} onClick={onDelete} disabled={busy}>
+        {deleteLabel}
+      </Button>
+    </div>
+  );
+}
+
+function CellLabel({ label }: { label: string }) {
+  return (
+    <span className="bhcore-cell-label" aria-hidden="true">
+      {label}
+    </span>
   );
 }
 
@@ -64,6 +151,8 @@ export default function BuildingHierarchyPage() {
   const buildingId = params.buildingId;
   const { client, hasPermission } = useAuth();
   const { t, locale } = useT();
+  useCoreSharedStyles();
+  useInventoryStyles();
 
   const [building, setBuilding] = useState<Building | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -143,7 +232,7 @@ export default function BuildingHierarchyPage() {
     [fail, load]
   );
 
-  if (loading) return <Loading />;
+  if (loading) return <Loading rows={5} />;
 
   return (
     <div className="stack">
@@ -153,6 +242,19 @@ export default function BuildingHierarchyPage() {
           { href: "/projects", label: t("nav.projects") },
           { href: `/buildings/${buildingId}`, label: building?.name ?? buildingId },
         ]}
+        meta={
+          <>
+            <span>
+              {t("count.blocks")}: {formatDecimal(locale, String(blocks.length), 0)}
+            </span>
+            <span>
+              {t("count.entrances")}: {formatDecimal(locale, String(entrances.length), 0)}
+            </span>
+            <span>
+              {t("count.floors")}: {formatDecimal(locale, String(floors.length), 0)}
+            </span>
+          </>
+        }
       />
       <ErrorBox message={error} details={details} onRetry={() => void load()} />
 
@@ -272,10 +374,6 @@ export default function BuildingHierarchyPage() {
       {!canViewBlocks && !canViewEntrances && !canViewFloors && (
         <ErrorBox message={t("error.permission_denied")} />
       )}
-
-      <p className="muted">
-        {t("count.floors")}: {formatDecimal(locale, String(floors.length), 0)}
-      </p>
     </div>
   );
 }
@@ -334,94 +432,113 @@ function BlocksSection({
   };
 
   return (
-    <section className="stack">
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("hierarchy.blocks")}</h2>
-      {canManage && (
-        <form className="row" onSubmit={submit}>
-          <Cell label={`${t("field.name")} *`}>
-            <input
-              value={values.name}
-              onChange={(event) => set({ name: event.target.value })}
-              required
-              style={{ maxWidth: 170 }}
-            />
-          </Cell>
-          <Cell label={`${t("field.code")} *`}>
-            <input
-              value={values.code}
-              onChange={(event) => set({ code: event.target.value })}
-              required
-              style={{ maxWidth: 120 }}
-            />
-          </Cell>
-          <Cell label={t("field.description")}>
-            <input
-              value={values.description}
-              onChange={(event) => set({ description: event.target.value })}
-              style={{ maxWidth: 200 }}
-            />
-          </Cell>
-          <Cell label={t("field.sortOrder")}>
-            <input
-              value={values.sort_order}
-              inputMode="numeric"
-              onChange={(event) => set({ sort_order: event.target.value })}
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <button type="submit" disabled={busy}>
-            {editingId ? t("common.save") : t("hierarchy.addBlock")}
-          </button>
-          {editingId && (
-            <button type="button" onClick={cancel} disabled={busy}>
-              {t("common.cancel")}
-            </button>
-          )}
-        </form>
-      )}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.name")}</th>
-              <th>{t("field.code")}</th>
-              <th>{t("field.description")}</th>
-              <th>{t("field.sortOrder")}</th>
-              {canManage && <th>{t("common.actions")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {blocks.map((block) => (
-              <tr key={block.id}>
-                <td>{block.name}</td>
-                <td>{block.code}</td>
-                <td>{block.description || "—"}</td>
-                <td>{formatDecimal(locale, String(block.sort_order), 0)}</td>
-                {canManage && (
+    <Card
+      title={t("hierarchy.blocks")}
+      actions={<Badge tone="neutral">{formatDecimal(locale, String(blocks.length), 0)}</Badge>}
+    >
+      <div className="stack">
+        {canManage && (
+          <InlineForm
+            onSubmit={submit}
+            footer={
+              <>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon={editingId ? <IconCheck size={16} /> : <IconAdd size={16} />}
+                  disabled={busy}
+                >
+                  {editingId ? t("common.save") : t("hierarchy.addBlock")}
+                </Button>
+                {editingId && (
+                  <Button type="button" variant="secondary" onClick={cancel} disabled={busy}>
+                    {t("common.cancel")}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <Cell label={`${t("field.name")} *`}>
+              <input
+                value={values.name}
+                onChange={(event) => set({ name: event.target.value })}
+                required
+              />
+            </Cell>
+            <Cell label={`${t("field.code")} *`}>
+              <input
+                value={values.code}
+                onChange={(event) => set({ code: event.target.value })}
+                required
+              />
+            </Cell>
+            <Cell label={t("field.description")}>
+              <input
+                value={values.description}
+                onChange={(event) => set({ description: event.target.value })}
+              />
+            </Cell>
+            <Cell label={t("field.sortOrder")}>
+              <input
+                value={values.sort_order}
+                inputMode="numeric"
+                onChange={(event) => set({ sort_order: event.target.value })}
+              />
+            </Cell>
+          </InlineForm>
+        )}
+        <div className="bhcore-table-wrap">
+          <table className="bhcore-table">
+            <thead>
+              <tr>
+                <th>{t("field.name")}</th>
+                <th>{t("field.code")}</th>
+                <th>{t("field.description")}</th>
+                <th data-numeric="1">{t("field.sortOrder")}</th>
+                {canManage && <th>{t("common.actions")}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {blocks.map((block) => (
+                <tr key={block.id} data-selected={editingId === block.id ? "true" : undefined}>
+                  <td style={{ fontWeight: 500 }}>
+                    <CellLabel label={t("field.name")} />
+                    {block.name}
+                  </td>
                   <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      <button type="button" onClick={() => startEdit(block)} disabled={busy}>
-                        {t("common.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
+                    <CellLabel label={t("field.code")} />
+                    <code>{block.code}</code>
+                  </td>
+                  <td>
+                    <CellLabel label={t("field.description")} />
+                    {block.description || "—"}
+                  </td>
+                  <td data-numeric="1">
+                    <CellLabel label={t("field.sortOrder")} />
+                    {formatDecimal(locale, String(block.sort_order), 0)}
+                  </td>
+                  {canManage && (
+                    <td>
+                      <CellLabel label={t("common.actions")} />
+                      <RowActions
+                        busy={busy}
+                        editLabel={t("common.edit")}
+                        deleteLabel={t("common.delete")}
+                        onEdit={() => startEdit(block)}
+                        onDelete={() => {
                           if (window.confirm(t("dialog.confirmDelete"))) void onDelete(block);
                         }}
-                      >
-                        {t("common.delete")}
-                      </button>
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-            {blocks.length === 0 && <TableEmpty colSpan={canManage ? 5 : 4} />}
-          </tbody>
-        </table>
+                      />
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {blocks.length === 0 && <TableEmpty colSpan={canManage ? 5 : 4} />}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -496,129 +613,148 @@ function EntrancesSection({
   };
 
   return (
-    <section className="stack">
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("hierarchy.entrances")}</h2>
-      {canManage && (
-        <form className="row" onSubmit={submit}>
-          <Cell label={`${t("field.name")} *`}>
-            <input
-              value={values.name}
-              onChange={(event) => set({ name: event.target.value })}
-              required
-              style={{ maxWidth: 150 }}
-            />
-          </Cell>
-          <Cell label={`${t("field.code")} *`}>
-            <input
-              value={values.code}
-              onChange={(event) => set({ code: event.target.value })}
-              required
-              style={{ maxWidth: 110 }}
-            />
-          </Cell>
-          <Cell label={t("field.block")}>
-            <select
-              value={values.block}
-              onChange={(event) => set({ block: event.target.value })}
-              style={{ maxWidth: 160 }}
-            >
-              <option value="">{t("hierarchy.noBlock")}</option>
-              {blocks.map((block) => (
-                <option key={block.id} value={block.id}>
-                  {block.name}
-                </option>
-              ))}
-            </select>
-          </Cell>
-          <Cell label={t("field.minFloor")}>
-            <input
-              value={values.min_floor}
-              inputMode="numeric"
-              onChange={(event) => set({ min_floor: event.target.value })}
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <Cell label={t("field.maxFloor")}>
-            <input
-              value={values.max_floor}
-              inputMode="numeric"
-              onChange={(event) => set({ max_floor: event.target.value })}
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <Cell label={t("field.sortOrder")}>
-            <input
-              value={values.sort_order}
-              inputMode="numeric"
-              onChange={(event) => set({ sort_order: event.target.value })}
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <button type="submit" disabled={busy}>
-            {editingId ? t("common.save") : t("hierarchy.addEntrance")}
-          </button>
-          {editingId && (
-            <button type="button" onClick={cancel} disabled={busy}>
-              {t("common.cancel")}
-            </button>
-          )}
-        </form>
-      )}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.name")}</th>
-              <th>{t("field.code")}</th>
-              <th>{t("field.block")}</th>
-              <th>{t("field.minFloor")}</th>
-              <th>{t("field.maxFloor")}</th>
-              <th>{t("field.sortOrder")}</th>
-              {canManage && <th>{t("common.actions")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {entrances.map((entrance) => (
-              <tr key={entrance.id}>
-                <td>{entrance.name}</td>
-                <td>{entrance.code}</td>
-                <td>{blockName(entrance.block)}</td>
-                <td>
-                  {entrance.min_floor === null
-                    ? "—"
-                    : formatDecimal(locale, String(entrance.min_floor), 0)}
-                </td>
-                <td>
-                  {entrance.max_floor === null
-                    ? "—"
-                    : formatDecimal(locale, String(entrance.max_floor), 0)}
-                </td>
-                <td>{formatDecimal(locale, String(entrance.sort_order), 0)}</td>
-                {canManage && (
+    <Card
+      title={t("hierarchy.entrances")}
+      actions={<Badge tone="neutral">{formatDecimal(locale, String(entrances.length), 0)}</Badge>}
+    >
+      <div className="stack">
+        {canManage && (
+          <InlineForm
+            onSubmit={submit}
+            footer={
+              <>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon={editingId ? <IconCheck size={16} /> : <IconAdd size={16} />}
+                  disabled={busy}
+                >
+                  {editingId ? t("common.save") : t("hierarchy.addEntrance")}
+                </Button>
+                {editingId && (
+                  <Button type="button" variant="secondary" onClick={cancel} disabled={busy}>
+                    {t("common.cancel")}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <Cell label={`${t("field.name")} *`}>
+              <input
+                value={values.name}
+                onChange={(event) => set({ name: event.target.value })}
+                required
+              />
+            </Cell>
+            <Cell label={`${t("field.code")} *`}>
+              <input
+                value={values.code}
+                onChange={(event) => set({ code: event.target.value })}
+                required
+              />
+            </Cell>
+            <Cell label={t("field.block")}>
+              <select value={values.block} onChange={(event) => set({ block: event.target.value })}>
+                <option value="">{t("hierarchy.noBlock")}</option>
+                {blocks.map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
+                  </option>
+                ))}
+              </select>
+            </Cell>
+            <Cell label={t("field.minFloor")}>
+              <input
+                value={values.min_floor}
+                inputMode="numeric"
+                onChange={(event) => set({ min_floor: event.target.value })}
+              />
+            </Cell>
+            <Cell label={t("field.maxFloor")}>
+              <input
+                value={values.max_floor}
+                inputMode="numeric"
+                onChange={(event) => set({ max_floor: event.target.value })}
+              />
+            </Cell>
+            <Cell label={t("field.sortOrder")}>
+              <input
+                value={values.sort_order}
+                inputMode="numeric"
+                onChange={(event) => set({ sort_order: event.target.value })}
+              />
+            </Cell>
+          </InlineForm>
+        )}
+        <div className="bhcore-table-wrap">
+          <table className="bhcore-table">
+            <thead>
+              <tr>
+                <th>{t("field.name")}</th>
+                <th>{t("field.code")}</th>
+                <th>{t("field.block")}</th>
+                <th data-numeric="1">{t("field.minFloor")}</th>
+                <th data-numeric="1">{t("field.maxFloor")}</th>
+                <th data-numeric="1">{t("field.sortOrder")}</th>
+                {canManage && <th>{t("common.actions")}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {entrances.map((entrance) => (
+                <tr
+                  key={entrance.id}
+                  data-selected={editingId === entrance.id ? "true" : undefined}
+                >
+                  <td style={{ fontWeight: 500 }}>
+                    <CellLabel label={t("field.name")} />
+                    {entrance.name}
+                  </td>
                   <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      <button type="button" onClick={() => startEdit(entrance)} disabled={busy}>
-                        {t("common.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
+                    <CellLabel label={t("field.code")} />
+                    <code>{entrance.code}</code>
+                  </td>
+                  <td>
+                    <CellLabel label={t("field.block")} />
+                    {blockName(entrance.block)}
+                  </td>
+                  <td data-numeric="1">
+                    <CellLabel label={t("field.minFloor")} />
+                    {entrance.min_floor === null
+                      ? "—"
+                      : formatDecimal(locale, String(entrance.min_floor), 0)}
+                  </td>
+                  <td data-numeric="1">
+                    <CellLabel label={t("field.maxFloor")} />
+                    {entrance.max_floor === null
+                      ? "—"
+                      : formatDecimal(locale, String(entrance.max_floor), 0)}
+                  </td>
+                  <td data-numeric="1">
+                    <CellLabel label={t("field.sortOrder")} />
+                    {formatDecimal(locale, String(entrance.sort_order), 0)}
+                  </td>
+                  {canManage && (
+                    <td>
+                      <CellLabel label={t("common.actions")} />
+                      <RowActions
+                        busy={busy}
+                        editLabel={t("common.edit")}
+                        deleteLabel={t("common.delete")}
+                        onEdit={() => startEdit(entrance)}
+                        onDelete={() => {
                           if (window.confirm(t("dialog.confirmDelete"))) void onDelete(entrance);
                         }}
-                      >
-                        {t("common.delete")}
-                      </button>
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-            {entrances.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
-          </tbody>
-        </table>
+                      />
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {entrances.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -696,131 +832,148 @@ function FloorsSection({
   };
 
   return (
-    <section className="stack">
-      <h2 style={{ margin: 0, fontSize: 16 }}>{t("hierarchy.floors")}</h2>
-      {canManage && (
-        <form className="row" onSubmit={submit}>
-          <Cell label={`${t("field.number")} *`}>
-            <input
-              value={values.number}
-              inputMode="numeric"
-              onChange={(event) => set({ number: event.target.value })}
-              required
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <Cell label={t("field.label")}>
-            <input
-              value={values.label}
-              onChange={(event) => set({ label: event.target.value })}
-              style={{ maxWidth: 130 }}
-            />
-          </Cell>
-          <Cell label={t("field.floorType")}>
-            <select
-              value={values.floor_type}
-              onChange={(event) => set({ floor_type: event.target.value })}
-              style={{ maxWidth: 160 }}
-            >
-              {FLOOR_TYPES.map((value) => (
-                <option key={value} value={value}>
-                  {t(`floorType.${value}`)}
-                </option>
-              ))}
-            </select>
-          </Cell>
-          <Cell label={t("field.block")}>
-            <select
-              value={values.block}
-              onChange={(event) => set({ block: event.target.value })}
-              style={{ maxWidth: 150 }}
-            >
-              <option value="">{t("hierarchy.noBlock")}</option>
-              {blocks.map((block) => (
-                <option key={block.id} value={block.id}>
-                  {block.name}
-                </option>
-              ))}
-            </select>
-          </Cell>
-          <Cell label={t("field.entrance")}>
-            <select
-              value={values.entrance}
-              onChange={(event) => set({ entrance: event.target.value })}
-              style={{ maxWidth: 150 }}
-            >
-              <option value="">{t("hierarchy.noEntrance")}</option>
-              {entrances.map((entrance) => (
-                <option key={entrance.id} value={entrance.id}>
-                  {entrance.name}
-                </option>
-              ))}
-            </select>
-          </Cell>
-          <Cell label={t("field.sortOrder")}>
-            <input
-              value={values.sort_order}
-              inputMode="numeric"
-              onChange={(event) => set({ sort_order: event.target.value })}
-              style={{ maxWidth: 80 }}
-            />
-          </Cell>
-          <button type="submit" disabled={busy}>
-            {editingId ? t("common.save") : t("hierarchy.addFloor")}
-          </button>
-          {editingId && (
-            <button type="button" onClick={cancel} disabled={busy}>
-              {t("common.cancel")}
-            </button>
-          )}
-        </form>
-      )}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>{t("field.number")}</th>
-              <th>{t("field.label")}</th>
-              <th>{t("field.floorType")}</th>
-              <th>{t("field.block")}</th>
-              <th>{t("field.entrance")}</th>
-              <th>{t("field.sortOrder")}</th>
-              {canManage && <th>{t("common.actions")}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {floors.map((floor) => (
-              <tr key={floor.id}>
-                <td>{formatDecimal(locale, String(floor.number), 0)}</td>
-                <td>{floor.label || "—"}</td>
-                <td>{t(`floorType.${floor.floor_type}`)}</td>
-                <td>{blockName(floor.block)}</td>
-                <td>{entranceName(floor.entrance)}</td>
-                <td>{formatDecimal(locale, String(floor.sort_order), 0)}</td>
-                {canManage && (
+    <Card
+      title={t("hierarchy.floors")}
+      actions={<Badge tone="neutral">{formatDecimal(locale, String(floors.length), 0)}</Badge>}
+    >
+      <div className="stack">
+        {canManage && (
+          <InlineForm
+            onSubmit={submit}
+            footer={
+              <>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  icon={editingId ? <IconCheck size={16} /> : <IconAdd size={16} />}
+                  disabled={busy}
+                >
+                  {editingId ? t("common.save") : t("hierarchy.addFloor")}
+                </Button>
+                {editingId && (
+                  <Button type="button" variant="secondary" onClick={cancel} disabled={busy}>
+                    {t("common.cancel")}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <Cell label={`${t("field.number")} *`}>
+              <input
+                value={values.number}
+                inputMode="numeric"
+                onChange={(event) => set({ number: event.target.value })}
+                required
+              />
+            </Cell>
+            <Cell label={t("field.label")}>
+              <input value={values.label} onChange={(event) => set({ label: event.target.value })} />
+            </Cell>
+            <Cell label={t("field.floorType")}>
+              <select
+                value={values.floor_type}
+                onChange={(event) => set({ floor_type: event.target.value })}
+              >
+                {FLOOR_TYPES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`floorType.${value}`)}
+                  </option>
+                ))}
+              </select>
+            </Cell>
+            <Cell label={t("field.block")}>
+              <select value={values.block} onChange={(event) => set({ block: event.target.value })}>
+                <option value="">{t("hierarchy.noBlock")}</option>
+                {blocks.map((block) => (
+                  <option key={block.id} value={block.id}>
+                    {block.name}
+                  </option>
+                ))}
+              </select>
+            </Cell>
+            <Cell label={t("field.entrance")}>
+              <select
+                value={values.entrance}
+                onChange={(event) => set({ entrance: event.target.value })}
+              >
+                <option value="">{t("hierarchy.noEntrance")}</option>
+                {entrances.map((entrance) => (
+                  <option key={entrance.id} value={entrance.id}>
+                    {entrance.name}
+                  </option>
+                ))}
+              </select>
+            </Cell>
+            <Cell label={t("field.sortOrder")}>
+              <input
+                value={values.sort_order}
+                inputMode="numeric"
+                onChange={(event) => set({ sort_order: event.target.value })}
+              />
+            </Cell>
+          </InlineForm>
+        )}
+        <div className="bhcore-table-wrap">
+          <table className="bhcore-table">
+            <thead>
+              <tr>
+                <th data-numeric="1">{t("field.number")}</th>
+                <th>{t("field.label")}</th>
+                <th>{t("field.floorType")}</th>
+                <th>{t("field.block")}</th>
+                <th>{t("field.entrance")}</th>
+                <th data-numeric="1">{t("field.sortOrder")}</th>
+                {canManage && <th>{t("common.actions")}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {floors.map((floor) => (
+                <tr key={floor.id} data-selected={editingId === floor.id ? "true" : undefined}>
+                  <td data-numeric="1" style={{ fontWeight: 600 }}>
+                    <CellLabel label={t("field.number")} />
+                    {formatDecimal(locale, String(floor.number), 0)}
+                  </td>
                   <td>
-                    <div className="row" style={{ gap: 6 }}>
-                      <button type="button" onClick={() => startEdit(floor)} disabled={busy}>
-                        {t("common.edit")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
+                    <CellLabel label={t("field.label")} />
+                    {floor.label || "—"}
+                  </td>
+                  <td>
+                    <CellLabel label={t("field.floorType")} />
+                    {t(`floorType.${floor.floor_type}`)}
+                  </td>
+                  <td>
+                    <CellLabel label={t("field.block")} />
+                    {blockName(floor.block)}
+                  </td>
+                  <td>
+                    <CellLabel label={t("field.entrance")} />
+                    {entranceName(floor.entrance)}
+                  </td>
+                  <td data-numeric="1">
+                    <CellLabel label={t("field.sortOrder")} />
+                    {formatDecimal(locale, String(floor.sort_order), 0)}
+                  </td>
+                  {canManage && (
+                    <td>
+                      <CellLabel label={t("common.actions")} />
+                      <RowActions
+                        busy={busy}
+                        editLabel={t("common.edit")}
+                        deleteLabel={t("common.delete")}
+                        onEdit={() => startEdit(floor)}
+                        onDelete={() => {
                           if (window.confirm(t("dialog.confirmDelete"))) void onDelete(floor);
                         }}
-                      >
-                        {t("common.delete")}
-                      </button>
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-            {floors.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
-          </tbody>
-        </table>
+                      />
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {floors.length === 0 && <TableEmpty colSpan={canManage ? 7 : 6} />}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </section>
+    </Card>
   );
 }

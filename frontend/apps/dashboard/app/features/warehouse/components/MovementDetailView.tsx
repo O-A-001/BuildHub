@@ -30,13 +30,13 @@ import {
   WarehouseField,
   WarehouseLoadingState,
   WarehousePageHeader,
+  WarehouseSection,
   WarehouseStatusBadge,
   WarehouseTable,
   WarehouseVersionConflictDialog,
   controlStyle,
   useWarehouseError,
   useWarehouseMutation,
-  warehouseColors,
   type WarehouseColumn,
 } from "../shared";
 import { useMaterialOptions, useMovement, useUnits, useWarehouseOptions } from "../hooks";
@@ -61,15 +61,6 @@ export interface MovementDetailViewProps {
   parentLabelKey?: string;
 }
 
-const actionButtonStyle = (danger: boolean) => ({
-  padding: "8px 16px",
-  borderRadius: 8,
-  border: `1px solid ${danger ? warehouseColors.danger : warehouseColors.accent}`,
-  background: danger ? warehouseColors.surface : warehouseColors.accent,
-  color: danger ? warehouseColors.danger : "#fff",
-  fontWeight: 600,
-  cursor: "pointer",
-});
 
 export function MovementDetailView({
   movementId,
@@ -260,8 +251,8 @@ export function MovementDetailView({
               {canOperate && isDraft ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={actionButtonStyle(false)}
+                  className="bh-btn bhw-focusable"
+                  data-variant="primary"
                   disabled={post.loading || cancel.loading}
                   onClick={() => void post.mutate(movement.id, movement.row_version)}
                 >
@@ -271,8 +262,8 @@ export function MovementDetailView({
               {canOperate && isDraft ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={actionButtonStyle(true)}
+                  className="bh-btn bhw-focusable"
+                  data-variant="danger"
                   disabled={post.loading || cancel.loading}
                   onClick={() => void cancel.mutate(movement.id, movement.row_version)}
                 >
@@ -282,8 +273,8 @@ export function MovementDetailView({
               {canAdjust && isPosted ? (
                 <button
                   type="button"
-                  className="bhw-focusable"
-                  style={actionButtonStyle(true)}
+                  className="bh-btn bhw-focusable"
+                  data-variant="danger"
                   onClick={() => {
                     reverse.reset();
                     setReverseOpen(true);
@@ -313,8 +304,7 @@ export function MovementDetailView({
         />
       ) : null}
 
-      <section aria-label={t("warehouse.common.lines")}>
-        <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("warehouse.common.lines")}</h2>
+      <WarehouseSection title={t("warehouse.common.lines")} aria-label={t("warehouse.common.lines")}>
         {movement.lines.length === 0 ? (
           <WarehouseEmptyState compact />
         ) : (
@@ -325,7 +315,7 @@ export function MovementDetailView({
             rowKey={(line) => line.id}
           />
         )}
-      </section>
+      </WarehouseSection>
 
       {/* Диалоги reverse: сабаб ҲАТМИСТ (`MovementReverseSerializer`). */}
       <WarehouseDialog

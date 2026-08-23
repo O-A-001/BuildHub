@@ -30,9 +30,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@buildhub/auth";
 import type { DocumentIndexEntry } from "@buildhub/types";
+import { bhColors } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import { documentNavTrail } from "../navigation";
 import {
+  DocumentBadge,
   DocumentBanner,
   DocumentEmptyState,
   DocumentErrorState,
@@ -146,13 +148,17 @@ export function DocumentSearchView() {
       render: (row) => {
         const key = row.label_key === "" ? documentKindKey(row.kind) : row.label_key;
         const label = t(key);
-        return <span>{label === key ? row.kind : label}</span>;
+        return <span className="bhd-type-plate">{label === key ? row.kind : label}</span>;
       },
     },
     {
       key: "title",
       header: t("documents.registry.column.title"),
-      render: (row) => <span>{row.title === "" ? EMPTY_TEXT : row.title}</span>,
+      render: (row) => (
+        <span style={{ fontWeight: 500, color: bhColors.text }}>
+          {row.title === "" ? EMPTY_TEXT : row.title}
+        </span>
+      ),
     },
     {
       key: "number",
@@ -166,7 +172,15 @@ export function DocumentSearchView() {
       header: t("documents.search.matchedIn"),
       render: (row) => {
         const field = matchedField(row, trimmed);
-        return <span data-match={field}>{t(MATCH_KEYS[field] ?? MATCH_KEYS.none ?? "")}</span>;
+        return (
+          <span data-match={field}>
+            <DocumentBadge
+              label={t(MATCH_KEYS[field] ?? MATCH_KEYS.none ?? "")}
+              tone={field === "none" ? "muted" : "neutral"}
+              withDot={false}
+            />
+          </span>
+        );
       },
     },
     {

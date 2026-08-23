@@ -266,14 +266,14 @@ export function ConstructionLocationPicker({
           </ConstructionField>
           <button
             type="button"
-            className="bhc-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             data-testid={`${testId}-add`}
             disabled={disabled || creating}
             onClick={() => {
               const choice = CREATE_CHOICES.find((item) => item.value === newChoice);
               if (choice !== undefined) void onCreate({ kind: choice.kind, zone: choice.zone });
             }}
-            style={{ padding: "8px 14px", borderRadius: 8, cursor: "pointer" }}
           >
             {creating ? t("construction.common.saving") : t("construction.location.add")}
           </button>

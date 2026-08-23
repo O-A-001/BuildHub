@@ -236,7 +236,7 @@ export function LeadPreferencesPanel({
                       key={code}
                       style={{
                         padding: "2px 8px",
-                        borderRadius: 999,
+                        borderRadius: 4,
                         border: `1px solid ${crmColors.border}`,
                         background: crmColors.surfaceMuted,
                         fontSize: 12,

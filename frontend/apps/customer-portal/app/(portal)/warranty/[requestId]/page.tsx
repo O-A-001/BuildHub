@@ -20,6 +20,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { CustomerWarrantyRequestDetail } from "@buildhub/types";
+import { IconBack } from "@buildhub/ui";
 import { useCustomerAuth } from "../../../auth";
 import { PortalBadge } from "../../../components/PortalBadge";
 import { uploadPortalFile } from "../../../components/portalUpload";
@@ -88,7 +89,8 @@ export default function WarrantyRequestDetailPage() {
         <p className="error" role="alert">
           {t(errorKey)}
         </p>
-        <Link className="row-link" href="/warranty">
+        <Link className="row-link row-link--back" href="/warranty">
+          <IconBack size={18} />
           {t("customerPortal.common.action.back")}
         </Link>
       </section>
@@ -97,7 +99,7 @@ export default function WarrantyRequestDetailPage() {
 
   if (item === null) {
     return (
-      <p className="muted" role="status">
+      <p className="muted loading" role="status">
         {t("customerPortal.common.state.loading")}
       </p>
     );
@@ -106,6 +108,10 @@ export default function WarrantyRequestDetailPage() {
   return (
     <>
       <section>
+        <Link className="row-link row-link--back" href="/warranty">
+          <IconBack size={18} />
+          {t("customerPortal.common.action.back")}
+        </Link>
         <h1>{t("customerPortal.warranty.detail.title")}</h1>
         <p className="muted">
           {enumText(locale, t, "customerPortal.warranty.category.", item.category)}
@@ -222,10 +228,6 @@ export default function WarrantyRequestDetailPage() {
           <p className="k">{t("customerPortal.warranty.evidence.unavailable")}</p>
         )}
       </section>
-
-      <Link className="row-link" href="/warranty">
-        {t("customerPortal.common.action.back")}
-      </Link>
     </>
   );
 }

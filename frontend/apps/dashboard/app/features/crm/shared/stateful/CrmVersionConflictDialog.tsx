@@ -127,9 +127,9 @@ export function CrmVersionConflictDialog({
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("crm.errors.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+          <code>
             {requestId}
-          </span>
+          </code>
         </p>
       ) : null}
 

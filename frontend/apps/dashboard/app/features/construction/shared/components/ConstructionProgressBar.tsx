@@ -17,10 +17,11 @@
 // танҳо ВИЗУАЛӢ пинҳон мекунад, вале он дар a11y tree мемонад.
 
 import type { CSSProperties } from "react";
+import { bhRadius, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import {
-  CONSTRUCTION_TONES,
   constructionColors,
+  progressFillColor,
   progressTone,
   srOnly,
   type ConstructionTone,
@@ -97,7 +98,9 @@ export function ConstructionProgressBar({
   const numeric = parseProgressPercent(value);
   const filled = numeric === null ? 0 : clampPercent(numeric);
   const resolvedTone = tone ?? progressTone(numeric ?? Number.NaN);
-  const palette = CONSTRUCTION_TONES[resolvedTone];
+  // Шахсияти сохтмон: пуркунии норинҷӣ рӯи трекӣ фурӯрафта; сабз/сурх танҳо
+  // барои ҳолати маънодор (ниг. `progressFillColor`).
+  const fill = progressFillColor(resolvedTone);
 
   const plannedNumeric = parseProgressPercent(planned);
   const plannedFilled = plannedNumeric === null ? null : clampPercent(plannedNumeric);
@@ -112,7 +115,7 @@ export function ConstructionProgressBar({
         <span
           style={
             showValue
-              ? { fontSize: 12, fontWeight: 600, color: constructionColors.text }
+              ? { ...numericStyle, fontSize: 12, fontWeight: 600, color: constructionColors.text }
               : srOnly
           }
         >
@@ -131,8 +134,9 @@ export function ConstructionProgressBar({
         style={{
           position: "relative",
           height,
-          borderRadius: 999,
-          background: constructionColors.border,
+          borderRadius: bhRadius.sm,
+          background: constructionColors.surfaceSunken,
+          boxShadow: `inset 0 0 0 1px ${constructionColors.border}`,
           overflow: "hidden",
         }}
       >
@@ -143,8 +147,8 @@ export function ConstructionProgressBar({
             display: "block",
             height: "100%",
             width: `${filled}%`,
-            background: palette.dot,
-            borderRadius: 999,
+            background: fill,
+            borderRadius: bhRadius.xs,
           }}
         />
         {plannedFilled === null ? null : (

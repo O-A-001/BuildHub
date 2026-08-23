@@ -337,6 +337,7 @@ ${p}-cell-value { text-align: right; }
   ${p}-cell-label { display: block; color: ${c.textMuted}; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; flex: 0 0 auto; }
 }
 @media (max-width: 600px) { ${p}-grid-3, ${p}-grid-4 { grid-template-columns: 1fr; } }
+@media (max-width: 900px), (pointer: coarse) { ${p}-tab { min-height: 44px; } ${p}-matrix-cell { min-height: 44px; } }
 `;
 }
 

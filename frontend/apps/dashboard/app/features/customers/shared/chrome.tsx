@@ -7,9 +7,16 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { IconBack, IconFilter, numericStyle } from "@buildhub/ui";
 import { useCustomersText } from "./labels";
 import { hydratedAttribute, useHydrated } from "./primitives";
-import { CUSTOMERS_TONES, badgeStyle, customersColors, panelStyle } from "./styles";
+import {
+  CUSTOMERS_TONES,
+  badgeStyle,
+  customersColors,
+  panelStyle,
+  useCustomersSharedStyles,
+} from "./styles";
 
 // --- сарлавҳаи саҳифа --------------------------------------------------------
 
@@ -46,43 +53,32 @@ export function CustomersPageHeader({
   style,
 }: CustomersPageHeaderProps) {
   const { ct } = useCustomersText();
+  useCustomersSharedStyles();
 
   return (
-    <header
-      className="stack"
-      style={{
-        gap: 8,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${customersColors.border}`,
-        ...style,
-      }}
-    >
+    <header className="bh-page-header" style={style}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <nav aria-label={ct("customers.common.breadcrumbs")}>
-          <ol
-            style={{
-              listStyle: "none",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 6,
-              margin: 0,
-              padding: 0,
-              fontSize: 12,
-              color: customersColors.textMuted,
-            }}
-          >
+          <ol className="bh-breadcrumb">
             {breadcrumbs.map((item, index) => {
               const last = index === breadcrumbs.length - 1;
               return (
-                <li key={`${item.label}-${index}`} style={{ display: "flex", gap: 6 }}>
+                <li
+                  key={`${item.label}-${index}`}
+                  style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0 }}
+                >
                   {item.href && !last ? (
-                    <Link href={item.href} className="bhc-focusable">
+                    <Link href={item.href} className="bhcu-focusable">
                       {item.label}
                     </Link>
                   ) : (
                     <span aria-current={last ? "page" : undefined}>{item.label}</span>
                   )}
-                  {last ? null : <span aria-hidden="true">/</span>}
+                  {last ? null : (
+                    <span aria-hidden="true" style={{ color: customersColors.borderStrong }}>
+                      /
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -91,31 +87,55 @@ export function CustomersPageHeader({
       ) : null}
 
       {backHref ? (
-        <Link href={backHref} className="bhc-focusable" style={{ fontSize: 13 }}>
-          ← {backLabel ?? ct("customers.common.back")}
-        </Link>
+        <div style={{ fontSize: 13 }}>
+          <Link
+            href={backHref}
+            className="bhcu-focusable"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: customersColors.textMuted,
+            }}
+          >
+            <IconBack size={16} />
+            {backLabel ?? ct("customers.common.back")}
+          </Link>
+        </div>
       ) : null}
 
       <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
       >
-        <div className="stack" style={{ gap: 4, minWidth: 0 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <h1 id={titleId} style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>
-              {title}
-            </h1>
+        <div style={{ display: "grid", gap: 6, minWidth: 0, flex: "1 1 320px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <h1 id={titleId}>{title}</h1>
             {badges}
           </div>
           {subtitle ? (
-            <p className="muted" style={{ margin: 0 }}>
+            <p style={{ margin: 0, fontSize: 14, color: customersColors.textMuted, maxWidth: 720 }}>
               {subtitle}
             </p>
           ) : null}
         </div>
 
         {actions ? (
-          <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flex: "0 0 auto",
+            }}
+          >
             {actions}
           </div>
         ) : null}
@@ -123,8 +143,13 @@ export function CustomersPageHeader({
 
       {meta ? (
         <div
-          className="row"
-          style={{ gap: 16, fontSize: 12, color: customersColors.textMuted, flexWrap: "wrap" }}
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 14,
+            fontSize: 12,
+            color: customersColors.textMuted,
+          }}
         >
           {meta}
         </div>
@@ -194,25 +219,35 @@ export function CustomersFilters({
         onToggle={(event) => setOpen(event.currentTarget.open)}
         style={{
           border: `1px solid ${customersColors.border}`,
-          borderRadius: 10,
-          background: customersColors.surface,
+          borderRadius: 8,
+          background: customersColors.surfaceMuted,
           padding: "8px 12px",
         }}
       >
         <summary
-          className="bhc-focusable"
+          className="bhcu-focusable"
           aria-label={hasActive ? `${summaryText}. ${activeText}` : summaryText}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 28,
+            fontSize: 13,
+            fontWeight: 600,
+            color: customersColors.textStrong,
+          }}
         >
-          <span style={{ fontWeight: 600 }}>{summaryText}</span>
+          <IconFilter size={16} style={{ color: customersColors.textMuted }} />
+          <span>{summaryText}</span>
           {hasActive ? (
             <span
               aria-hidden="true"
               style={{
                 ...badgeStyle,
-                background: CUSTOMERS_TONES.info.background,
-                color: CUSTOMERS_TONES.info.color,
-                borderColor: CUSTOMERS_TONES.info.border,
+                background: CUSTOMERS_TONES.accent.background,
+                color: CUSTOMERS_TONES.accent.color,
+                borderColor: CUSTOMERS_TONES.accent.border,
               }}
             >
               {activeText}
@@ -221,14 +256,16 @@ export function CustomersFilters({
         </summary>
 
         <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
-          <div className="bhc-grid-3">{children}</div>
+          <div className="bhcu-grid-3">{children}</div>
 
           {onClear || actions ? (
             <div className="row" style={{ gap: 8 }}>
               {onClear ? (
                 <button
                   type="button"
-                  className="bhc-focusable"
+                  className="bh-btn"
+                  data-variant="secondary"
+                  data-size="sm"
                   onClick={onClear}
                   disabled={disabled || !hasActive}
                 >
@@ -256,13 +293,17 @@ export interface CustomersPanelProps {
 /** Блоки маълумот бо сарлавҳаи `<h2>` — сохтори мантиқии саҳифа. */
 export function CustomersPanel({ title, actions, children, style }: CustomersPanelProps) {
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 12, minWidth: 0, ...style }}>
+    <section className="stack" style={{ ...panelStyle, gap: 14, minWidth: 0, ...style }}>
       {title || actions ? (
         <div
           className="row"
           style={{ justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}
         >
-          {title ? <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2> : <span />}
+          {title ? (
+            <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>{title}</h2>
+          ) : (
+            <span />
+          )}
           {actions ? (
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
               {actions}
@@ -284,8 +325,19 @@ export interface CustomersDefinitionProps {
 export function CustomersDefinition({ label, children }: CustomersDefinitionProps) {
   return (
     <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-      <dt style={{ fontSize: 12, fontWeight: 600, color: customersColors.textMuted }}>{label}</dt>
-      <dd style={{ margin: 0, fontSize: 14 }}>{children}</dd>
+      <dt
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.02em",
+          color: customersColors.textMuted,
+        }}
+      >
+        {label}
+      </dt>
+      <dd style={{ margin: 0, fontSize: 14, color: customersColors.text, overflowWrap: "anywhere" }}>
+        {children}
+      </dd>
     </div>
   );
 }
@@ -297,7 +349,7 @@ export interface CustomersDefinitionListProps {
 
 export function CustomersDefinitionList({ children, style }: CustomersDefinitionListProps) {
   return (
-    <dl className="bhc-grid-3" style={{ margin: 0, ...style }}>
+    <dl className="bhcu-grid-3" style={{ margin: 0, ...style }}>
       {children}
     </dl>
   );
@@ -315,21 +367,31 @@ export interface CustomersMetricProps {
 }
 
 export function CustomersMetric({ label, value, hint, badge, style }: CustomersMetricProps) {
+  useCustomersSharedStyles();
   return (
     <div
-      className="stack"
-      style={{ ...panelStyle, padding: 14, gap: 4, minWidth: 0, ...style }}
+      className="bh-panel bh-kpi"
+      style={{ borderLeft: `3px solid ${customersColors.accent}`, ...style }}
       title={hint}
     >
-      <span style={{ fontSize: 12, fontWeight: 600, color: customersColors.textMuted }}>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          textTransform: "uppercase",
+          color: customersColors.textMuted,
+          overflowWrap: "anywhere",
+        }}
+      >
         {label}
       </span>
-      <span style={{ fontSize: 18, fontWeight: 700 }}>{value}</span>
+      <span className="bh-kpi-value" style={numericStyle}>
+        {value}
+      </span>
       {badge}
       {hint ? (
-        <span className="muted" style={{ fontSize: 11 }}>
-          {hint}
-        </span>
+        <span style={{ fontSize: 12, color: customersColors.textMuted }}>{hint}</span>
       ) : null}
     </div>
   );
@@ -344,7 +406,7 @@ export interface CustomersMetricGridProps {
 export function CustomersMetricGrid({ children, footnote, style }: CustomersMetricGridProps) {
   return (
     <div className="stack" style={{ gap: 8, ...style }}>
-      <div className="bhc-metrics">{children}</div>
+      <div className="bhcu-metrics">{children}</div>
       {footnote ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {footnote}
@@ -371,15 +433,17 @@ export interface CustomersTabsProps {
 }
 
 /**
- * Навори табҳои сабук (ARIA tabs) — барои саҳифаи муштарӣ бо ҳафт таб.
+ * Навори табҳои сабук (ARIA tabs) — барои саҳифаи муштарӣ бо даҳ таб.
  *
  * Панелро худи даъваткунанда render мекунад; ин ҷо танҳо навор ва ҳолати
- * интихобшуда.
+ * интихобшуда. Намуд (хати зерини норинҷӣ барои таби фаъол, лағжиши уфуқӣ
+ * дар экрани танг) аз `.bhcu-tab` меояд.
  */
 export function CustomersTabs({ tabs, active, onSelect, label, style }: CustomersTabsProps) {
   const generatedId = useId();
+  useCustomersSharedStyles();
   return (
-    <div role="tablist" aria-label={label} className="bhc-tabs" style={style}>
+    <div role="tablist" aria-label={label} className="bhcu-tabs" style={style}>
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
@@ -389,7 +453,7 @@ export function CustomersTabs({ tabs, active, onSelect, label, style }: Customer
             role="tab"
             id={`customers-tab-${generatedId}-${tab.id}`}
             aria-selected={selected}
-            className="bhc-tab bhc-focusable"
+            className="bhcu-tab bhcu-focusable"
             onClick={() => onSelect(tab.id)}
           >
             {tab.label}

@@ -20,6 +20,7 @@ import type {
   ExecutiveProjectHealth,
   ExecutiveProjectListRow,
 } from "@buildhub/types";
+import { IconWarning, bhRadius } from "@buildhub/ui";
 import { useLocale } from "../../../locale";
 import {
   EXECUTIVE_NAMESPACES,
@@ -30,6 +31,7 @@ import {
   executiveColors,
   panelStyle,
   toneFromMap,
+  useExecutiveSharedStyles,
 } from "../shared";
 import { executiveRoutes } from "./routes";
 
@@ -66,29 +68,62 @@ export interface HealthDistributionProps {
 }
 
 /**
- * Чор ҳолати саломатӣ бо шумора.
+ * Чор ҳолати саломатӣ бо шумора — ЯК навори ҷамъшуда + афсона.
  *
  * `health_counts`-и backend ҳар чор калидро ҲАМЕША медиҳад (ҳатто бо сифр),
  * бинобар ин ин ҷо ҳеҷ калиди «нопадид» нест ва сохтори блок устувор мемонад.
+ *
+ * Навор `aria-hidden` аст: маълумоти расмӣ афсона бо нишонаи матнӣ ва рақам
+ * аст (§28). Фоизи паҳно танҳо ГЕОМЕТРИЯ аст ва ба корбар нишон дода
+ * намешавад.
  */
 export function HealthDistribution({ counts, total }: HealthDistributionProps) {
   const { t, locale } = useLocale();
+  useExecutiveSharedStyles();
   const order: (keyof ExecutiveHealthCounts)[] = ["healthy", "watch", "at_risk", "critical"];
+  const sum = order.reduce((acc, status) => acc + (counts[status] ?? 0), 0);
 
   return (
-    <section className="stack" style={{ ...panelStyle, gap: 12 }} aria-labelledby="bhx-health-dist">
-      <div className="stack" style={{ gap: 2 }}>
-        <h2 id="bhx-health-dist" style={{ margin: 0, fontSize: 16 }}>
-          {t("executive.dashboard.healthDistribution")}
-        </h2>
-        <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("executive.dashboard.healthDistributionHint")}
+    <section className="stack" style={{ ...panelStyle, gap: 14 }} aria-labelledby="bhx-health-dist">
+      <div
+        className="row"
+        style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}
+      >
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h2 id="bhx-health-dist" className="bhx-section-title">
+            {t("executive.dashboard.healthDistribution")}
+          </h2>
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            {t("executive.dashboard.healthDistributionHint")}
+          </p>
+        </div>
+        <p
+          className="muted"
+          style={{ margin: 0, fontSize: 12, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
+        >
+          {`${t("executive.dashboard.projectsTotal")}: ${countText(locale, total)}`}
         </p>
       </div>
 
-      <ul className="bhx-chart-legend" style={{ gap: 20 }}>
+      <div className="bhx-stack-bar" aria-hidden="true">
+        {order.map((status) => {
+          const count = counts[status] ?? 0;
+          if (count <= 0 || sum <= 0) return null;
+          return (
+            <span
+              key={status}
+              style={{
+                width: `${(count / sum) * 100}%`,
+                background: EXECUTIVE_TONES[toneFromMap(HEALTH_TONES, status)].dot,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      <ul className="bhx-chart-legend" style={{ gap: 18 }}>
         {order.map((status) => (
-          <li key={status} className="stack" style={{ gap: 4 }}>
+          <li key={status} className="row" style={{ gap: 8, alignItems: "center" }}>
             <ExecutiveStatusBadge
               code={status}
               namespace={EXECUTIVE_NAMESPACES.healthStatus}
@@ -96,17 +131,18 @@ export function HealthDistribution({ counts, total }: HealthDistributionProps) {
             />
             <span
               data-testid={`executive-health-count-${status}`}
-              style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums",
+                color: executiveColors.text,
+              }}
             >
               {countText(locale, counts[status] ?? 0)}
             </span>
           </li>
         ))}
       </ul>
-
-      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-        {`${t("executive.dashboard.projectsTotal")}: ${countText(locale, total)}`}
-      </p>
     </section>
   );
 }
@@ -137,10 +173,11 @@ export function HealthDimensionList({ dimensions, blocking }: HealthDimensionLis
             className="stack"
             style={{
               gap: 4,
-              padding: "8px 10px",
-              borderRadius: 8,
+              padding: "8px 12px",
+              borderRadius: bhRadius.lg,
               border: `1px solid ${executiveColors.border}`,
-              background: EXECUTIVE_TONES[tone].background,
+              borderLeft: `3px solid ${EXECUTIVE_TONES[tone].dot}`,
+              background: executiveColors.surface,
             }}
           >
             <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -161,7 +198,17 @@ export function HealthDimensionList({ dimensions, blocking }: HealthDimensionLis
                 {`${t("executive.health.points")}: ${countText(locale, dimension.points)}`}
               </span>
               {blockingSet.has(dimension.code) ? (
-                <span style={{ fontSize: 12, color: executiveColors.danger, fontWeight: 600 }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    fontSize: 12,
+                    color: executiveColors.danger,
+                    fontWeight: 600,
+                  }}
+                >
+                  <IconWarning size={14} />
                   {t("executive.health.blocking")}
                 </span>
               ) : null}
@@ -191,7 +238,7 @@ export function HealthPanel({ health, title, footer }: HealthPanelProps) {
 
   return (
     <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-      {title === undefined ? null : <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>}
+      {title === undefined ? null : <h2 className="bhx-section-title">{title}</h2>}
 
       <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <ExecutiveStatusBadge
@@ -263,16 +310,19 @@ export function ProjectHealthCard({ row }: ProjectHealthCardProps) {
       className="stack"
       style={{
         ...panelStyle,
-        padding: 14,
-        gap: 8,
-        borderColor: EXECUTIVE_TONES[tone].border,
+        padding: "12px 14px",
+        gap: 6,
+        borderLeft: `3px solid ${EXECUTIVE_TONES[tone].dot}`,
       }}
     >
-      <div className="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+      <div
+        className="row"
+        style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}
+      >
         <Link
           href={executiveRoutes.project(row.project_id)}
           className="bhx-focusable"
-          style={{ fontWeight: 600 }}
+          style={{ fontWeight: 600, color: executiveColors.text, minWidth: 0, overflowWrap: "anywhere" }}
         >
           {`${row.project_code} — ${row.project_name}`}
         </Link>
@@ -288,10 +338,23 @@ export function ProjectHealthCard({ row }: ProjectHealthCardProps) {
       </span>
 
       {row.health.blocking_dimensions.length === 0 ? null : (
-        <span style={{ fontSize: 12, color: executiveColors.danger }}>
-          {`${t("executive.health.blocking")}: ${row.health.blocking_dimensions
-            .map((code) => t(`${EXECUTIVE_NAMESPACES.healthMetric}.${code}`))
-            .join(", ")}`}
+        <span
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 4,
+            fontSize: 12,
+            color: executiveColors.danger,
+          }}
+        >
+          <span style={{ flex: "0 0 auto", display: "inline-flex", marginTop: 1 }}>
+            <IconWarning size={14} />
+          </span>
+          <span>
+            {`${t("executive.health.blocking")}: ${row.health.blocking_dimensions
+              .map((code) => t(`${EXECUTIVE_NAMESPACES.healthMetric}.${code}`))
+              .join(", ")}`}
+          </span>
         </span>
       )}
     </article>

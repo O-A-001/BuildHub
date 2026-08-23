@@ -51,6 +51,7 @@ import {
   FieldPageHeader,
   FieldPhotoPicker,
   fieldColors,
+  fieldMetricValueStyle,
   useOnline,
   type FieldPhotoUploader,
 } from "../shared";
@@ -60,6 +61,7 @@ import {
   FieldConflictDialog,
   FieldFormField,
   FieldSection,
+  FieldStatusLine,
   FieldStatusBadge,
   readFieldPresignedUpload,
   resolveFieldProgressApi,
@@ -350,20 +352,20 @@ export function FieldProgressView() {
 
         {/* «Фиристода шуд» ТАНҲО баъди ҷавоби муваффақи сервер. */}
         {create.status === "done" ? (
-          <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.positive }}>
+          <FieldStatusLine kind="success" style={{ marginTop: 8 }}>
             {t("field.reporting.sent")}
-          </p>
+          </FieldStatusLine>
         ) : null}
         {create.status === "error" ? (
-          <p role="alert" style={{ margin: "8px 0 0", fontSize: 13, fontWeight: 600, color: fieldColors.danger }}>
+          <FieldStatusLine kind="error" style={{ marginTop: 8 }}>
             {errorText(create.error)}
-          </p>
+          </FieldStatusLine>
         ) : null}
         {online ? null : (
-          <p role="status" style={{ margin: "8px 0 0", fontSize: 13, color: fieldColors.warning }}>
+          <FieldStatusLine kind="offline" style={{ marginTop: 8 }}>
             <strong>{t("field.reporting.offlineAction")}</strong>{" "}
             {t("field.reporting.offlineActionHint")}
-          </p>
+          </FieldStatusLine>
         )}
       </FieldSection>
 
@@ -386,7 +388,7 @@ export function FieldProgressView() {
                 title={row.wbs_node_code === "" ? row.wbs_node : row.wbs_node_code}
                 action={<FieldStatusBadge code={row.status} namespace="field.progress.status" />}
               >
-                <p style={{ margin: "0 0 6px", fontSize: 20, fontWeight: 700 }}>{row.percent}%</p>
+                <p style={{ ...fieldMetricValueStyle, margin: "0 0 6px" }}>{row.percent}%</p>
                 <p style={{ margin: "0 0 6px", fontSize: 13, color: fieldColors.textMuted }}>
                   {t("field.progress.previous")}: {row.previous_percent}% ·{" "}
                   {t("field.progress.delta")}: {row.delta_percent}%
@@ -498,9 +500,7 @@ function ProgressEvidencePicker({ api, updateId, online, onUploaded }: ProgressE
 
   return (
     <div style={{ marginBottom: 12 }}>
-      <p style={{ margin: "0 0 6px", fontSize: 13, fontWeight: 600, color: fieldColors.textMuted }}>
-        {t("field.progress.evidence")}
-      </p>
+      <p className="bhfl-label">{t("field.progress.evidence")}</p>
       <FieldPhotoPicker uploader={uploader} online={online} onUploaded={onUploaded} />
     </div>
   );

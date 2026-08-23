@@ -178,7 +178,9 @@ function OvertimeContent() {
               <button
                 key={chosen}
                 type="button"
-                className="bhwo-focusable"
+                className="bh-btn"
+                data-variant="ghost"
+                data-size="sm"
                 onClick={() => {
                   transition.reset();
                   setReason("");
@@ -207,7 +209,8 @@ function OvertimeContent() {
           canManage ? (
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);

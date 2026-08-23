@@ -11,6 +11,8 @@ import React from "react";
 import Link from "next/link";
 
 import { socialLinks, visibleNavLinks, type NavLink } from "../../lib/navigation";
+import { safeFooterStyle } from "../../lib/theme";
+import { IconMail, IconPhone, IconPin } from "./icons";
 import { useTenant } from "./TenantProvider";
 
 function FooterNavAnchor({ link }: { link: NavLink }) {
@@ -38,15 +40,15 @@ export function PublicFooter(): React.ReactElement {
   const email = company.contacts.email;
   const hasContacts = Boolean(phone || email || company.address);
   const year = new Date().getFullYear();
+  // Варианти зоҳирии footer аз theme-и tenant — танҳо CSS, на мантиқ.
+  const footerStyle = safeFooterStyle(bootstrap.theme.footer_style);
 
   return (
-    <footer className="pub-footer">
+    <footer className="pub-footer" data-footer-style={footerStyle}>
       <div className="pub-container">
         <div className="pub-footer-cols">
-          <div>
-            <div className="pub-logo" style={{ color: "#ffffff" }}>
-              {site.name || company.name}
-            </div>
+          <div className="pub-footer-brand">
+            <div className="pub-logo">{site.name || company.name}</div>
             {site.tagline ? <p>{site.tagline}</p> : null}
           </div>
 
@@ -69,15 +71,26 @@ export function PublicFooter(): React.ReactElement {
               <ul>
                 {phone ? (
                   <li>
-                    <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>
+                    <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>
+                      <IconPhone size={16} />
+                      {phone}
+                    </a>
                   </li>
                 ) : null}
                 {email ? (
                   <li>
-                    <a href={`mailto:${email}`}>{email}</a>
+                    <a href={`mailto:${email}`}>
+                      <IconMail size={16} />
+                      {email}
+                    </a>
                   </li>
                 ) : null}
-                {company.address ? <li>{company.address}</li> : null}
+                {company.address ? (
+                  <li className="pub-footer-address">
+                    <IconPin size={16} />
+                    {company.address}
+                  </li>
+                ) : null}
               </ul>
             </div>
           ) : null}

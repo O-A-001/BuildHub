@@ -131,7 +131,8 @@ function TimesheetsContent() {
           canManage ? (
             <button
               type="button"
-              className="bhwo-focusable"
+              className="bh-btn"
+              data-variant="primary"
               onClick={() => {
                 create.reset();
                 setCreateOpen(true);

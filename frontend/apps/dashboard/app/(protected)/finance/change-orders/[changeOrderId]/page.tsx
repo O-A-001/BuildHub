@@ -110,17 +110,8 @@ function ChangeOrderActions({
           <button
             key={item.action}
             type="button"
-            className="bhfi-focusable"
-            style={
-              item.action === "apply"
-                ? {
-                    background: financeColors.danger,
-                    borderColor: financeColors.danger,
-                    color: "#fff",
-                    fontWeight: 600,
-                  }
-                : undefined
-            }
+            className="bh-btn"
+            data-variant={item.action === "apply" ? "danger" : "secondary"}
             onClick={() => {
               setSpec(item);
               setReason("");
@@ -209,7 +200,7 @@ function ImpactSummary({ changeOrderId }: { changeOrderId: string }) {
 
   return (
     <section className="stack" style={{ gap: 10 }}>
-      <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.changeOrders.summaryTitle")}</h2>
+      <h2 style={{ margin: 0 }}>{t("finance.changeOrders.summaryTitle")}</h2>
 
       <div className="bhfi-grid-4">
         <FinanceStatCard
@@ -432,14 +423,14 @@ function ChangeOrderDetailContent({ changeOrderId }: { changeOrderId: string }) 
       />
 
       <section className="stack" style={{ gap: 6, ...panelStyle }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.common.field.reason")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.common.field.reason")}</h2>
         <p style={{ margin: 0 }}>{data.reason}</p>
       </section>
 
       <ImpactSummary changeOrderId={changeOrderId} />
 
       <section className="stack" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.changeOrderLines.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.changeOrderLines.title")}</h2>
         {data.lines.length === 0 ? (
           <FinanceEmptyState
             compact
@@ -458,7 +449,7 @@ function ChangeOrderDetailContent({ changeOrderId }: { changeOrderId: string }) 
 
       <section className="stack" style={{ gap: 10 }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{t("finance.changeOrderImpacts.title")}</h2>
+          <h2 style={{ margin: 0 }}>{t("finance.changeOrderImpacts.title")}</h2>
           <p className="muted" style={{ margin: 0, fontSize: 12 }}>
             {t("finance.changeOrderImpacts.immutable")}
           </p>

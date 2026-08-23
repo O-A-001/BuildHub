@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, SyntheticEvent } from "react";
+import { bhFont, bhRadius, bhShadow } from "@buildhub/ui";
 import { useLocale } from "../../../../locale";
 import { financeColors, srOnly, useFinanceSharedStyles } from "./styles";
 import { financeRequestId, isStaleVersionError } from "./errors";
@@ -155,15 +156,19 @@ export function FinanceDialog({
         maxHeight: "85vh",
         overflowY: "auto",
         border: `1px solid ${financeColors.border}`,
-        borderRadius: 12,
-        padding: 20,
+        borderRadius: bhRadius.xl,
+        boxShadow: bhShadow.lg,
+        padding: 24,
         background: financeColors.surface,
         color: financeColors.text,
         ...style,
       }}
     >
-      <div className="stack" style={{ gap: 12 }}>
-        <h2 id={titleId} style={{ margin: 0, fontSize: 18 }}>
+      <div className="stack" style={{ gap: 14 }}>
+        <h2
+          id={titleId}
+          style={{ margin: 0, fontSize: bhFont.size.sectionTitle, fontWeight: 600, lineHeight: 1.25 }}
+        >
           {title}
         </h2>
 
@@ -191,11 +196,20 @@ export function FinanceDialog({
           </p>
         ) : null}
 
-        <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+        <div
+          className="row"
+          style={{
+            justifyContent: "flex-end",
+            gap: 8,
+            paddingTop: 6,
+            borderTop: `1px solid ${financeColors.border}`,
+          }}
+        >
           <button
             ref={cancelRef}
             type="button"
-            className="bhfi-focusable"
+            className="bh-btn"
+            data-variant="secondary"
             onClick={onCancel}
             disabled={pending}
           >
@@ -204,15 +218,11 @@ export function FinanceDialog({
           {onConfirm ? (
             <button
               type="button"
-              className="bhfi-focusable"
+              className="bh-btn"
+              data-variant={danger ? "danger" : "primary"}
               onClick={onConfirm}
               disabled={pending || confirmDisabled}
-              style={{
-                background: danger ? financeColors.danger : financeColors.accent,
-                borderColor: danger ? financeColors.danger : financeColors.accent,
-                color: "#fff",
-                fontWeight: 600,
-              }}
+              aria-busy={pending || undefined}
             >
               {pending ? t("finance.common.saving") : (confirmLabel ?? t("common.confirm"))}
             </button>
@@ -330,10 +340,7 @@ export function FinanceVersionConflictDialog({
 
       {requestId ? (
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          {t("finance.insights.requestId")}:{" "}
-          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
-            {requestId}
-          </span>
+          {t("finance.insights.requestId")}: <code style={{ userSelect: "all" }}>{requestId}</code>
         </p>
       ) : null}
 

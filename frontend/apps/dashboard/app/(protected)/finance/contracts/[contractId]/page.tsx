@@ -603,7 +603,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       />
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contracts.summaryTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contracts.summaryTitle")}</h2>
         {summary.loading && summary.data === null ? (
           <FinanceLoadingState variant="inline" label={t("finance.common.loadingNumbers")} />
         ) : null}
@@ -644,7 +644,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contracts.retentionTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contracts.retentionTitle")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.contracts.retentionHint")}
         </p>
@@ -669,7 +669,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contractLines.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contractLines.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.contractLines.amountHint")}
         </p>
@@ -690,7 +690,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contractMilestones.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contractMilestones.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.contractMilestones.noBackward")}
         </p>
@@ -713,7 +713,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contractRevisions.title")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contractRevisions.title")}</h2>
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
           {t("finance.contractRevisions.immutable")}
         </p>
@@ -736,7 +736,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contracts.commitmentTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contracts.commitmentTitle")}</h2>
         {commitmentId === "" ? (
           <p className="muted" style={{ margin: 0 }}>
             {t("finance.contracts.commitmentPending")}
@@ -747,7 +747,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contracts.invoicesTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contracts.invoicesTitle")}</h2>
         {invoices.loading && invoiceRows.length === 0 ? (
           <FinanceLoadingState variant="inline" />
         ) : invoiceRows.length === 0 ? (
@@ -763,7 +763,7 @@ function ContractDetailContent({ contractId }: { contractId: string }) {
       </section>
 
       <section className="stack" style={{ ...panelStyle, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>{t("finance.contracts.timelineTitle")}</h2>
+        <h2 style={{ margin: 0 }}>{t("finance.contracts.timelineTitle")}</h2>
         <ol className="stack" style={{ margin: 0, padding: 0, listStyle: "none", gap: 10 }}>
           <li className="stack" style={{ gap: 2 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>

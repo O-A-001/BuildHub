@@ -32,16 +32,16 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
+import { IconBack } from "@buildhub/ui";
+import { AuthFrame } from "../components/AuthFrame";
 import { useLocale } from "../locale";
 import { EmailVerificationPanel } from "../features/saas/emailVerification";
-import { SaasPageHeader, useSaasSharedStyles } from "../features/saas/shared";
 
 function VerifyEmailScreen() {
   const { client, me } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
-  useSaasSharedStyles();
 
   // `token` ва `code` ҳарду ҳамон сирранд (як `code_hash` дар база) — линки
   // мактуб якумро мебарад, нусхабардории дастӣ дуюмро.
@@ -61,27 +61,26 @@ function VerifyEmailScreen() {
   }, [fromLink, me]);
 
   return (
-    <div className="center" style={{ alignItems: "flex-start", paddingTop: 32 }}>
-      <div className="stack" style={{ width: "min(560px, 100%)", gap: 16 }}>
-        <SaasPageHeader
-          title={t("saas.signup.verify.title")}
-          subtitle={t("saas.signup.verify.subtitle")}
-        />
-
-        <EmailVerificationPanel
-          api={client.saas.signup}
-          email={email}
-          onEmailChange={setEmail}
-          initialCode={secret}
-          laterLabel={t("saas.signup.verify.toDashboard")}
-          onLater={() => router.replace("/login")}
-        />
-
-        <p className="muted" style={{ margin: 0 }}>
-          <Link href="/login">{t("auth.reset.backToLogin")}</Link>
-        </p>
-      </div>
-    </div>
+    <AuthFrame
+      title={t("saas.signup.verify.title")}
+      // Зерунвонро худи `EmailVerificationPanel` медиҳад — такрор намешавад.
+      maxWidth={520}
+      footer={
+        <Link href="/login">
+          <IconBack size={14} />
+          {t("auth.reset.backToLogin")}
+        </Link>
+      }
+    >
+      <EmailVerificationPanel
+        api={client.saas.signup}
+        email={email}
+        onEmailChange={setEmail}
+        initialCode={secret}
+        laterLabel={t("saas.signup.verify.toDashboard")}
+        onLater={() => router.replace("/login")}
+      />
+    </AuthFrame>
   );
 }
 

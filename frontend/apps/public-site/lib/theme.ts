@@ -27,6 +27,32 @@ export const FONT_ALLOWLIST: readonly string[] = [
   "Golos Text",
 ];
 
+/**
+ * Вариантҳои услуби header/footer — ойинаи `HEADER_STYLES`/`FOOTER_STYLES`-и
+ * backend (`apps/public_site/validators.py`). Қимати бегона ҳеҷ гоҳ ба
+ * атрибути `data-*` намерасад: он ба «default» меафтад, то CSS ҳамеша
+ * варианти маълумро render кунад.
+ */
+export const HEADER_STYLES = ["default", "centered", "minimal", "transparent"] as const;
+export const FOOTER_STYLES = ["default", "minimal", "expanded"] as const;
+
+export type HeaderStyle = (typeof HEADER_STYLES)[number];
+export type FooterStyle = (typeof FOOTER_STYLES)[number];
+
+/** Услуби header-и санҷидашуда ё «default». */
+export function safeHeaderStyle(value: string | null | undefined): HeaderStyle {
+  return (HEADER_STYLES as readonly string[]).includes(value ?? "")
+    ? (value as HeaderStyle)
+    : "default";
+}
+
+/** Услуби footer-и санҷидашуда ё «default». */
+export function safeFooterStyle(value: string | null | undefined): FooterStyle {
+  return (FOOTER_STYLES as readonly string[]).includes(value ?? "")
+    ? (value as FooterStyle)
+    : "default";
+}
+
 /** Рангҳои пешфарз — театри бетараф вақте tenant ҳанӯз ранг надорад. */
 export const DEFAULT_THEME_COLORS = {
   primary: "#1d4ed8",
