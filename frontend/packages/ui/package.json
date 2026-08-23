@@ -3,5 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "main": "src/index.tsx",
-  "types": "src/index.tsx"
+  "types": "src/index.tsx",
+  "dependencies": {
+    "lucide-react": "^1.33.0"
+  }
 }

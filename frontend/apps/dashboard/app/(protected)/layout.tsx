@@ -28,9 +28,36 @@
 // дар ҳар план кор мекунанд. Бастани онҳо ширкати `starter`-ро аз идораи худи
 // обунааш маҳрум мекард — яъне аз роҳи такмили план.
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  BhLogo,
+  IconAudit,
+  IconBranches,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClose,
+  IconConstruction,
+  IconCrm,
+  IconCustomers,
+  IconDashboard,
+  IconDocuments,
+  IconEquipment,
+  IconExecutive,
+  IconFinance,
+  IconIntegrations,
+  IconInventory,
+  IconLogout,
+  IconMembers,
+  IconMenu,
+  IconProcurement,
+  IconProjects,
+  IconSettings,
+  IconWarehouse,
+  IconWorkforce,
+} from "@buildhub/ui";
 import { useAuth } from "@buildhub/auth";
 import { LOCALES } from "@buildhub/i18n";
 import { useLocale } from "../locale";
@@ -48,10 +75,56 @@ import { useEntitlements } from "../features/saas/shared/entitlements";
 // луғати маҳаллии худи модул гирифта мешавад — имзо ҳамон имзои `t` аст.
 import { customersText } from "../features/customers/shared/labels";
 
+type NavGroup = "overview" | "sales" | "operations" | "finance" | "documents" | "admin";
+
 interface NavItem {
   href: string;
   label: string;
   visible: boolean;
+  /** Гурӯҳи сайдбар — ТАНҲО намоиш; дастрасӣ аз `visible` меояд. */
+  group: NavGroup;
+  icon: ReactNode;
+}
+
+/** Тартиби гурӯҳҳо дар сайдбар ва калиди унвони онҳо. */
+const NAV_GROUPS: readonly { code: NavGroup; labelKey: string }[] = [
+  { code: "overview", labelKey: "nav.group.overview" },
+  { code: "sales", labelKey: "nav.group.sales" },
+  { code: "operations", labelKey: "nav.group.operations" },
+  { code: "finance", labelKey: "nav.group.finance" },
+  { code: "documents", labelKey: "nav.group.documents" },
+  { code: "admin", labelKey: "nav.group.admin" },
+];
+
+const SIDEBAR_STORAGE_KEY = "bh.sidebar";
+
+/** Ҳолати сайдбар аз `localStorage` — ҳар хато фурӯ бурда мешавад. */
+function readSidebarRail(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "rail";
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarRail(rail: boolean): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, rail ? "rail" : "full");
+  } catch {
+    /* реҷаи private — ҳолат танҳо дар хотира мемонад */
+  }
+}
+
+/** Ҳарфҳои аввали ном барои аватар; e-mail → ҳарфи аввал. */
+function initialsOf(fullName: string | null | undefined, email: string): string {
+  const source = (fullName ?? "").trim();
+  if (source) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    const first = parts[0]?.[0] ?? "";
+    const second = parts.length > 1 ? parts[parts.length - 1]?.[0] ?? "" : "";
+    return (first + second).toUpperCase();
+  }
+  return (email[0] ?? "?").toUpperCase();
 }
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
@@ -59,6 +132,31 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
   const { hasFeature } = useEntitlements();
   const { t, locale, setLocale } = useLocale();
   const router = useRouter();
+  const pathname = usePathname();
+
+  // Сайдбар: рели танг дар миз (ҳолат дар localStorage) ва drawer дар мобилӣ.
+  const [rail, setRail] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    setRail(readSidebarRail());
+  }, []);
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+  const toggleRail = useCallback(() => {
+    setRail((current) => {
+      writeSidebarRail(!current);
+      return !current;
+    });
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -108,7 +206,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
   if (loading || !me || !companyId) return <div className="center">{t("common.loading")}</div>;
 
   const nav: readonly NavItem[] = [
-    { href: "/dashboard", label: t("nav.dashboard"), visible: true },
+    { href: "/dashboard", label: t("nav.dashboard"), visible: true, group: "overview", icon: <IconDashboard /> },
     // Маркази назорати роҳбарият — АВВАЛИН банд пас аз `/dashboard`.
     // Ин саҳифаи РОҲБАРИЯТ аст: он ҷамъбасти ҳамаи модулҳои поёнро медиҳад,
     // бинобар ин дар ҷои поёни рӯйхат маъно надошт — соҳиби ширкат бояд онро
@@ -117,28 +215,38 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: "/executive",
       label: t("executive.common.moduleName"),
       visible: hasPermission("executive.view") && hasFeature("executive"),
+      group: "overview",
+      icon: <IconExecutive />,
     },
-    { href: "/projects", label: t("nav.projects"), visible: hasPermission("project.view") },
-    { href: "/inventory", label: t("nav.inventory"), visible: hasPermission("unit.view") },
+    { href: "/projects", label: t("nav.projects"), visible: hasPermission("project.view"), group: "operations", icon: <IconProjects /> },
+    { href: "/inventory", label: t("nav.inventory"), visible: hasPermission("unit.view"), group: "sales", icon: <IconInventory /> },
     {
       href: CRM_HOME_HREF,
       label: t("crm.navigation.crm"),
       visible: hasAnyCrmPermission(hasPermission) && hasFeature("crm"),
+      group: "sales",
+      icon: <IconCrm />,
     },
     {
       href: "/construction",
       label: t("construction.common.moduleTitle"),
       visible: hasPermission("construction.view") && hasFeature("construction"),
+      group: "operations",
+      icon: <IconConstruction />,
     },
     {
       href: "/procurement",
       label: t("procurement.common.moduleTitle"),
       visible: hasPermission("procurement.view") && hasFeature("procurement"),
+      group: "operations",
+      icon: <IconProcurement />,
     },
     {
       href: "/warehouse",
       label: t("warehouse.common.moduleTitle"),
       visible: hasPermission("warehouse.view") && hasFeature("warehouse"),
+      group: "operations",
+      icon: <IconWarehouse />,
     },
     // Иҷозат ҳамон `warehouse.view` аст (техника аз анбор ҷудо нашудааст),
     // вале имконияти ПЛАН ҷудост: `equipment` як сатри ҷудои реестр аст ва
@@ -147,11 +255,15 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: "/equipment",
       label: t("equipment.common.moduleTitle"),
       visible: hasPermission("warehouse.view") && hasFeature("equipment"),
+      group: "operations",
+      icon: <IconEquipment />,
     },
     {
       href: "/finance",
       label: t("finance.common.moduleName"),
       visible: hasPermission("finance.view") && hasFeature("finance"),
+      group: "finance",
+      icon: <IconFinance />,
     },
     // Муштариён — пас аз молия ва пеш аз қувваи корӣ: ҳарду бахши «пул» дар
     // паҳлӯи ҳам меистанд, зеро корманди фурӯш аз `/finance` маҳз ба
@@ -164,11 +276,15 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: "/customers",
       label: customersText(locale, "customers.common.moduleName"),
       visible: hasPermission("customers.view") && hasFeature("customer_portal"),
+      group: "sales",
+      icon: <IconCustomers />,
     },
     {
       href: "/workforce",
       label: t("workforce.common.moduleName"),
       visible: hasPermission("workforce.view") && hasFeature("workforce"),
+      group: "operations",
+      icon: <IconWorkforce />,
     },
     // *** МАРКАЗИ ҲУҶҶАТ (Phase 13) — пеш аз «Аъзоён» ***
     //
@@ -188,10 +304,12 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: DOCUMENTS_HOME,
       label: t("documents.common.moduleName"),
       visible: showDocumentsNav(hasPermission, hasFeature),
+      group: "documents",
+      icon: <IconDocuments />,
     },
-    { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view") },
-    { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view") },
-    { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view") },
+    { href: "/members", label: t("nav.members"), visible: hasPermission("membership.view"), group: "admin", icon: <IconMembers /> },
+    { href: "/branches", label: t("nav.branches"), visible: hasPermission("branch.view"), group: "admin", icon: <IconBranches /> },
+    { href: "/audit", label: t("nav.audit"), visible: hasPermission("audit.view"), group: "admin", icon: <IconAudit /> },
     // *** ЯК БАНД БА ҶОИ ДУ (Phase 11) ***
     // Пештар ин ҷо ду банди ҷудо буданд — `/settings/website` ва
     // `/settings/website/homepage`. Ҳарду зерсаҳифаи ҳамон бахши танзимот
@@ -210,6 +328,8 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: SAAS_SETTINGS_HOME,
       label: t("saas.company.settingsTitle"),
       visible: hasAnySaasPermission(hasPermission) || hasPermission("public_site.view"),
+      group: "admin",
+      icon: <IconSettings />,
     },
     // *** ИНТЕГРАТСИЯ (Phase 12) — зери «Танзимот» ***
     //
@@ -229,60 +349,151 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
       href: INTEGRATIONS_HOME,
       label: t("integrations.common.moduleName"),
       visible: showIntegrationsNav(hasPermission, hasFeature),
+      group: "admin",
+      icon: <IconIntegrations />,
     },
   ];
 
+  const company = me.companies.find((item) => item.id === companyId) ?? null;
+  const isActive = (href: string) =>
+    href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const activeItem = nav.find((item) => item.visible && isActive(item.href)) ?? null;
+  const grouped = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: nav.filter((item) => item.visible && item.group === group.code),
+  })).filter((group) => group.items.length > 0);
+  const initials = initialsOf(me.user.full_name, me.user.email);
+
   return (
-    <div>
-      <nav className="nav">
-        <strong>{t("app.title")}</strong>
-        {nav.map((item) =>
-          item.visible ? (
-            <Link key={item.href} href={item.href}>
-              {item.label}
-            </Link>
-          ) : null
-        )}
-        <span style={{ marginLeft: "auto" }} />
-        {/*
-          *** ЗАНГӮЛА (Phase 14) ***
-          Гейт ТАНҲО иҷозат аст — ҳамон коде, ки худи сарҳад талаб мекунад.
-          Он на танҳо намоишро, балки ДАРХОСТРО низ мебандад: бе
-          `notification.view` компонент умуман mount намешавад ва ҳеҷ даъвати
-          `unreadCount()` намеравад. Ин муҳим аст, зеро қабати умумӣ дар ҲАР
-          саҳифа render мешавад ва як дархости 403-мегирифта дар он ҷо ба хатои
-          доимии ҳар кушодани барнома табдил меёфт.
-        */}
-        {showNotificationsBell(hasPermission, hasFeature) ? <NotificationBell /> : null}
-        <div className="row" role="group" aria-label={t("nav.language")}>
-          {LOCALES.map((code) => (
-            <button
-              key={code}
-              type="button"
-              className="muted"
-              // Забони ҷорӣ бо `aria-pressed` эълон мешавад: ранг ягона манбаи
-              // маъно набошад, вагарна корбари screen reader намедонад, ки
-              // ҳозир кадом забон фаъол аст.
-              aria-pressed={code === locale}
-              onClick={() => setLocale(code)}
-            >
-              {t(`locale.${code}`)}
-            </button>
-          ))}
+    <div className="bh-shell" data-rail={rail ? "true" : "false"} data-drawer={drawerOpen ? "open" : "closed"}>
+      <aside className="bh-sidebar" aria-label={t("nav.sidebar")}>
+        <div className="bh-sidebar-head">
+          <Link href="/dashboard" className="bh-logo" style={{ minWidth: 0 }} aria-label={t("app.title")}>
+            <BhLogo text={t("app.title")} onDark size={15} />
+          </Link>
+          <button
+            type="button"
+            className="bh-icon-btn bh-sidebar-close"
+            aria-label={t("nav.closeMenu")}
+            onClick={() => setDrawerOpen(false)}
+          >
+            <IconClose />
+          </button>
+          <button
+            type="button"
+            className="bh-icon-btn bh-rail-toggle"
+            aria-label={rail ? t("nav.expandSidebar") : t("nav.collapseSidebar")}
+            aria-pressed={rail}
+            onClick={toggleRail}
+          >
+            {rail ? <IconChevronRight /> : <IconChevronLeft />}
+          </button>
         </div>
-        <span className="muted">{me.user.email}</span>
-        <button
-          type="button"
-          className="muted"
-          onClick={() => {
-            void logout();
-            router.replace("/login");
-          }}
-        >
-          {t("auth.logout")}
-        </button>
-      </nav>
-      <main className="container">{children}</main>
+        {/*
+          `className="nav"` ҳамчун синфи ҳамсаф мемонад: e2e-и дастӣ
+          `nav.nav a[href="/finance"]`-ро мехонад. Қоидаи визуалӣ надорад.
+        */}
+        <nav className="nav bh-sidebar-scroll" aria-label={t("nav.main")}>
+          {grouped.map((group) => (
+            <ul key={group.code} className="bh-sidebar-group" aria-label={t(group.labelKey)}>
+              <li aria-hidden="true" className="bh-sidebar-group-title" title={t(group.labelKey)}>
+                {t(group.labelKey)}
+              </li>
+              {group.items.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="bh-nav-item"
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    title={rail ? item.label : undefined}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </nav>
+        <div className="bh-sidebar-foot">
+          {company ? (
+            <div className="bh-company" title={company.name}>
+              <strong>{company.name}</strong>
+              <span>{company.slug}</span>
+            </div>
+          ) : null}
+        </div>
+      </aside>
+      <div className="bh-backdrop" aria-hidden="true" onClick={() => setDrawerOpen(false)} />
+      <div className="bh-workspace">
+        <header className="bh-topbar">
+          <button
+            type="button"
+            className="bh-icon-btn bh-menu-toggle"
+            aria-label={t("nav.openMenu")}
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+          >
+            <IconMenu />
+          </button>
+          <div className="bh-topbar-title">
+            {company ? <strong>{company.name}</strong> : <strong>{t("app.title")}</strong>}
+            {activeItem ? (
+              <>
+                <span aria-hidden="true">/</span>
+                <span>{activeItem.label}</span>
+              </>
+            ) : null}
+          </div>
+          <div className="bh-topbar-tools">
+            {/*
+              *** ЗАНГӮЛА (Phase 14) ***
+              Гейт ТАНҲО иҷозат аст — ҳамон коде, ки худи сарҳад талаб мекунад.
+              Он на танҳо намоишро, балки ДАРХОСТРО низ мебандад: бе
+              `notification.view` компонент умуман mount намешавад ва ҳеҷ даъвати
+              `unreadCount()` намеравад. Ин муҳим аст, зеро қабати умумӣ дар ҲАР
+              саҳифа render мешавад ва як дархости 403-мегирифта дар он ҷо ба хатои
+              доимии ҳар кушодани барнома табдил меёфт.
+            */}
+            {showNotificationsBell(hasPermission, hasFeature) ? <NotificationBell /> : null}
+            <div className="bh-locale" role="group" aria-label={t("nav.language")}>
+              {LOCALES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  // Забони ҷорӣ бо `aria-pressed` эълон мешавад: ранг ягона манбаи
+                  // маъно набошад, вагарна корбари screen reader намедонад, ки
+                  // ҳозир кадом забон фаъол аст.
+                  aria-pressed={code === locale}
+                  onClick={() => setLocale(code)}
+                >
+                  {t(`locale.${code}`)}
+                </button>
+              ))}
+            </div>
+            <div className="bh-user" title={me.user.email}>
+              <span className="bh-avatar" aria-hidden="true">
+                {initials}
+              </span>
+              <span className="muted">{me.user.email}</span>
+            </div>
+            <button
+              type="button"
+              className="bh-icon-btn"
+              style={{ width: "auto", paddingLeft: 8, paddingRight: 8, gap: 6 }}
+              aria-label={t("auth.logout")}
+              onClick={() => {
+                void logout();
+                router.replace("/login");
+              }}
+            >
+              <IconLogout size={18} />
+              <span className="bh-logout-label">{t("auth.logout")}</span>
+            </button>
+          </div>
+        </header>
+        <main className="container bh-main">{children}</main>
+      </div>
     </div>
   );
 }

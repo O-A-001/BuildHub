@@ -1,193 +1,208 @@
+/*
+ * BuildHub Dashboard — варақаи глобалӣ.
+ *
+ * Сохтор:
+ *   1. Токенҳо (`--bh-*`) — ҳамон қиматҳое, ки `@buildhub/ui/tokens.ts` дорад.
+ *      Агар ин ҷо тағйир диҳед, он ҷо низ тағйир диҳед; тести `tokens.test.ts`
+ *      ҳарду нусхаро муқоиса мекунад.
+ *   2. Шрифт — Inter, худмизбон (`./fonts/*.woff2`), чор зерминтақа, аз ҷумла
+ *      `cyrillic-ext` барои ҳарфҳои тоҷикӣ (Ӣ Ӯ Ҳ Қ Ҷ Ғ). `font-display: swap`
+ *      — матн ҳеҷ гоҳ ноаён намемонад (офлайн ҳам).
+ *   3. Қоидаҳои унсурӣ (`button`, `input`, `table`) — БЕ синф кор мекунанд.
+ *      `e2e/core/touch-targets.spec.ts` ҳамин файлро аз диск мехонад ва
+ *      қуттиҳои воқеиро чен мекунад: тугмаи луч дар 1440px бо муш 34px
+ *      (зичии кор ҚАСДАН), дар ламс/≤900px 44px; checkbox 16 → 24.
+ *   4. Қабати қадимаи layout (`.stack`, `.row`, `.muted`, `.container`,
+ *      `.table-wrap`, `.card`, шоҳмоти воҳидҳо) — 2 700+ ҷой истифода мешавад.
+ *   5. Қабати нави shell (`.bh-shell`, `.bh-sidebar`, `.bh-topbar`).
+ */
+
+/* 1. Токенҳо ---------------------------------------------------------------- */
 :root {
-  --bg: #f8fafc;
-  --fg: #0f172a;
-  --muted: #64748b;
-  --border: #e5e7eb;
+  --bh-canvas: #f2f3f1;
+  --bh-surface: #ffffff;
+  --bh-surface-muted: #f7f8f6;
+  --bh-surface-sunken: #eceeea;
+  --bh-border: #dcdfe3;
+  --bh-border-strong: #b9bec6;
+  --bh-text: #15181c;
+  --bh-text-strong: #2b3038;
+  --bh-text-muted: #596270;
+  --bh-text-subtle: #8a919c;
+  --bh-primary: #232a33;
+  --bh-primary-hover: #0f1419;
+  --bh-accent: #c84b14;
+  --bh-accent-hover: #a53c0e;
+  --bh-accent-soft: #fde8db;
+  --bh-accent-text: #9a3a0f;
+  --bh-link: #1d4ed8;
+  --bh-danger: #b91c1c;
+  --bh-danger-soft: #fee2e2;
+  --bh-positive: #15803d;
+  --bh-positive-soft: #dcfce7;
+  --bh-warning: #b45309;
+  --bh-warning-soft: #fef3c7;
+  --bh-info: #1d4ed8;
+  --bh-info-soft: #dbeafe;
+  --bh-focus: #232a33;
+  --bh-dark-surface: #1b2027;
+  --bh-dark-raised: #232a33;
+  --bh-dark-border: #2f3740;
+  --bh-dark-text: #d5d9de;
+  --bh-dark-text-muted: #9aa3ad;
+  --bh-dark-accent: #f0763a;
+  --bh-radius-sm: 4px;
+  --bh-radius-md: 6px;
+  --bh-radius-lg: 8px;
+  --bh-radius-xl: 12px;
+  --bh-shadow-sm: 0 1px 2px rgba(21, 24, 28, 0.06);
+  --bh-shadow-md: 0 4px 12px rgba(21, 24, 28, 0.08);
+  --bh-shadow-lg: 0 16px 40px rgba(21, 24, 28, 0.16);
+  --bh-font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bh-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --bh-sidebar-w: 248px;
+  --bh-sidebar-rail-w: 64px;
+  --bh-topbar-h: 56px;
+  --bh-motion: 160ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Номҳои кӯҳна — 900+ ҷой `var(--muted)`/`var(--border)` мехонанд. */
+  --bg: var(--bh-canvas);
+  --fg: var(--bh-text);
+  --muted: var(--bh-text-muted);
+  --border: var(--bh-border);
 }
+
+/* 2. Шрифт ------------------------------------------------------------------ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/inter-cyrillic-ext.woff2") format("woff2");
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/inter-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* 3. Асос ------------------------------------------------------------------- */
 * { box-sizing: border-box; }
 html, body { padding: 0; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
 body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bh-canvas);
+  color: var(--bh-text);
+  font-family: var(--bh-font);
   font-size: 14px;
+  line-height: 1.45;
+  font-feature-settings: "cv11" 1, "ss01" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-a { color: #2563eb; text-decoration: none; }
-input, select {
+h1, h2, h3, h4 { color: var(--bh-text); letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0; }
+h3 { font-size: 15px; font-weight: 600; margin: 0; }
+p { margin: 0 0 8px; }
+a { color: var(--bh-link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, kbd, pre { font-family: var(--bh-mono); font-size: 12px; }
+code { background: var(--bh-surface-sunken); border-radius: var(--bh-radius-sm); padding: 1px 5px; }
+hr { border: 0; border-top: 1px solid var(--bh-border); margin: 16px 0; }
+:focus-visible { outline: 2px solid var(--bh-focus); outline-offset: 2px; }
+
+/* Назоратҳо — БЕ синф. Баландиҳо бо `line-height`-и px сохта мешаванд, то
+ * аз шрифт вобаста набошанд: input 8+8+18+2 = 36, тугма 7+7+18+2 = 34. */
+input, select, textarea {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--bh-border-strong);
+  border-radius: var(--bh-radius-md);
+  background: var(--bh-surface);
+  color: var(--bh-text);
+  font: inherit;
   font-size: 14px;
+  line-height: 18px;
+  transition: border-color var(--bh-motion), box-shadow var(--bh-motion);
 }
-/*
- * `checkbox`/`radio` аз қоидаи боло ҶУДО карда мешаванд.
- *
- * ЧАРО: `width: 100%` ба қуттии интихоб ҳам мерасид ва он дар ҳар ҷо
- * 366×13px мешуд (ченкунӣ дар 390px) — сатри дарозу борики бемаъно.
- * Барои ҳамин 23 ҷои `app/**` ин мушкилро ДАСТӢ бо `style={{ width: 16,
- * height: 16, minWidth: 16 }}` мебастанд — такрори як ислоҳ дар 23 файл ва,
- * муҳимтараш, БЛОКИ ҳар ислоҳи минбаъда: услуби inline аз ҳар қоидаи CSS
- * бартарӣ дорад, бинобар ин media query-и «ҳадафи ламс»-и поён ба онҳо
- * умуман намерасид ва ҳадаф дар телефон 16×16 мемонд.
- *
- * Ҳоло андоза ЯК ҷо эълон мешавад: 16px дар мизи корӣ (айнан ҳамон намуде,
- * ки муаллифон дастӣ месохтанд) ва 24px дар экрани ламсӣ. Услубҳои inline аз
- * ҳамон 23 ҷо бардошта шуданд ва гейти статикӣ бозгашти онҳоро мебандад
- * (`app/__tests__/touch-target.test.ts`).
- */
+input::placeholder, textarea::placeholder { color: var(--bh-text-subtle); }
+input:hover, select:hover, textarea:hover { border-color: var(--bh-text-muted); }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--bh-primary);
+  box-shadow: 0 0 0 3px rgba(35, 42, 51, 0.14);
+}
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--bh-danger); }
+input:disabled, select:disabled, textarea:disabled { background: var(--bh-surface-muted); color: var(--bh-text-muted); cursor: not-allowed; }
+select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23596270' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+textarea { min-height: 84px; resize: vertical; }
+/* checkbox/radio аз қоидаи `width: 100%` ҷудо — 16px дар миз, 24px дар ламс. */
 input[type="checkbox"], input[type="radio"] {
   width: 16px;
   height: 16px;
   padding: 0;
+  margin: 0;
+  accent-color: var(--bh-accent);
+  vertical-align: -2px;
 }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-th { color: var(--muted); font-weight: 600; }
-.container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
-.center { min-height: 100vh; display: grid; place-items: center; }
-.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.stack { display: grid; gap: 16px; }
-/*
- * НИМАИ ДУЮМИ ислоҳи «ҷадвал тамоми саҳифаро мелағжонад».
- *
- * Мавҷи пешин ба ҳар ҷадвал обёрткаи `.table-wrap`/`.bh*-table-wrap`
- * (`overflow-x: auto`) дод ва дар 390px кор кард. Вале дар 768/1024px
- * `/finance/costs` ҳанӯз мелағжид: ЧЕНКУНӢ (`html.scrollWidth` 1187 дар
- * viewport-и 768) нишон дод, ки худи обёртка 1129px паҳн шудааст, на 736px.
- *
- * Сабаб: `.stack` grid аст, ва ҳар grid-item пешфарз `min-width: auto` дорад
- * — яъне «аз андозаи min-content-и худ ХУРДТАР нашав». Вақте ки байни `.stack`
- * ва обёртка боз як `div`-и оддӣ меистад, ин ҳадди поёнӣ ба боло медарояд:
- * роҳчаи grid то min-content-и ҷадвал (1171px) васеъ мешавад, ва обёртка, ки
- * паҳнои `auto` дорад, ҳамон роҳчаро пур мекунад. `overflow-x: auto` дар он
- * лаҳза бекор аст — чизе барои ғелондан намемонад.
- *
- * `min-width: 0` маҳз ҳамон ҳадди поёнии худкорро мебардорад: роҳча ба
- * фазои дастрас (736px) бармегардад, обёртка ҳамон қадар танг мешавад ва
- * ҷадвал ДАР ДОХИЛИ он мелағжад.
- *
- * ЧАРО ин бо ҳисоботи мавҷи пешин («`min-width: 0` кӯмак накард») мухолиф
- * нест: он гоҳ обёртка ҳанӯз вуҷуд НАДОШТ ва `min-width: 0` танҳо роҳчаро
- * танг мекард, дар ҳоле ки худи қуттии `table` васеъ мемонд. Ду ислоҳ маҳз
- * ҶУФТ кор мекунанд — обёртка ҷадвалро мегирад, `min-width: 0` роҳчаро.
- *
- * ЧАРО `.stack > *`, на `.stack *`: ҳадди худкор танҳо ба grid-item дахл
- * дорад, яъне ба фарзандони БЕВОСИТА. Қоидаҳои поёни ин файл (масалан
- * `.card { min-width: 130px }`) баъд меоянд ва бо ҳамон вазн онро мешикананд —
- * ин ҚАСДАН аст: кортҳо ҳадди худро нигоҳ медоранд.
- *
- * ЧЕНКУНИИ ЗИНДА (`document.documentElement.scrollWidth`):
- *   /finance/costs @768  1187 -> 768
- *   /finance/costs @1024 1187 -> 1024
- */
-.stack > * { min-width: 0; }
-/*
- * Обёрткаи ҷадвал — ягона роҳи дурусти пешгирии overflow-и УФУҚИИ САҲИФА.
- *
- * ЧАРО лозим аст: `table` дар globals `width: 100%` дорад, вале ин ҳадди
- * БОЛОӢ нест — қуттии ҷадвал ҳеҷ гоҳ аз паҳнои `min-content`-и худ танг
- * намешавад. Дар `/units` он 954px аст, дар ҳоле ки viewport 390px.
- * Илова бар ин, ҷадвал ҳамчун фарзанди `.stack` (яъне grid-item) бо
- * `min-width: auto` пешфарз роҳчаи grid-ро ҳам то ҳамон `min-content`
- * ВАСЕЪ мекунад — маҳз аз ҳамин сабаб дар `/audit` ҳатто `<h1>` то 543px
- * кашида шуда буд, гарчанде матни он кӯтоҳ аст.
- *
- * `overflow-x: auto` ҳарду мушкилро якбора мебандад:
- *   1. барои grid/flex-item қимати `min-width: auto` ба `0` мубаддал мешавад
- *      — роҳча дигар васеъ намешавад;
- *   2. худи ҷадвал дар дохили обёртка ҳаракат мекунад — контент БУРИДА
- *      намешавад, балки бо scroll-и маҳаллӣ дастрас мемонад.
- *
- * ЧАРО на `min-width: 0` барои фарзандони `.stack`: он танҳо роҳчаро танг
- * мекунад, вале қуттии `table`-ро не — бо ченкунии зинда тасдиқ шуд, ки
- * `document.scrollWidth` дар ҳар чор саҳифа БЕТАҒЙИР мемонад (966/490/555/425).
- *
- * ЧАРО на `overflow: hidden` дар сатҳи саҳифа: он сутунҳои ростро БУРИДА,
- * маълумотро дастнорас мекунад — мушкилро пинҳон мекунад, ҳал намекунад.
- *
- * Ҳамин намуна дар модули workforce аллакай кор мекунад
- * (`features/workforce/shared/styles.ts` — `.bhw-table-wrap`).
- */
-.table-wrap { overflow-x: auto; }
-.error { color: #b91c1c; font-size: 13px; }
-.nav { display: flex; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fff; flex-wrap: wrap; }
-/*
- * ҲАДАФИ ЛАМС дар навбари асосӣ.
- *
- * Ченкунии зинда дар 390px: ҳар 18 истиноди навбар ҳамагӣ 19px БАЛАНДӢ дошт
- * (`a` унсури inline аст ва ҳеҷ padding надорад), дар ҳоле ки ҳадди
- * тавсияшудаи ламс 44px ва ҳадди ҳатмии WCAG 2.5.8 (AA) 24px аст. Онҳо дар
- * ҳафт қатор бо фосилаи ҳамагӣ 16px меистоданд — ангушт мунтазам ба ҳамсоя
- * мерасид. Ин ба ҲАР саҳифаи dashboard дахл дорад, зеро навбар дар
- * `(protected)/layout.tsx` умумист.
- *
- * ЧАРО ДУ ШАРТ БО ВЕРГУЛ:
- *   * `max-width: 900px` — телефон ва планшети амудӣ;
- *   * `pointer: coarse` — планшети уфуқӣ (iPad 1024px) ва ҳар экрани ламсии
- *     калон, ки бо паҳноӣ фарқ карда намешавад.
- * Дар экрани мушдор (`pointer: fine`) аз 900px боло ҳеҷ чиз тағйир намеёбад —
- * зичии навбари мизи корӣ ҲАМОН МЕМОНАД.
- *
- * ЧАРО `display: inline-flex`: `min-height` ба унсури inline умуман амал
- * намекунад. `inline-flex` онро ба қуттӣ табдил медиҳад, вале ҷараёни сатрро
- * (wrap-и `.nav`) нигоҳ медорад — `block` қатораро мешикаст.
- *
- * ЧЕНКУНИИ ЗИНДА (шумораи ҳадафҳои хурдтар аз 24×32px / баландии навбар):
- *   390px  18 -> 0   (навбар 284 -> 333px)
- *   768px  16 -> 0   (навбар 179 -> 195px)
- *   1024px бо ламс  11 -> 0   (навбар 144 -> 149px)
- *   1024/1440px бо муш  БЕТАҒЙИР
- */
-@media (max-width: 900px), (pointer: coarse) {
-  .nav { gap: 2px 6px; padding: 6px 10px; }
-  .nav a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 8px; }
-  .nav button { min-height: 44px; }
+input[type="file"] { padding: 6px; }
+button {
+  padding: 7px 12px;
+  border: 1px solid var(--bh-border-strong);
+  border-radius: var(--bh-radius-md);
+  background: var(--bh-surface);
+  color: var(--bh-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  transition: background-color var(--bh-motion), border-color var(--bh-motion), color var(--bh-motion);
 }
-/*
- * ҲАДАФИ ЛАМС барои ҲАМАИ унсурҳои идоракунӣ, на танҳо навбар.
- *
- * *** ЧАРО МАВҶИ ПЕШИН КИФОЯ НАБУД ***
- * Мавҷи пешин танҳо `.nav`-ро ислоҳ кард ва он ҷо 44px гирифт. Вале худи
- * қоидаҳои поёни ҳамин файл (`button { padding: 8px 12px; font-size: 14px }`
- * ва `input, select { padding: 8px 10px }`) ба ҲАР саҳифа дахл доранд ва
- * қуттии ҳосилшуда аз 44px хеле пасттар аст. Ченкунӣ бо ҳамин `globals.css`
- * дар Chromium, viewport 390×844, `isMobile: false` (ҳамон танзиме, ки
- * shrink-to-fit-ро хомӯш мекунад):
- *
- *   button                  366×34
- *   input[type=text]        366×34
- *   input[type=date]        366×37
- *   select                  366×36
- *   textarea                366×36
- *   input[type=checkbox]     13×13
- *   input[type=radio]        13×13
- *
- * Яъне ҳар тугмаи «Сабт», ҳар майдони филтр ва ҳар қуттии интихоб дар телефон
- * аз ҳадди ламс паст буд — `.nav`-и ислоҳшуда танҳо як сатри болои саҳифаро
- * мепӯшонд.
- *
- * *** ЧАРО ҲАМОН MEDIA QUERY, НА ЯК ҚОИДАИ УМУМӢ ***
- * Шарт айнан ҳамонест, ки `.nav` истифода мебарад — `max-width: 900px` ё
- * `pointer: coarse`. Дар мизи корӣ бо муш ҳеҷ чиз тағйир намеёбад: зичии
- * ҷадвалҳои корӣ (даҳҳо тугма дар як экран) қасдан нигоҳ дошта мешавад, зеро
- * он ҷо ҳадафи 34px бо муш мушкил нест ва 44px рӯйхатҳоро дароз мекард.
- *
- * *** ЧАРО `min-height`, НА `height` ***
- * `height` матни дусатрии тугмаро мебурид. `min-height` танҳо КАФ мегузорад ва
- * ҳар тугмаи баландтар ҳамон қадар мемонад.
- *
- * *** ЧАРО CHECKBOX/RADIO 24px, НА 44px — ва ин ҷо ҳеҷ чиз пинҳон намешавад ***
- * Барои `checkbox`/`radio` худи қуттӣ ҲАМ намуди визуалӣ ва ҲАМ ҳадафи ламс
- * аст: 44×44 як мураббаи азими сиёҳ дар назди матни 14px месохт. 24×24 ҳадди
- * ҲАТМИИ WCAG 2.5.8 (AA) аст, дар ҳоле ки 44×44 талаботи 2.5.5 (AAA) мебошад.
- * Яъне ин ҷо AA қаноатманд мешавад, AAA НЕ — ва ин дар ҳисоботи мавҷ ошкоро
- * сабт шудааст, на ҳамчун «иҷрошуда» нишон дода шудааст. Ҳадафи васеътар аз
- * ҳисоби `<label>`-и печонанда меояд, ки аллакай дар аксари ҷойҳо ҳаст.
- *
- * ЧЕНКУНИИ ПАС (ҳамон харнесс, 390px): 366×44 / 366×44 / 366×44 / 366×44 /
- * 366×44 / 24×24 / 24×24.
- */
+button:hover:not(:disabled) { background: var(--bh-surface-muted); border-color: var(--bh-text-muted); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary, button[data-variant="primary"] { background: var(--bh-accent); border-color: var(--bh-accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--bh-accent-hover); border-color: var(--bh-accent-hover); }
+button.danger { background: var(--bh-danger); border-color: var(--bh-danger); color: #fff; font-weight: 600; }
+button.muted { background: transparent; border-color: transparent; color: var(--bh-text-muted); }
+button.muted:hover:not(:disabled) { background: var(--bh-surface-sunken); color: var(--bh-text); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--bh-border); vertical-align: top; }
+th { color: var(--bh-text-muted); font-weight: 600; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; background: var(--bh-surface-muted); }
+tbody tr:hover > td { background: var(--bh-surface-muted); }
+details > summary { cursor: pointer; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+dialog { border: 1px solid var(--bh-border); border-radius: var(--bh-radius-xl); box-shadow: var(--bh-shadow-lg); color: var(--bh-text); }
+dialog::backdrop { background: rgba(21, 24, 28, 0.52); }
+
+/* Ламс ва экранҳои танг — ҳадафи 44px (WCAG 2.5.8 AAA), checkbox 24px. */
 @media (max-width: 900px), (pointer: coarse) {
   button,
   input:not([type="checkbox"]):not([type="radio"]),
@@ -202,57 +217,167 @@ th { color: var(--muted); font-weight: 600; }
     height: 24px;
     min-width: 24px;
   }
+  /* Синфҳои shell махсустаранд — ҳадафи ламсро ошкоро такрор мекунанд. */
+  .bh-locale button { min-height: 44px; }
+  .bh-topbar button.bh-icon-btn, .bh-sidebar button.bh-icon-btn, .bh-icon-btn { width: 44px; min-height: 44px; }
 }
-.muted { color: var(--muted); }
-button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; }
-button:disabled { opacity: 0.5; cursor: default; }
-.cards { display: flex; gap: 12px; flex-wrap: wrap; }
-.card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; background: #fff; min-width: 130px; }
-.card .k { color: var(--muted); font-size: 12px; }
-.card .v { font-size: 20px; font-weight: 600; margin-top: 4px; }
-/* Chessboard */
+
+/* 4. Қабати layout-и мавҷуда ------------------------------------------------ */
+.container { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; width: 100%; }
+.center { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.stack { display: grid; gap: 16px; }
+/* Grid-item пешфарз `min-width: auto` дорад — ҷадвал роҳчаро васеъ мекард
+ * ва саҳифа уфуқӣ мелағжид (ченкунии зинда: /finance/costs @768 1187 → 768). */
+.stack > * { min-width: 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-lg); background: var(--bh-surface); }
+.table-wrap > table { border-collapse: separate; border-spacing: 0; }
+.table-wrap > table tbody tr:last-child > td { border-bottom: 0; }
+.error { color: var(--bh-danger); font-size: 13px; }
+.muted { color: var(--bh-text-muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+.card { border: 1px solid var(--bh-border); border-radius: var(--bh-radius-lg); padding: 16px 18px; background: var(--bh-surface); min-width: 130px; }
+.card .k { color: var(--bh-text-muted); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.card .v { font-size: 24px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+/* Шоҳмоти воҳидҳо — рангҳои `.st-*` бо `contrast.test.ts` қулфанд (≥ 4.5:1). */
 .floor-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-.floor-label { width: 44px; color: var(--muted); font-size: 12px; text-align: right; }
+.floor-label { width: 44px; color: var(--bh-text-muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .cells { display: flex; gap: 6px; flex-wrap: wrap; }
-.cell { min-width: 56px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; text-align: center; color: #fff; }
+.cell { min-width: 56px; padding: 6px 8px; border-radius: var(--bh-radius-md); border: 1px solid transparent; font-size: 12px; text-align: center; color: #fff; font-variant-numeric: tabular-nums; }
 .cell .num { font-weight: 600; }
-/*
- * *** КОНТРАСТИ КАТАКҲОИ ҲОЛАТ (§15) ***
- *
- * Матни катак 12px аст, яъне «матни оддӣ»-и WCAG 1.4.3 ва ҳадди он 4.5:1
- * мебошад (сатҳи «матни калон» аз 18.66px ғафс ё 24px сар мешавад). Ҳисоби
- * ВОҚЕИИ ratio барои палитраи пешин:
- *
- *   .st-draft      #94a3b8 + сафед  2.56:1   ← аз ҳад дур
- *   .st-reserved   #f59e0b + сафед  2.15:1   ← бадтарин катаки саҳифа
- *   .st-available  #16a34a + сафед  3.30:1
- *
- * Илова бар ин `.cell .px { opacity: 0.9 }` сафедро бо замина омехта мекард ва
- * ratio-и ҲАМАИ катакҳоро боз паст менамуд — ҳатто онҳое, ки дар рақами хом
- * мегузаштанд: `.st-sold` 4.83 -> 4.13 ва `.st-booked` 5.17 -> 4.49. Яъне
- * шаффофият ду катаки СОЗГОРро ҳам ба зери ҳад мебурд. Он бардошта шуд; фарқи
- * визуалии сатри нарх аз рақами хона тавассути `font-weight: 600`-и `.num`
- * нигоҳ дошта мешавад — ҳамон тавре ки пештар низ буд.
- *
- * *** ЧАРО `reserved` РАНГАШРО НАГУМ КАРД ***
- * Барои каҳрабо матни сафед дар ҳеҷ сояи қобили қабул ба 4.5 намерасад
- * (#d97706 -> 3.19, #b45309 -> 5.02 вале дигар «каҳрабо» нест). Ба ҷои
- * хароб кардани ранги ҲОЛАТ, матн торик карда шуд — маҳз ҳамон роҳе, ки
- * `.st-archived` аллакай истифода мебарад. Ratio 8.31:1 ва ранги «интизор»
- * барои корбар ҳамон қадар шинос мемонад.
- *
- * ЧЕНКУНИИ ПАС (матн + замина): draft 4.76 · available 5.02 · reserved 8.31 ·
- * booked 5.17 · sold 4.83 · blocked 5.70 · unavailable 7.58 · archived 12.02.
- * Гейт: `app/__tests__/contrast.test.ts`.
- */
-.st-draft { background: #64748b; }
+.st-draft { background: #6b7280; }
 .st-available { background: #15803d; }
-.st-reserved { background: #f59e0b; color: #0f172a; }
-.st-booked { background: #2563eb; }
-.st-sold { background: #dc2626; }
-.st-blocked { background: #7c3aed; }
-.st-unavailable { background: #475569; }
-.st-archived { background: #cbd5e1; color: #0f172a; }
+.st-reserved { background: #d97706; color: #1f2937; }
+.st-booked { background: #2a62c9; }
+.st-sold { background: #b91c1c; }
+.st-blocked { background: #6d28d9; }
+.st-unavailable { background: #4b5563; }
+.st-archived { background: #cbd5e1; color: #1f2937; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
 .legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-@media (max-width: 640px) { .container { padding: 16px 12px; } }
+
+/* 5. Shell — сайдбар + топбар + фазои кор ----------------------------------- */
+.bh-shell { display: grid; grid-template-columns: var(--bh-sidebar-w) minmax(0, 1fr); min-height: 100vh; }
+.bh-shell[data-rail="true"] { grid-template-columns: var(--bh-sidebar-rail-w) minmax(0, 1fr); }
+.bh-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bh-dark-surface);
+  color: var(--bh-dark-text);
+  border-right: 1px solid var(--bh-dark-border);
+  overflow: hidden;
+  z-index: 30;
+}
+.bh-sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: var(--bh-topbar-h); padding: 0 12px 0 16px; border-bottom: 1px solid var(--bh-dark-border); flex: 0 0 auto; }
+.bh-sidebar-scroll { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 10px 10px 16px; scrollbar-width: thin; scrollbar-color: var(--bh-dark-border) transparent; }
+.bh-sidebar-group { margin: 0 0 6px; padding: 0; list-style: none; }
+.bh-sidebar-group-title { display: block; padding: 12px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bh-dark-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-sidebar a.bh-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: var(--bh-radius-md);
+  color: var(--bh-dark-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  position: relative;
+  transition: background-color var(--bh-motion), color var(--bh-motion);
+}
+.bh-sidebar a.bh-nav-item > svg { flex: 0 0 auto; color: var(--bh-dark-text-muted); }
+.bh-sidebar a.bh-nav-item > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-sidebar a.bh-nav-item:hover { background: var(--bh-dark-raised); color: #fff; text-decoration: none; }
+.bh-sidebar a.bh-nav-item:hover > svg { color: #fff; }
+.bh-sidebar a.bh-nav-item[aria-current="page"] { background: var(--bh-dark-raised); color: #fff; font-weight: 600; }
+.bh-sidebar a.bh-nav-item[aria-current="page"] > svg { color: var(--bh-dark-accent); }
+/* Хати «сатҳ» — тасмаи 3px дар чап: ҳамон нишондиҳандаи интихоб, ки аз ранг
+ * вобаста нест (шакл + вазни матн). */
+.bh-sidebar a.bh-nav-item[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--bh-dark-accent); }
+.bh-sidebar a.bh-nav-item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.bh-sidebar-foot { flex: 0 0 auto; padding: 10px; border-top: 1px solid var(--bh-dark-border); display: grid; gap: 6px; }
+.bh-sidebar .bh-company { display: grid; gap: 2px; padding: 6px 10px; min-width: 0; }
+.bh-sidebar .bh-company strong { font-size: 13px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-sidebar .bh-company span { font-size: 11.5px; color: var(--bh-dark-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-sidebar button.bh-icon-btn { background: transparent; border-color: transparent; color: var(--bh-dark-text-muted); }
+.bh-sidebar button.bh-icon-btn:hover:not(:disabled) { background: var(--bh-dark-raised); color: #fff; border-color: transparent; }
+.bh-sidebar button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.bh-shell[data-rail="true"] .bh-sidebar-group-title,
+.bh-shell[data-rail="true"] .bh-sidebar a.bh-nav-item > span,
+.bh-shell[data-rail="true"] .bh-company,
+.bh-shell[data-rail="true"] .bh-sidebar-head .bh-logo > span:last-child { display: none; }
+.bh-shell[data-rail="true"] .bh-sidebar a.bh-nav-item { justify-content: center; padding: 0; }
+.bh-shell[data-rail="true"] .bh-sidebar-head { justify-content: center; padding: 0; }
+.bh-shell[data-rail="true"] .bh-sidebar-scroll { padding: 10px 8px; }
+.bh-shell[data-rail="true"] .bh-sidebar a.bh-nav-item[aria-current="page"]::before { left: -8px; }
+.bh-workspace { min-width: 0; display: flex; flex-direction: column; }
+.bh-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--bh-topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 0 16px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(1.2) blur(8px);
+  border-bottom: 1px solid var(--bh-border);
+}
+.bh-topbar-title { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--bh-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-topbar-title strong { color: var(--bh-text); font-weight: 600; }
+.bh-topbar-tools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.bh-topbar button.bh-icon-btn, .bh-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; background: transparent; border-color: transparent; color: var(--bh-text-muted); }
+.bh-topbar button.bh-icon-btn:hover:not(:disabled) { background: var(--bh-surface-sunken); color: var(--bh-text); border-color: transparent; }
+.bh-topbar .bh-user { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 8px; font-size: 13px; color: var(--bh-text-muted); min-width: 0; max-width: 260px; }
+.bh-topbar .bh-user > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bh-avatar { width: 28px; height: 28px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--bh-surface-sunken); color: var(--bh-text-strong); font-size: 12px; font-weight: 700; flex: 0 0 auto; letter-spacing: 0.02em; }
+.bh-locale { display: inline-flex; gap: 0; border: 1px solid var(--bh-border); border-radius: var(--bh-radius-md); overflow: hidden; background: var(--bh-surface); }
+.bh-locale button { border: 0; border-radius: 0; padding: 0 9px; min-height: 30px; height: 30px; font-size: 12px; font-weight: 600; color: var(--bh-text-muted); background: transparent; letter-spacing: 0.04em; }
+.bh-locale button + button { border-left: 1px solid var(--bh-border); }
+.bh-locale button[aria-pressed="true"] { background: var(--bh-primary); color: #fff; }
+.bh-locale button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--bh-surface-sunken); color: var(--bh-text); }
+.bh-main { flex: 1 1 auto; min-width: 0; }
+.bh-main > .container { padding-top: 24px; }
+.bh-backdrop { display: none; }
+.bh-sidebar-close { display: none; }
+/* Навбари кӯҳна `.nav` — ҳамчун синфи ҳамсафи `<nav>`-и сайдбар мемонад
+ * (e2e: `nav.nav a[href="/finance"]`). Қоидаи визуалӣ надорад. */
+.nav { display: block; }
+
+@media (max-width: 1100px) {
+  .bh-shell { grid-template-columns: var(--bh-sidebar-rail-w) minmax(0, 1fr); }
+  .bh-shell[data-rail="false"] { grid-template-columns: var(--bh-sidebar-w) minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .bh-shell, .bh-shell[data-rail="true"], .bh-shell[data-rail="false"] { grid-template-columns: minmax(0, 1fr); }
+  .bh-sidebar { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform 200ms cubic-bezier(0.2, 0, 0, 1); box-shadow: none; }
+  .bh-shell[data-drawer="open"] .bh-sidebar { transform: translateX(0); box-shadow: var(--bh-shadow-lg); }
+  .bh-shell[data-drawer="open"] .bh-backdrop { display: block; position: fixed; inset: 0; background: rgba(21, 24, 28, 0.45); z-index: 25; }
+  .bh-shell .bh-sidebar-group-title, .bh-shell .bh-sidebar a.bh-nav-item > span, .bh-shell .bh-company { display: block; }
+  .bh-shell .bh-sidebar a.bh-nav-item { justify-content: flex-start; padding: 0 10px; min-height: 44px; }
+  .bh-shell .bh-sidebar-head { justify-content: space-between; padding: 0 8px 0 16px; }
+  .bh-shell .bh-sidebar-head .bh-logo > span:last-child { display: inline; }
+  .bh-sidebar-close { display: inline-flex; }
+  .bh-rail-toggle { display: none; }
+  .bh-topbar { padding: 0 12px; gap: 8px; }
+  .bh-topbar .bh-user > span { display: none; }
+  .bh-topbar .bh-logout-label { display: none; }
+  .container { padding: 16px 14px 40px; }
+}
+@media (min-width: 901px) {
+  .bh-menu-toggle { display: none; }
+}
+@media (max-width: 640px) {
+  .container { padding: 14px 12px 40px; }
+  h1 { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
