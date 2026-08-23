@@ -104,37 +104,47 @@ const SUBNAV: readonly SubnavItem[] = [
  * модул аст ва такрори он дар понздаҳ саҳифа маънои понздаҳ нусхаи debounce
  * ва понздаҳ ҷои фаромӯш кардани он мебуд.
  */
-export function ExecutiveSubnav() {
-  const { t } = useLocale();
+/** Гурӯҳҳои панели паҳлӯи МИР — танҳо намоиш; дастрасӣ аз `permission` меояд. */
+export type ExecutiveNavGroup = "overview" | "monitoring" | "analytics" | "tools";
+
+export const EXECUTIVE_NAV_GROUPS: readonly { group: ExecutiveNavGroup; labelKey: string }[] = [
+  { group: "overview", labelKey: "executive.nav.company" },
+  { group: "monitoring", labelKey: "executive.nav.monitoring" },
+  { group: "analytics", labelKey: "executive.nav.analytics" },
+  { group: "tools", labelKey: "executive.nav.tools" },
+];
+
+function groupOf(href: string): ExecutiveNavGroup {
+  const r: Record<string, string> = executiveRoutes as unknown as Record<string, string>;
+  if ([r.overview, executiveRoutes.projects, executiveRoutes.portfolio].includes(href)) return "overview";
+  if ([r.risks, r.riskMatrix, r.alerts, r.inbox, r.targets].includes(href)) return "monitoring";
+  if ([r.settings, r.review, r.reports].includes(href)) return "tools";
+  return "analytics";
+}
+
+/** Бандҳои намоёни панел, гурӯҳбандишуда — барои `(protected)/executive/layout.tsx`. */
+export function useExecutiveNav(): { group: ExecutiveNavGroup; labelKey: string; items: SubnavItem[] }[] {
   const { hasPermission } = useAuth();
-  const pathname = usePathname();
-
   const items = SUBNAV.filter((item) => hasPermission(item.permission));
-  if (items.length === 0) return null;
+  return EXECUTIVE_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: items.filter((item) => groupOf(item.href) === group.group),
+  })).filter((group) => group.items.length > 0);
+}
 
+export function isExecutiveNavActive(href: string, pathname: string): boolean {
+  if (href === executiveRoutes.overview) return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Ҷустуҷӯи умумии модул (§87, §90). Бандҳои бахш акнун дар панели паҳлӯи
+ * `(protected)/executive/layout.tsx` меистанд — ҳамон намунаи CRM; ин ҷо
+ * танҳо ҷустуҷӯ монд, то ҳар саҳифа онро як бор дошта бошад.
+ */
+export function ExecutiveSubnav() {
   return (
-    <div
-      className="row"
-      style={{ gap: 12, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}
-    >
-      <nav aria-label={t("executive.dashboard.subnav")} className="bhx-tabs">
-        {items.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="bhx-tab bhx-focusable"
-              aria-current={active ? "page" : undefined}
-              aria-selected={active}
-              role="tab"
-            >
-              {t(item.labelKey)}
-            </Link>
-          );
-        })}
-      </nav>
-
+    <div className="row" style={{ justifyContent: "flex-end" }}>
       <ExecutiveSearch />
     </div>
   );

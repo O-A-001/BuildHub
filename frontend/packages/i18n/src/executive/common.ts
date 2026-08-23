@@ -19,6 +19,9 @@ export const common: ExecutiveNamespace = {
     // --- навигатсия (§88) ---
     "executive.nav.overview": "Шарҳи умумӣ",
     "executive.nav.company": "Ширкат",
+    "executive.nav.monitoring": "Мониторинг",
+    "executive.nav.analytics": "Таҳлил",
+    "executive.nav.tools": "Абзорҳо",
     "executive.nav.portfolio": "Портфели лоиҳаҳо",
     "executive.nav.sales": "Фурӯш",
     "executive.nav.financial": "Молия",
@@ -122,6 +125,9 @@ export const common: ExecutiveNamespace = {
 
     "executive.nav.overview": "Обзор",
     "executive.nav.company": "Компания",
+    "executive.nav.monitoring": "Мониторинг",
+    "executive.nav.analytics": "Аналитика",
+    "executive.nav.tools": "Инструменты",
     "executive.nav.portfolio": "Портфель проектов",
     "executive.nav.sales": "Продажи",
     "executive.nav.financial": "Финансы",
@@ -218,6 +224,9 @@ export const common: ExecutiveNamespace = {
 
     "executive.nav.overview": "Overview",
     "executive.nav.company": "Company",
+    "executive.nav.monitoring": "Monitoring",
+    "executive.nav.analytics": "Analytics",
+    "executive.nav.tools": "Tools",
     "executive.nav.portfolio": "Project portfolio",
     "executive.nav.sales": "Sales",
     "executive.nav.financial": "Finance",
