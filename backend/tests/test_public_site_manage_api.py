@@ -152,6 +152,38 @@ class TestSettingsEndpoint:
         assert after["row_version"] == first["row_version"]
         assert after["tagline"] == first["tagline"]
 
+    def test_patch_with_unchanged_path_slug_is_not_a_unique_violation(self, tenant):
+        """РЕГРЕСС: сабти формаи пурра бо ``path_slug``-и бетағйир 200 аст.
+
+        Frontend ҳангоми «Нигоҳ доштан» ҲАМЕША баданашро пурра мефиристад —
+        аз ҷумла ``path_slug``-и мавҷуда. Validator-и uniqueness-и DRF (аз
+        UniqueConstraint-и модел) дар serializer-и БЕ instance сатри ҷориро
+        аз худаш истисно карда наметавонист ва ҳар сабт 400 «алакай вуҷуд
+        дорад» мегирифт (чени зинда: PATCH settings, request_id
+        03ebca585fb3b35804a9e24889bb5c83).
+        """
+        company, _, client = tenant
+        first = client.get(SETTINGS_URL).json()
+        assert first["path_slug"] != ""
+
+        response = client.patch(
+            SETTINGS_URL,
+            {
+                "expected_version": first["row_version"],
+                "path_slug": first["path_slug"],
+                "subdomain": first["subdomain"],
+                "contact_phone": "+992 900 00 00 00",
+                "contact_email": "office@example.tj",
+            },
+            format="json",
+        )
+
+        assert response.status_code == 200, response.data
+        body = response.json()
+        assert body["path_slug"] == first["path_slug"]
+        assert body["contact_phone"] == "+992 900 00 00 00"
+        assert body["row_version"] == first["row_version"] + 1
+
     def test_the_writable_feature_flags_still_work(self, tenant):
         """КОНТРОЛИ МАНФӢ: номи ДУРУСТИ майдон бемонеа мегузарад."""
         company, _, client = tenant

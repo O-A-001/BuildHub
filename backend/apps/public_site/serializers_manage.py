@@ -118,6 +118,12 @@ class PublicSiteSettingsUpdateSerializer(serializers.ModelSerializer):
     _ALLOWED_EXTRA_KEYS = frozenset({"expected_version"})
 
     subdomain = serializers.CharField(max_length=63, required=False, allow_blank=True)
+    #: ``path_slug`` низ БЕ validator-и uniqueness-и DRF: serializer дар view
+    #: бе ``instance`` сохта мешавад, пас validator сатри ҶОРИРО аз худаш
+    #: истисно карда наметавонист ва ҳар PATCH бо slug-и бетағйир 400 «алакай
+    #: вуҷуд дорад» мегирифт. Ягонагиро ``full_clean`` дар service месанҷад —
+    #: он ``pk``-и худи сатрро дуруст истисно мекунад.
+    path_slug = serializers.SlugField(max_length=63, required=False, allow_blank=True)
     logo = serializers.UUIDField(required=False, allow_null=True)
     logo_dark = serializers.UUIDField(required=False, allow_null=True)
     favicon = serializers.UUIDField(required=False, allow_null=True)
