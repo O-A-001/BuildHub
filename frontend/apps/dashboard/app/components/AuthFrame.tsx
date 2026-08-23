@@ -31,6 +31,7 @@ import {
   bhDark,
   bhFont,
   bhRadius,
+  bhShadow,
 } from "@buildhub/ui";
 import { useLocale } from "../locale";
 
@@ -43,14 +44,16 @@ export const AUTH_FRAME_CSS = `
 .bh-auth-art { width: min(100%, 360px); margin-left: auto; opacity: 0.9; }
 .bh-auth-art svg { display: block; width: 100%; height: auto; }
 .bh-auth-level { height: 3px; width: 56px; background: ${bhDark.accent}; border-radius: 1px; }
-.bh-auth-main { display: flex; flex-direction: column; min-width: 0; padding: 20px 32px 40px; }
+.bh-auth-main { display: flex; flex-direction: column; min-width: 0; padding: 20px 32px 40px; background: ${bhColors.canvas}; }
 .bh-auth-top { display: flex; justify-content: flex-end; align-items: center; min-height: 32px; }
 .bh-auth-body { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
 .bh-auth-body[data-align=start] { align-items: flex-start; }
-.bh-auth-col { width: 100%; display: grid; gap: 20px; min-width: 0; }
+.bh-auth-col { width: 100%; display: grid; gap: 20px; min-width: 0; background: ${bhColors.surface}; border: 1px solid ${bhColors.border}; border-radius: ${bhRadius.xl}px; padding: 32px 32px 30px; box-shadow: ${bhShadow.md}; }
+.bh-auth-level-light { height: 3px; width: 44px; background: ${bhColors.accent}; border-radius: 1px; margin-bottom: 10px; }
+.bh-auth-col input:not([type=checkbox]):not([type=radio]), .bh-auth-col select { min-height: 44px; padding: 11px 12px; font-size: 15px; border-radius: ${bhRadius.lg}px; }
 .bh-auth-head { display: grid; gap: 6px; }
 .bh-auth-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${bhColors.textMuted}; }
-.bh-auth-head h1 { margin: 0; font-size: ${bhFont.size.pageTitle}px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: ${bhColors.text}; overflow-wrap: anywhere; }
+.bh-auth-head h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: ${bhColors.text}; overflow-wrap: anywhere; }
 .bh-auth-subtitle { margin: 0; font-size: 14px; line-height: 1.5; color: ${bhColors.textMuted}; }
 .bh-auth-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 4px; font-size: 13px; color: ${bhColors.textMuted}; }
 .bh-auth-footer a { display: inline-flex; align-items: center; gap: 6px; }
@@ -98,6 +101,8 @@ export const AUTH_FRAME_CSS = `
 @keyframes bh-auth-pulse { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (max-width: 900px) {
   .bh-auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .bh-auth-col { border: 0; border-radius: 0; padding: 8px 0 0; box-shadow: none; background: transparent; }
+  .bh-auth-main { background: ${bhColors.surface}; }
   .bh-auth-brand { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 56px; padding: 0 16px; border-right: 0; border-bottom: 1px solid ${bhDark.border}; }
   .bh-auth-foot { display: none; }
   .bh-auth-main { padding: 12px 16px 32px; }
@@ -209,6 +214,7 @@ export function AuthFrame({
         <div className="bh-auth-body" data-align={align}>
           <div className="bh-auth-col" style={{ maxWidth }}>
             <header className="bh-auth-head">
+              <span className="bh-auth-level-light" aria-hidden="true" />
               {eyebrow ? <div className="bh-auth-eyebrow">{eyebrow}</div> : null}
               <h1 id={titleId}>{title}</h1>
               {subtitle ? <p className="bh-auth-subtitle">{subtitle}</p> : null}

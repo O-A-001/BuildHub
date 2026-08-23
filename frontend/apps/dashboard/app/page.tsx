@@ -71,6 +71,7 @@ const LANDING_CSS = `
 .bh-landing-locale button:hover:not(:disabled) { color: #ffffff; background: ${bhDark.surfaceRaised}; }
 .bh-landing-art { position: relative; min-height: 280px; }
 .bh-landing-section { padding: 64px 0 8px; }
+.bh-landing-section:last-of-type { padding-bottom: 64px; }
 .bh-landing-section h2 { margin: 0 0 8px; font-size: clamp(22px, 3vw, 30px); font-weight: 700; letter-spacing: -0.01em; }
 .bh-landing-section > .bh-landing-sub { margin: 0 0 28px; font-size: 15px; color: ${bhColors.textMuted}; max-width: 640px; }
 .bh-landing-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
@@ -87,13 +88,8 @@ const LANDING_CSS = `
 .bh-landing-trust { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .bh-landing-trust-item { display: flex; gap: 12px; align-items: flex-start; background: ${bhColors.surface}; border: 1px solid ${bhColors.border}; border-radius: 8px; padding: 16px; font-size: 13px; line-height: 1.55; color: ${bhColors.textStrong}; }
 .bh-landing-trust-item > svg { flex: 0 0 auto; color: ${bhColors.accentText}; margin-top: 1px; }
-.bh-landing-cta-band { margin: 64px 0 0; background: ${bhDark.surface}; }
-.bh-landing-cta-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 40px 0; }
-.bh-landing-cta-inner h2 { margin: 0; font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; color: #ffffff; }
 .bh-landing-footer { background: ${bhDark.surface}; border-top: 1px solid ${bhDark.border}; color: ${bhDark.textMuted}; }
-.bh-landing-footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 20px 0; font-size: 13px; }
-.bh-landing-footer a { color: ${bhDark.textMuted}; }
-.bh-landing-footer a:hover { color: ${bhDark.text}; }
+.bh-landing-footer-inner { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 20px 0; font-size: 13px; }
 @media (max-width: 900px) {
   .bh-landing-hero-grid { grid-template-columns: minmax(0, 1fr); padding: 44px 0 52px; gap: 24px; }
   .bh-landing-art { display: none; }
@@ -275,21 +271,6 @@ export default function Home() {
           </div>
         </section>
 
-        <div className="bh-landing-cta-band">
-          <div className="bh-landing-inner">
-            <div className="bh-landing-cta-inner">
-              <h2>{t("landing.hero.title")}</h2>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <Link href="/signup" className="bh-landing-btn" data-variant="primary">
-                  {t("landing.cta.start")}
-                </Link>
-                <Link href="/login" className="bh-landing-btn" data-variant="ghost-dark">
-                  {t("landing.cta.login")}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
       </main>
 
       <footer className="bh-landing-footer">
@@ -298,7 +279,6 @@ export default function Home() {
             <span>
               {t("app.title")} — {t("landing.footer.tagline")}
             </span>
-            <a href="/api/docs/">{t("landing.footer.docs")}</a>
           </div>
         </div>
       </footer>
