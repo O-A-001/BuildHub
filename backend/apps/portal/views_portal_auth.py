@@ -35,7 +35,9 @@ from apps.authentication import services as auth_services
 from apps.common import exceptions as err
 from apps.common.permissions_drf import IsCustomerMembership
 from apps.common.throttling import PublicScopedRateThrottle, ThrottleScope
+from apps.common.utils.security import hash_token
 from apps.memberships.models import Membership, MemberType
+from apps.portal.models import CustomerInvitation
 
 from . import cookies_portal as cookies
 from . import services_customer
@@ -62,6 +64,23 @@ def _resolve_company(request):
 
     resolve_request_tenant(request)
     return getattr(request, "company", None)
+
+
+def _company_from_invitation_token(raw_token: str):
+    """Ширкати даъватнома аз рӯи токени хом, ё ``None``.
+
+    Танҳо ҷустуҷӯи ширкат аст — ҳеҷ санҷиши эътибор ин ҷо иҷро намешавад:
+    revoked/expired/attempts дар ``accept_invitation`` бо қулфи сатр санҷида
+    мешаванд ва он ҷо ягона ҷои ҳақиқат мемонад.
+    """
+    if not raw_token:
+        return None
+    invitation = (
+        CustomerInvitation.objects.filter(token_hash=hash_token(raw_token))
+        .select_related("company")
+        .first()
+    )
+    return invitation.company if invitation is not None else None
 
 
 def _customer_company_for_user(user):
@@ -206,6 +225,27 @@ class PortalActivateView(APIView):
         payload.is_valid(raise_exception=True)
 
         company = _resolve_company(request)
+        if company is None:
+            # *** ЧАРО ИН ҶО FALLBACK ҲАСТ ***
+            #
+            # Ин ҷо танҳо `CompanyRequired` бармегашт ва занҷири даъвати
+            # муштарӣ ҳеҷ гоҳ ба охир намерасид: мактуб истиноди
+            # `…/customer/activate?token=…` мефиристад, ки ҳеҷ tenant надорад
+            # — на зерсоҳа, на сарлавҳа, на токени вуруд (ҳанӯз ҳисоб нест).
+            # Чени зинда дар ширкати нав: `POST /portal/auth/activate/` →
+            # `400 company_required`, ва муштарӣ ҳеҷ роҳи фаъол кардани
+            # кабинет надошт.
+            #
+            # `PortalLoginView` ҳамин ҳолатро аллакай ҳал мекунад: агар
+            # tenant аз дархост ҳал нашавад, вай онро аз ХУДИ корбар мегирад.
+            # Ин ҷо ҳамон қоида татбиқ мешавад, танҳо манбаъ токен аст —
+            # даъватнома аз рӯи `token_hash` ЯГОНА аст ва худаш ширкатро
+            # медонад.
+            #
+            # Ин доираро суст НАМЕКУНАД: токени хом ҳамон сирре мемонад, ки
+            # буд, ва ҳамаи санҷишҳои `accept_invitation` (revoked/expired/
+            # attempts) бетағйир иҷро мешаванд.
+            company = _company_from_invitation_token(payload.validated_data["token"])
         if company is None:
             raise err.CompanyRequired("Ширкатро муайян кардан нашуд.")
 

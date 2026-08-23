@@ -36,6 +36,8 @@ export const pickers: ConstructionNamespace = {
     // --- интихоби ҷойгиршавӣ ---
     "construction.location.kind": "Навъи ҷойгиршавӣ",
     "construction.location.label": "Ҷойгиршавӣ",
+    "construction.location.add": "Илова кардани ҷойгиршавӣ",
+    "construction.location.addKind": "Навъи ҷойгиршавии нав",
     "construction.location.manualHint":
       "Аввал навъро интихоб кунед — рӯйхат аз рӯи он кӯтоҳ мешавад.",
   },
@@ -60,6 +62,8 @@ export const pickers: ConstructionNamespace = {
     // --- выбор локации ---
     "construction.location.kind": "Тип локации",
     "construction.location.label": "Локация",
+    "construction.location.add": "Добавить локацию",
+    "construction.location.addKind": "Тип новой локации",
     "construction.location.manualHint":
       "Сначала выберите тип — список сократится по нему.",
   },
@@ -84,6 +88,8 @@ export const pickers: ConstructionNamespace = {
     // --- location picker ---
     "construction.location.kind": "Location kind",
     "construction.location.label": "Location",
+    "construction.location.add": "Add location",
+    "construction.location.addKind": "New location kind",
     "construction.location.manualHint":
       "Pick the kind first — the list narrows down accordingly.",
   },

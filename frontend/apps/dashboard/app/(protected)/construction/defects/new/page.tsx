@@ -27,6 +27,7 @@ import {
   DEFECT_PRIORITIES,
   DEFECT_RESPONSIBLE_PARTY_KINDS,
   DEFECT_SEVERITIES,
+  type ConstructionLocationCreateBody,
   type DefectCreateBody,
 } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
@@ -90,6 +91,7 @@ function DefectCreateContent() {
 
   const fieldErrors = errors.fieldErrors(create.error);
   const disabled = create.loading;
+  const [creatingLocation, setCreatingLocation] = useState(false);
 
   const submit = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -196,6 +198,26 @@ function DefectCreateContent() {
           hint={project === "" ? t("construction.common.noProjectSelected") : undefined}
           error={fieldErrors.location}
           testId="defect-location-picker"
+          creating={creatingLocation}
+          onCreate={async (choice) => {
+            // Ҷойгиршавии нав маҳз аз ҳамин ҷо: бе он тугмаи «Сохтан»-и нуқс
+            // дар ширкати НАВ абадӣ хомӯш мемонад (ниг. шарҳи `onCreate`).
+            if (project === "") return;
+            setCreatingLocation(true);
+            try {
+              const created = await client.construction.locations.create({
+                project,
+                kind: choice.kind,
+                ...(choice.zone === ""
+                  ? {}
+                  : { zone: choice.zone as ConstructionLocationCreateBody["zone"] }),
+              });
+              locations.reload();
+              patch({ location: created.id });
+            } finally {
+              setCreatingLocation(false);
+            }
+          }}
         />
 
         <ConstructionField

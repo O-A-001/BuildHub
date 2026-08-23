@@ -247,7 +247,22 @@ export function TaskFormView({
     >
       <ConstructionPageHeader
         title={mode === "edit" ? t("construction.tasks.editTitle") : t("construction.tasks.createTitle")}
-        titleId="construction-task-form-title"
+        // *** ЧАРО ИН ID «-heading» АСТ, НА «-title» ***
+        //
+        // Пештар ин ҷо `construction-task-form-title` буд — АЙНАН ҳамон сатре,
+        // ки поёнтар `id`-и майдони ҲАТМИИ «Сарлавҳа» мебошад. Ду унсур бо як
+        // `id` HTML-и нодуруст аст, ва `document.getElementById` ҳамеша
+        // АВВАЛИНро медиҳад — яъне `<h1>`.
+        //
+        // Оқибати ченшуда дар браузери зинда:
+        //     label[for="construction-task-form-title"] → мерасад ба: h1
+        // Яъне майдони ҳатмии «Сарлавҳа» барои screen reader БЕ НОМ мемонад ва
+        // клики label ба он фокус намедиҳад. Дар ҳамин ҳол Playwright
+        // `strict mode violation` медод — ҳамон бархӯрд, вале барои абзор.
+        //
+        // Сарлавҳаи саҳифа ва майдони сарлавҳаи вазифа ду чизи ҶУДОянд, пас
+        // ду `id`-и ҷудо доранд.
+        titleId="construction-task-form-heading"
         backHref={mode === "create" ? taskRoutes.list : undefined}
         backLabel={t("construction.tasks.title")}
       />
