@@ -28,7 +28,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@buildhub/auth";
 import { ApiClientError } from "@buildhub/api-client";
 import type { OnboardingState, OnboardingStep } from "@buildhub/types";
-import { Button, IconCheck, Panel, bhColors, bhRadius, numericStyle } from "@buildhub/ui";
+import { Button, IconCheck, IconForward, Panel, bhColors, bhRadius, numericStyle } from "@buildhub/ui";
 import { useLocale } from "../../locale";
 import {
   SAAS_NAMESPACES,
@@ -269,6 +269,19 @@ function OnboardingBody() {
 // Як қадам
 // =============================================================================
 
+// Ҳар қадам ба саҳифае мебарад, ки шарти он маҳз дар он ҷо иҷро мешавад
+// (реестри backend: apps/companies/onboarding_steps.py). `finish` роут надорад —
+// амалаш худи тугмаи «Анҷом додан» аст.
+const STEP_ROUTES: Record<string, string> = {
+  company_profile: "/settings/company",
+  branding: "/settings/website",
+  regional: "/settings/company",
+  invite_team: saasRoutes.members,
+  first_project: "/projects",
+  modules: saasRoutes.plans,
+  website: "/settings/website",
+};
+
 interface StepRowProps {
   /** Рақами тартибии қадам (аз 1) — дар доираи графитӣ. */
   index: number;
@@ -288,6 +301,7 @@ interface StepRowProps {
 function StepRow({ index, step, busy, disabled, error, onComplete, onSkip }: StepRowProps) {
   const { t } = useLocale();
   const hint = stepHint(t, step.code);
+  const route = STEP_ROUTES[step.code];
 
   return (
     <li
@@ -332,6 +346,20 @@ function StepRow({ index, step, busy, disabled, error, onComplete, onSkip }: Ste
         {error !== null ? <OnboardingActionError error={error} /> : null}
 
         <div className="row" style={{ gap: 8, flexWrap: "wrap", marginTop: 2 }}>
+          {/* Роҳи мустақим ба саҳифае, ки шарти қадам дар он иҷро мешавад —
+              бе ин корбар бахши дахлдорро худаш кофта меёфт. */}
+          {route === undefined ? null : (
+            <Link
+              className="bh-btn"
+              data-variant="primary"
+              data-size="sm"
+              data-testid={`onboarding-goto-${step.code}`}
+              href={route}
+            >
+              {t("saas.onboarding.goTo")}
+              <IconForward size={14} />
+            </Link>
+          )}
           <Button
             variant="secondary"
             size="sm"

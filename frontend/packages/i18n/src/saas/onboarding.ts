@@ -77,6 +77,7 @@ export const onboarding: SaasNamespace = {
 
     // --- амал ва сабабҳои мошинии 422 ---
     "saas.onboarding.markDone": "Иҷро шуд",
+    "saas.onboarding.goTo": "Ба бахш гузаштан",
     "saas.onboarding.required": "Ҳатмӣ",
     "saas.onboarding.optional": "Ғайриҳатмӣ",
     "saas.onboarding.notSatisfied": "Шарт ҳанӯз иҷро нашудааст",
@@ -130,6 +131,7 @@ export const onboarding: SaasNamespace = {
       "Любую настройку можно изменить позже в разделе «Настройки».",
 
     "saas.onboarding.markDone": "Выполнено",
+    "saas.onboarding.goTo": "Перейти в раздел",
     "saas.onboarding.required": "Обязательный",
     "saas.onboarding.optional": "Необязательный",
     "saas.onboarding.notSatisfied": "Условие ещё не выполнено",
@@ -181,6 +183,7 @@ export const onboarding: SaasNamespace = {
     "saas.onboarding.completedHint": "You can change any setting later in the Settings section.",
 
     "saas.onboarding.markDone": "Mark as done",
+    "saas.onboarding.goTo": "Go to section",
     "saas.onboarding.required": "Required",
     "saas.onboarding.optional": "Optional",
     "saas.onboarding.notSatisfied": "The condition is not met yet",
