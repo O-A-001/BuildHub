@@ -219,6 +219,8 @@ dialog::backdrop { background: rgba(21, 24, 28, 0.52); }
   }
   /* Синфҳои shell махсустаранд — ҳадафи ламсро ошкоро такрор мекунанд. */
   .bh-locale button { min-height: 44px; }
+  /* `nav.nav a` — қарордоди `touch-targets.spec.ts`: истиноди меню дар ламс 44px. */
+  .nav a { min-height: 44px; display: inline-flex; align-items: center; }
   .bh-topbar button.bh-icon-btn, .bh-sidebar button.bh-icon-btn, .bh-icon-btn { width: 44px; min-height: 44px; }
 }
 
@@ -256,6 +258,12 @@ dialog::backdrop { background: rgba(21, 24, 28, 0.52); }
 .st-archived { background: #cbd5e1; color: #1f2937; }
 .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; }
 .legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+/* Гурӯҳи амалҳои сарлавҳаи саҳифа: `flex: 0 0 auto` + тугмаҳои `nowrap` дар
+ * 390px аз экран мебаромад (ченкунӣ: /inventory +392px, /construction/tasks/[id]
+ * +600px). Ҳадди 100% контейнерро мебандад ва сатри дохилӣ меғунҷад. */
+main header > div > * { max-width: 100%; min-width: 0; }
+main header > div > * > .row, main header > div > * > [class$="-actions"] { flex-wrap: wrap; }
 
 /* 5. Shell — сайдбар + топбар + фазои кор ----------------------------------- */
 .bh-shell { display: grid; grid-template-columns: var(--bh-sidebar-w) minmax(0, 1fr); min-height: 100vh; }

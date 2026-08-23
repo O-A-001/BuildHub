@@ -375,9 +375,6 @@ export default function DashboardPage() {
           </h2>
           <div style={{ display: "grid", gap: 4, fontSize: 13 }}>
             <strong style={{ fontSize: 15 }}>{me?.user.full_name || me?.user.email}</strong>
-            {me?.user.full_name ? (
-              <span style={{ color: bhColors.textMuted, overflowWrap: "anywhere" }}>{me.user.email}</span>
-            ) : null}
             <span style={{ color: bhColors.textMuted, marginTop: 6 }}>
               {t("auth.permissionsCount")}: <span style={numericStyle}>{me?.permissions.length}</span>
             </span>

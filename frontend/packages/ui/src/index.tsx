@@ -483,7 +483,7 @@ export function PageHeader({
           ) : null}
         </div>
         {actions ? (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", flex: "0 0 auto" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", flex: "0 1 auto", minWidth: 0, maxWidth: "100%" }}>
             {actions}
           </div>
         ) : null}
