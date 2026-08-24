@@ -347,6 +347,21 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
   "customers.documents.type": ["Навъ", "Тип", "Type"],
   "customers.documents.visibility": ["Намоёнӣ", "Видимость", "Visibility"],
   "customers.documents.changeVisibility": ["Тағйири намоёнӣ", "Изменить видимость", "Change visibility"],
+  "customers.documents.upload": ["Ҳуҷҷати нав", "Новый документ", "New document"],
+  "customers.documents.uploadFile": ["Файл", "Файл", "File"],
+  "customers.documents.uploadContract": [
+    "Шартнома (ихтиёрӣ)",
+    "Договор (необязательно)",
+    "Contract (optional)",
+  ],
+  "customers.documents.uploadNoContract": ["Бе шартнома", "Без договора", "No contract"],
+  "customers.documents.uploadSubmit": ["Бор кардан", "Загрузить", "Upload"],
+  "customers.documents.uploadDone": ["Ҳуҷҷат бор шуд.", "Документ загружен.", "The document was uploaded."],
+  "customers.documents.uploadFailed": [
+    "Боркунии ҳуҷҷат ноком шуд.",
+    "Не удалось загрузить документ.",
+    "Document upload failed.",
+  ],
   "customers.documents.visibilityHint": [
     "`internal` танҳо барои корманд; `customer_visible` дар портал намоён мешавад.",
     "`internal` — только для сотрудника; `customer_visible` появится в портале.",

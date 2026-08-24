@@ -1,19 +1,23 @@
 "use client";
 
-// Таби «Ҳуҷҷатҳо» (§76): рӯйхат ва тағйири НАМОЁНӢ.
+// Таби «Ҳуҷҷатҳо» (§76): боркунӣ, рӯйхат ва тағйири НАМОЁНӢ.
 //
-// *** ЧАРО ИН ҶО БОРКУНӢ НЕСТ ***
-// `POST /customers/documents/` майдони `file: UUID`-и АЛЛАКАЙ боршударо
-// мегирад — presign/complete-и файл дар домени `/files/` зиндагӣ мекунад ва
-// ба ин мавҷ дохил намешавад. Экрани корманд ҳоло намоёниро идора мекунад,
-// ки ЯГОНА роҳи кушодани ҳуҷҷат ба муштарӣ аст (`PATCH` дар backend нест).
+// *** ЧАРО БОРКУНӢ АКНУН ИН ҶОСТ ***
+// Пештар боркунӣ «ба мавҷи оянда» гузошта шуда буд. Вале гузариши шартнома
+// ба «имзошуда» САНАДИ боршударо талаб мекунад (`_ensure_signature_evidence`
+// дар backend) — бе ин панел корбари UI шартномаро ҳеҷ гоҳ имзошуда карда
+// наметавонист (чени зинда). Файл аз pipeline-и `/files/` мегузарад
+// (presign → PUT → complete), баъд `POST /customers/documents/` UUID-и онро
+// мегирад.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import {
   DOCUMENT_TYPES,
   DOCUMENT_VISIBILITIES,
+  type DocumentType,
   type DocumentVisibility,
+  type StaffCustomerContract,
   type StaffCustomerDocument,
   type UUID,
 } from "@buildhub/types";
@@ -56,6 +60,60 @@ export function CustomerDocumentsTab({ customerId }: CustomerDocumentsTabProps) 
 
   const [target, setTarget] = useState<StaffCustomerDocument | null>(null);
   const [visibility, setVisibility] = useState<DocumentVisibility>("customer_visible");
+
+  // --- боркунии ҳуҷҷати нав --------------------------------------------------
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadType, setUploadType] = useState<DocumentType>("contract");
+  const [uploadContract, setUploadContract] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadNote, setUploadNote] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [contracts, setContracts] = useState<readonly StaffCustomerContract[]>([]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    let alive = true;
+    client.customerPortal.staff.contracts
+      .list(toQuery({ customer: customerId }))
+      .then((page) => {
+        if (alive) setContracts(page.results);
+      })
+      .catch(() => {
+        // Рӯйхати шартномаҳо танҳо интихоби ихтиёрист — нокомиаш боркуниро
+        // намебандад.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [canManage, client, customerId]);
+
+  const runUpload = async (): Promise<void> => {
+    if (uploadFile === null) return;
+    setUploadBusy(true);
+    setUploadNote(null);
+    try {
+      const { createFilesApi } = await import("@buildhub/api-client/src/files");
+      const stored = await createFilesApi().uploadFile(uploadFile, {
+        category: "customer-documents",
+        isPrivate: true,
+      });
+      await client.customerPortal.staff.documents.create({
+        customer: customerId,
+        file: stored.id,
+        title: uploadTitle.trim() === "" ? uploadFile.name : uploadTitle.trim(),
+        document_type: uploadType,
+        contract: uploadContract === "" ? null : uploadContract,
+      });
+      setUploadNote({ kind: "ok", text: ct("customers.documents.uploadDone") });
+      setUploadFile(null);
+      setUploadTitle("");
+      list.reload();
+    } catch {
+      setUploadNote({ kind: "err", text: ct("customers.documents.uploadFailed") });
+    } finally {
+      setUploadBusy(false);
+    }
+  };
 
   const list = useCustomersList<StaffCustomerDocument, DocumentFilterValues>({
     defaults: DOCUMENT_FILTER_DEFAULTS,
@@ -132,6 +190,110 @@ export function CustomerDocumentsTab({ customerId }: CustomerDocumentsTabProps) 
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      {canManage ? (
+        <CustomersPanel title={ct("customers.documents.upload")}>
+          <div className="bhcu-grid-3">
+            <CustomersField
+              label={ct("customers.documents.uploadFile")}
+              htmlFor="customers-document-file"
+            >
+              {({ describedBy }) => (
+                <input
+                  id="customers-document-file"
+                  type="file"
+                  aria-describedby={describedBy}
+                  disabled={uploadBusy}
+                  onChange={(event) => {
+                    const chosen = event.target.files?.[0] ?? null;
+                    setUploadFile(chosen);
+                    if (chosen !== null && uploadTitle === "") setUploadTitle(chosen.name);
+                  }}
+                />
+              )}
+            </CustomersField>
+            <CustomersField
+              label={ct("customers.documents.name")}
+              htmlFor="customers-document-new-title"
+            >
+              {({ describedBy }) => (
+                <input
+                  id="customers-document-new-title"
+                  value={uploadTitle}
+                  maxLength={255}
+                  disabled={uploadBusy}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setUploadTitle(event.target.value)}
+                />
+              )}
+            </CustomersField>
+            <CustomersField
+              label={ct("customers.documents.type")}
+              htmlFor="customers-document-new-type"
+            >
+              {({ describedBy }) => (
+                <select
+                  id="customers-document-new-type"
+                  value={uploadType}
+                  disabled={uploadBusy}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setUploadType(event.target.value as DocumentType)}
+                >
+                  {DOCUMENT_TYPES.map((docType) => (
+                    <option key={docType} value={docType}>
+                      {ct(`${CUSTOMERS_NAMESPACES.documentType}.${docType}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CustomersField>
+            <CustomersField
+              label={ct("customers.documents.uploadContract")}
+              htmlFor="customers-document-contract"
+            >
+              {({ describedBy }) => (
+                <select
+                  id="customers-document-contract"
+                  value={uploadContract}
+                  disabled={uploadBusy}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setUploadContract(event.target.value)}
+                >
+                  <option value="">{ct("customers.documents.uploadNoContract")}</option>
+                  {contracts.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.contract_number}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CustomersField>
+          </div>
+          <div className="row" style={{ gap: 10, alignItems: "center" }}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="primary"
+              data-testid="customers-document-upload"
+              disabled={uploadBusy || uploadFile === null}
+              onClick={() => void runUpload()}
+            >
+              {ct("customers.documents.uploadSubmit")}
+            </button>
+            {uploadNote === null ? null : (
+              <span
+                role={uploadNote.kind === "err" ? "alert" : "status"}
+                style={{ fontSize: 13, fontWeight: 600 }}
+              >
+                {uploadNote.text}
+              </span>
+            )}
+          </div>
+        </CustomersPanel>
+      ) : null}
+
       <CustomersPanel title={ct("customers.documents.title")}>
         <div className="bhcu-grid-3">
           <CustomersField label={ct("customers.documents.type")} htmlFor="customers-document-type">
