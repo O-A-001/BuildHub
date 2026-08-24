@@ -151,6 +151,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.reason": "Сабаб",
     "crm.reservations.dialog.reasonHelp": "Сабаб дар таърих мемонад ва баъдтар савол намемонад.",
     "crm.reservations.dialog.reasonOptional": "Сабаб ихтиёрист.",
+    "crm.reservations.dialog.customerMissingHint":
+      "Шартнома ба профили муштарӣ мебандад — онро ҳозир сохтан мумкин аст.",
+    "crm.reservations.dialog.createCustomerRetry": "Профили муштарӣ сохтан ва такрор кардан",
 
     // --- шакли банди нав ---
     "crm.reservations.form.contact": "Муштарӣ",
@@ -339,6 +342,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.reasonHelp":
       "Причина остаётся в истории и снимает будущие вопросы.",
     "crm.reservations.dialog.reasonOptional": "Причина необязательна.",
+    "crm.reservations.dialog.customerMissingHint":
+      "Договор привязывается к профилю клиента — его можно создать прямо сейчас.",
+    "crm.reservations.dialog.createCustomerRetry": "Создать профиль клиента и повторить",
 
     "crm.reservations.form.contact": "Клиент",
     "crm.reservations.form.contactHelp": "Выберите контакт, для которого бронируется объект.",
@@ -525,6 +531,9 @@ export const reservations: CrmNamespace = {
     "crm.reservations.dialog.reasonHelp":
       "The reason stays in the history and answers later questions.",
     "crm.reservations.dialog.reasonOptional": "The reason is optional.",
+    "crm.reservations.dialog.customerMissingHint":
+      "The contract is linked to a customer profile — you can create it right now.",
+    "crm.reservations.dialog.createCustomerRetry": "Create the customer profile and retry",
 
     "crm.reservations.form.contact": "Customer",
     "crm.reservations.form.contactHelp": "Pick the contact the unit is being held for.",

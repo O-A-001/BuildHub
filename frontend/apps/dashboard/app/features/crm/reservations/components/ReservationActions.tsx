@@ -28,6 +28,7 @@
 
 import { useCallback, useState } from "react";
 import type { CSSProperties } from "react";
+import { ApiClientError } from "@buildhub/api-client";
 import { useAuth } from "@buildhub/auth";
 import type { ReservationAllowedActions, ReservationDetail } from "@buildhub/types";
 import { useLocale } from "../../../../locale";
@@ -214,6 +215,28 @@ export function ReservationActions({
     });
   };
 
+  // --- шартнома бе профили муштарӣ -----------------------------------------
+  // Сервер табдилро бо 404 `customer_not_found` рад мекунад, агар барои
+  // контакт профили муштарӣ ҳанӯз сохта нашуда бошад. Дар UI ин пештар ба
+  // «Сатр ёфт нашуд»-и умумӣ меафтод ва корбар роҳи ҳалро намедид (чени
+  // зинда). Ин ҷо профил дар ҷояш сохта, табдил такрор мешавад.
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const customerMissing =
+    mutation.error instanceof ApiClientError && mutation.error.code === "customer_not_found";
+
+  const createCustomerAndRetry = useCallback(async () => {
+    setCreatingCustomer(true);
+    try {
+      await client.customerPortal.staff.customers.create({ contact: reservation.contact });
+    } catch {
+      // Мусобиқа (профил дар айни замон сохта шуд) ё хатои дигар — такрори
+      // табдил ҳақиқатро аз сервер мегирад ва ҳамон ҷо нишон медиҳад.
+    } finally {
+      setCreatingCustomer(false);
+    }
+    void mutation.mutate(ACTION_CONVERT_TO_CONTRACT, reason.trim(), hours);
+  }, [client, hours, mutation, reason, reservation.contact]);
+
   const submit = useCallback(() => {
     if (pending === null) return;
 
@@ -385,6 +408,26 @@ export function ReservationActions({
           )}
 
           <ReservationConflictNotice error={mutation.error} />
+
+          {pending?.action === ACTION_CONVERT_TO_CONTRACT && customerMissing ? (
+            <div className="stack" style={{ gap: 6 }}>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {t("crm.reservations.dialog.customerMissingHint")}
+              </span>
+              <button
+                type="button"
+                className="bh-btn crm-focusable"
+                data-variant="secondary"
+                data-testid="crm-reservation-create-customer"
+                disabled={mutation.loading || creatingCustomer}
+                onClick={() => void createCustomerAndRetry()}
+              >
+                {creatingCustomer
+                  ? t("crm.common.saving")
+                  : t("crm.reservations.dialog.createCustomerRetry")}
+              </button>
+            </div>
+          ) : null}
         </div>
       </CrmConfirmDialog>
     </div>

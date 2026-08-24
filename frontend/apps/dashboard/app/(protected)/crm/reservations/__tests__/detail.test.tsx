@@ -353,6 +353,77 @@ describe("ReservationDetailPage — амалҳо", () => {
     expect(calls.post[0]?.body).toEqual({ expected_version: 9 });
   });
 
+  it("бе профили муштарӣ роҳи ҳалро пешниҳод карда, пас аз сохтан такрор мекунад", async () => {
+    // РЕГРЕСС (чени зинда): 404 `customer_not_found` пештар ҳамчун «Сатр ёфт
+    // нашуд»-и умумӣ нишон дода мешуд ва корбар дар бунбаст мемонд — UI ҳеҷ
+    // роҳи сохтани профили муштарӣ надошт.
+    let converts = 0;
+    setup({
+      allowed: makeAllowedActions({
+        status: "confirmed",
+        row_version: 9,
+        is_active_hold: true,
+        actions: ["view", "convert_to_contract"],
+        allowed_actions: [
+          { action: "view", requires_reason: false, required_permission: "reservation.view" },
+          {
+            action: "convert_to_contract",
+            requires_reason: false,
+            required_permission: "customers.manage_contracts",
+          },
+        ],
+      }),
+      onPost: (path) => {
+        if (path !== "/reservations/r-1/convert-to-contract/") {
+          return Promise.resolve(makeReservationDetail());
+        }
+        converts += 1;
+        if (converts === 1) {
+          return Promise.reject(
+            new ApiClientError(404, {
+              code: "customer_not_found",
+              message: "Барои контакти ин банд профили муштарӣ вуҷуд надорад.",
+              details: { contact_id: "c-1" },
+              request_id: "req-404",
+            })
+          );
+        }
+        return Promise.resolve({
+          reservation: makeReservationDetail({ status: "converted_to_contract", row_version: 10 }),
+        } as unknown as ReservationDetail);
+      },
+    });
+    const created: unknown[] = [];
+    (auth.state!.client as unknown as Record<string, unknown>).customerPortal = {
+      staff: {
+        customers: {
+          create: (body: unknown) => {
+            created.push(body);
+            return Promise.resolve({ id: "cu-1" });
+          },
+        },
+      },
+    };
+
+    renderWithLocale(<ReservationDetailPage />);
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: tg("crm.reservations.action.convert") })
+    );
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: tg("crm.reservations.action.convert") })
+    );
+
+    // Паёми АНИҚ, на «Сатр ёфт нашуд».
+    expect(
+      await within(dialog()).findByText(tg("crm.errors.customer_not_found"))
+    ).toBeInTheDocument();
+    // Роҳи ҳал дар ҷояш: профил сохта, табдил худкор такрор мешавад.
+    await userEvent.click(within(dialog()).getByTestId("crm-reservation-create-customer"));
+    await waitFor(() => expect(converts).toBe(2));
+    expect(created).toEqual([{ contact: "c-1" }]);
+  });
+
   it("бекоркунӣ бе сабаб намегузарад — сервер дархост намегирад", async () => {
     const { calls } = setup();
 
