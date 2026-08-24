@@ -14,7 +14,7 @@
 // кӣ онро иҷро карда метавонад (§46) — тугмаи ғоиб саволи «чаро кор
 // намекунад?»-ро ба саволи «умуман ҳаст-мӣ?» табдил медод.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import {
   CUSTOMER_PAYMENT_METHODS,
@@ -23,6 +23,7 @@ import {
   type CustomerPaymentMethod,
   type ProofStatus,
   type StaffCustomerPayment,
+  type StaffInstallmentPlan,
   type StaffPaymentProof,
   type UUID,
 } from "@buildhub/types";
@@ -83,6 +84,27 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
   const [autoAllocate, setAutoAllocate] = useState(true);
   const [reason, setReason] = useState("");
 
+  // Нақшаи қистҳо барои тақсими худкор: backend бе `plan` 422 медиҳад
+  // (`plan_required`, чени зинда) — UI онро ҳеҷ гоҳ намефиристод.
+  const [plans, setPlans] = useState<readonly StaffInstallmentPlan[]>([]);
+  const [planId, setPlanId] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    client.customerPortal.staff.installmentPlans
+      .list({ customer: customerId })
+      .then((page) => {
+        if (!alive) return;
+        setPlans(page.results);
+        const active = page.results.find((row) => row.status === "active") ?? page.results[0];
+        if (active !== undefined) setPlanId((prev) => prev || active.id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client, customerId]);
+
   const [decision, setDecision] = useState<ProofStatus>("accepted");
   const [reviewNote, setReviewNote] = useState("");
   const [createPayment, setCreatePayment] = useState(false);
@@ -115,6 +137,8 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
         reference,
         payment_date: paymentDate === "" ? null : paymentDate,
         auto_allocate: autoAllocate,
+        // Бе нақша тақсими худкор кор намекунад — интихоби корбар меравад.
+        plan: autoAllocate && planId !== "" ? planId : null,
       }),
     {
       onSuccess: () => {
@@ -542,6 +566,27 @@ export function CustomerPaymentsTab({ customerId }: CustomerPaymentsTabProps) {
           />
           <span>{ct("customers.payments.autoAllocate")}</span>
         </label>
+
+        {autoAllocate ? (
+          <CustomersField label={ct("customers.payments.plan")} htmlFor="customers-payment-plan">
+            {({ describedBy }) => (
+              <select
+                id="customers-payment-plan"
+                value={planId}
+                aria-describedby={describedBy}
+                style={controlStyle(false)}
+                onChange={(event) => setPlanId(event.target.value)}
+              >
+                {plans.length === 0 ? <option value="">—</option> : null}
+                {plans.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.plan_number}
+                  </option>
+                ))}
+              </select>
+            )}
+          </CustomersField>
+        ) : null}
       </CustomersDialog>
 
       {/* --- рад --- */}

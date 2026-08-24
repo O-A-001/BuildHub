@@ -304,6 +304,7 @@ const MESSAGES: Readonly<Record<string, Triple>> = {
   "customers.payments.method": ["Усул", "Способ", "Method"],
   "customers.payments.reference": ["Рақами супоришнома", "Номер поручения", "Reference"],
   "customers.payments.register": ["Сабти пардохт", "Зарегистрировать платёж", "Register a payment"],
+  "customers.payments.plan": ["Нақшаи қистҳо", "План рассрочки", "Instalment plan"],
   "customers.payments.autoAllocate": ["Тақсими худкор аз рӯи ҷадвал", "Автораспределение по графику", "Auto-allocate against the schedule"],
   "customers.payments.allocate": ["Тақсим", "Распределить", "Allocate"],
   "customers.payments.allocationTotal": ["Тақсимшуда", "Распределено", "Allocated"],
