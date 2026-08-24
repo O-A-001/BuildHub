@@ -123,6 +123,14 @@ describe("LeadForm — сохтан", () => {
     expect(await screen.findByText("Алиев Карим")).toBeInTheDocument();
     const contactCall = calls.find((call) => call.path === "/crm/contacts/" && call.method === "POST");
     expect(contactCall).toBeDefined();
+
+    // РЕГРЕСС (чени зинда): формаи тамос дар дохили формаи lead `<form>`-и
+    // лонашуда месохт — дар браузер submit-и тугмаи тамос ба формаи lead
+    // мебаромад: тамос сохта намешуд, lead «Форма хато дорад» мегирифт.
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+    expect(screen.queryByText(t("crm.leads.error.contactRequired"))).toBeNull();
+    // ва lead ҳанӯз фиристода нашудааст — танҳо тамос POST шуд.
+    expect(calls.filter((call) => call.path === "/crm/leads/" && call.method === "POST")).toHaveLength(0);
   });
 
   it("майдони `status` умуман вуҷуд надорад", async () => {

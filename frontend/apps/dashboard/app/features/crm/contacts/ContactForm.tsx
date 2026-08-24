@@ -196,9 +196,17 @@ export interface ContactFormProps {
   onCancel: () => void;
   /** Маълумотро аз нав мегирад — барои ҳалли ихтилофи версия. */
   onReload?: () => void;
+  /**
+   * Ҳолати дохили формаи ДИГАР (масалан, LeadForm). `<form>` дар дохили
+   * `<form>` HTML-и беэътибор аст: рӯйдоди submit-и тугмаи тамос ба формаи
+   * берунӣ мебаромад ва ҳарду форма якбора «сабт» мешуданд (чени зинда:
+   * lead-и холӣ «Форма хато дорад» мегирифт, тамос сохта намешуд). Дар ин
+   * ҳолат ҷои `<form>` як `<div>` меояд ва тугма submit-и оддӣ намекунад.
+   */
+  embedded?: boolean;
 }
 
-export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFormProps) {
+export function ContactForm({ contact, onSaved, onCancel, onReload, embedded = false }: ContactFormProps) {
   const { client, hasPermission } = useAuth();
   const { t } = useLocale();
   const dictionaries = useCrmDictionaries();
@@ -327,14 +335,18 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
     return body;
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submitNow = () => {
     setSubmitted(true);
     // Санҷиш маҳз ин ҷо ТАКРОР иҷро мешавад: `localErrors` дар клики АВВАЛ ҳанӯз
     // холӣ аст (`submitted === false`), ва такя ба он маълумоти ошкоро
     // нодурустро ба сервер мефиристод.
     if (Object.keys(validate()).length > 0) return;
     void save.mutate(buildBody());
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submitNow();
   };
 
   const cancel = () => {
@@ -414,8 +426,8 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
 
   const sensitiveHint = sensitiveHidden ? t("crm.permissions.sensitiveHiddenHint") : undefined;
 
-  return (
-    <CrmForm className="stack" style={{ gap: 16 }} onSubmit={submit}>
+  const content = (
+    <>
       <CrmFormError
         message={errors.message(save.error)}
         requestId={errors.requestId(save.error)}
@@ -633,7 +645,12 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
       ) : null}
 
       <div className="row" style={{ gap: 8 }}>
-        <button type="submit" className="crm-focusable" disabled={save.loading}>
+        <button
+          type={embedded ? "button" : "submit"}
+          className="crm-focusable"
+          disabled={save.loading}
+          onClick={embedded ? submitNow : undefined}
+        >
           {save.loading ? t("crm.common.saving") : t("crm.common.save")}
         </button>
         <button type="button" className="crm-focusable" onClick={cancel} disabled={save.loading}>
@@ -657,6 +674,18 @@ export function ContactForm({ contact, onSaved, onCancel, onReload }: ContactFor
           onDismiss={() => setShowConflict(false)}
         />
       ) : null}
+    </>
+  );
+
+  // Дохили формаи дигар — бе `<form>`; мустақил — ҳамон CrmForm-и пештара.
+  return embedded ? (
+    // Тамға лозим нест: LeadContactPicker худи бахшро аллакай номгузорӣ мекунад.
+    <div className="stack" style={{ gap: 16 }}>
+      {content}
+    </div>
+  ) : (
+    <CrmForm className="stack" style={{ gap: 16 }} onSubmit={submit}>
+      {content}
     </CrmForm>
   );
 }

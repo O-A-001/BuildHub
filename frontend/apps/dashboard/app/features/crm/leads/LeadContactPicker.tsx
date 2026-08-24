@@ -113,6 +113,7 @@ export function LeadContactPicker({
         </p>
         <ContactForm
           contact={null}
+          embedded
           onSaved={(saved: ContactDetail) => {
             setCreating(false);
             onChange(saved.id, saved.display_name);
