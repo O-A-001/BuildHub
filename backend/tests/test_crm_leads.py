@@ -92,6 +92,25 @@ def test_create_lead_writes_initial_history(make_company, auth_client):
     assert rows.first().to_status == Lead.Status.NEW
 
 
+def test_create_without_title_uses_contact_display_name(make_company, auth_client):
+    """РЕГРЕСС: ваъдаи формаи UI (`crm.leads.help.title`) — сарлавҳаи холӣ
+    аз номи муштарӣ сохта мешавад; пештар lead «Бе сарлавҳа» мемонд."""
+    company, owner, _ = make_company("Acme", slug="acme")
+    contact = _contact(company)
+    client = auth_client(owner, company)
+    resp = client.post(URL, {"contact": str(contact.id), "currency": "TJS"}, format="json")
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["title"] == contact.display_name
+    # сарлавҳаи ошкоро дахлнопазир мемонад
+    resp2 = client.post(
+        URL,
+        {"contact": str(contact.id), "title": "Сарлавҳаи худам", "currency": "TJS"},
+        format="json",
+    )
+    assert resp2.status_code == 201, resp2.json()
+    assert resp2.json()["title"] == "Сарлавҳаи худам"
+
+
 def test_create_rejects_reversed_budget_range(make_company, auth_client):
     company, owner, _ = make_company("Acme", slug="acme")
     contact = _contact(company)

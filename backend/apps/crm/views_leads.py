@@ -129,12 +129,20 @@ class LeadViewSet(_CRMViewSetMixin, viewsets.ModelViewSet):
         Сатри аввали таърих ҳатмист: бе он «lead кай ва аз куҷо пайдо шуд» дар
         ҷадвали таърих нест ва ҷадвал аз миёна сар мешавад.
         """
+        # Ваъдаи ошкори форма (`crm.leads.help.title`): «Холӣ монад — сарлавҳа
+        # аз номи муштарӣ сохта мешавад». То ин ҷо ҳеҷ кас онро иҷро намекард
+        # ва lead-и нав дар ҳама рӯйхатҳо «Бе сарлавҳа» мемонд (чени зинда).
+        extra = {
+            "company": self.request.company,
+            "created_by": self.request.user,
+            "updated_by": self.request.user,
+        }
+        title = (serializer.validated_data.get("title") or "").strip()
+        contact = serializer.validated_data.get("contact")
+        if title == "" and contact is not None:
+            extra["title"] = contact.display_name
         with transaction.atomic():
-            instance = serializer.save(
-                company=self.request.company,
-                created_by=self.request.user,
-                updated_by=self.request.user,
-            )
+            instance = serializer.save(**extra)
             LeadStatusHistory.objects.create(
                 company=instance.company,
                 lead=instance,
