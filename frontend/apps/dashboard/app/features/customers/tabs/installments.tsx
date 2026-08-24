@@ -13,11 +13,14 @@
 // `outstanding_amount`-и ҳар сатр аз СЕРВЕР меояд — `amount - paid_amount`
 // дар браузер ду «қарзи гуногун» месохт.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@buildhub/auth";
 import {
+  PLAN_FREQUENCIES,
   PLAN_STATUSES,
+  type PlanFrequency,
   type ScheduleRowBody,
+  type StaffCustomerContract,
   type StaffInstallmentPlan,
   type StaffInstallmentScheduleItem,
   type UUID,
@@ -71,6 +74,53 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
   const plans = useCustomersQuery(
     () => client.customerPortal.staff.installmentPlans.list({ customer: customerId }),
     { deps: [customerId] }
+  );
+
+  // --- нақшаи нав аз шартнома ------------------------------------------------
+  // API-и сохтан (`POST /customers/installment-plans/`) вуҷуд дошт, вале UI
+  // не — таб мегуфт «нақша аз шартнома сохта мешавад» ва роҳашро намедод
+  // (чени зинда). Маблағ ва объект аз худи шартнома гирифта мешаванд.
+  const [contracts, setContracts] = useState<readonly StaffCustomerContract[]>([]);
+  const [planContract, setPlanContract] = useState("");
+  const [planDown, setPlanDown] = useState("0");
+  const [planFrequency, setPlanFrequency] = useState<PlanFrequency>("monthly");
+  const [planStart, setPlanStart] = useState("");
+
+  useEffect(() => {
+    if (!canManage) return;
+    let alive = true;
+    client.customerPortal.staff.contracts
+      .list({ customer: customerId })
+      .then((page) => {
+        if (!alive) return;
+        setContracts(page.results);
+        const first = page.results[0];
+        if (first !== undefined) setPlanContract((prev) => prev || first.id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [canManage, client, customerId]);
+
+  const createPlan = useCustomersMutation(
+    () => {
+      const contract = contracts.find((row) => row.id === planContract);
+      if (contract === undefined || contract.property === null) {
+        return Promise.reject(new Error("contract_without_property"));
+      }
+      return client.customerPortal.staff.installmentPlans.create({
+        customer: customerId,
+        property: contract.property,
+        contract: contract.id,
+        total_amount: contract.contract_value,
+        down_payment: planDown.trim() === "" ? "0" : planDown.trim(),
+        currency: contract.currency,
+        frequency: planFrequency,
+        start_date: planStart === "" ? null : planStart,
+      });
+    },
+    { onSuccess: () => plans.reload() }
   );
 
   const items = useCustomersQuery(
@@ -252,6 +302,104 @@ export function CustomerInstallmentsTab({ customerId }: CustomerInstallmentsTabP
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      {canManage && contracts.length > 0 ? (
+        <CustomersPanel title={ct("customers.plans.create")}>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {ct("customers.plans.createHint")}
+          </p>
+          <div className="bhcu-grid-3">
+            <CustomersField
+              label={ct("customers.plans.fromContract")}
+              htmlFor="customers-plan-contract"
+            >
+              {({ describedBy }) => (
+                <select
+                  id="customers-plan-contract"
+                  value={planContract}
+                  disabled={createPlan.loading}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setPlanContract(event.target.value)}
+                >
+                  {contracts.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.contract_number} — {moneyText(row.contract_value, row.currency)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CustomersField>
+            <CustomersField
+              label={ct("customers.plans.downPayment")}
+              htmlFor="customers-plan-down"
+            >
+              {({ describedBy }) => (
+                <input
+                  id="customers-plan-down"
+                  inputMode="decimal"
+                  value={planDown}
+                  disabled={createPlan.loading}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setPlanDown(event.target.value)}
+                />
+              )}
+            </CustomersField>
+            <CustomersField
+              label={ct("customers.plans.frequency")}
+              htmlFor="customers-plan-frequency"
+            >
+              {({ describedBy }) => (
+                <select
+                  id="customers-plan-frequency"
+                  value={planFrequency}
+                  disabled={createPlan.loading}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setPlanFrequency(event.target.value as PlanFrequency)}
+                >
+                  {PLAN_FREQUENCIES.map((freq) => (
+                    <option key={freq} value={freq}>
+                      {ct(`${CUSTOMERS_NAMESPACES.planFrequency}.${freq}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </CustomersField>
+            <CustomersField label={ct("customers.plans.startDate")} htmlFor="customers-plan-start">
+              {({ describedBy }) => (
+                <input
+                  id="customers-plan-start"
+                  type="date"
+                  value={planStart}
+                  disabled={createPlan.loading}
+                  aria-describedby={describedBy}
+                  style={controlStyle(false)}
+                  onChange={(event) => setPlanStart(event.target.value)}
+                />
+              )}
+            </CustomersField>
+          </div>
+          <div className="row" style={{ gap: 10, alignItems: "center" }}>
+            <button
+              type="button"
+              className="bh-btn"
+              data-variant="primary"
+              data-testid="customers-plan-create"
+              disabled={createPlan.loading || planContract === ""}
+              onClick={() => void createPlan.mutate()}
+            >
+              {ct("customers.plans.createSubmit")}
+            </button>
+            {createPlan.error === null ? null : (
+              <span role="alert" style={{ fontSize: 13, fontWeight: 600 }}>
+                {errors.message(createPlan.error)}
+              </span>
+            )}
+          </div>
+        </CustomersPanel>
+      ) : null}
+
       <CustomersPanel title={ct("customers.plans.title")}>
         {plans.error ? (
           <CustomersErrorState
