@@ -345,7 +345,7 @@ describe("CrmDateTime", () => {
 
   it("`auto` дар як ҳафта вақти нисбӣ медиҳад", () => {
     const { container } = renderWithLocale(<CrmDateTime value={at(-1, 15)} now={NOW} />);
-    expect(container.querySelector("time")?.textContent).toBe("вчера");
+    expect(container.querySelector("time")?.textContent).toBe("дирӯз");
   });
 
   it("`auto` берун аз як ҳафта санаро медиҳад", () => {
@@ -365,7 +365,7 @@ describe("CrmDateTime", () => {
     );
 
     const asRelative = renderWithLocale(<CrmDateTime value={iso} mode="relative" now={NOW} />);
-    expect(asRelative.container.querySelector("time")?.textContent).toBe("вчера");
+    expect(asRelative.container.querySelector("time")?.textContent).toBe("дирӯз");
   });
 
   it("қимати холӣ ва қимати вайрон ду чизи ГУНОГУНанд", () => {

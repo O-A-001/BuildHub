@@ -219,6 +219,42 @@ export interface CrmRelativeOptions {
 }
 
 /**
+ * Вақти нисбӣ барои ТОҶИКӢ — дастӣ.
+ *
+ * `INTL_LOCALE.tg = "ru-RU"` барои сана/рақам дуруст аст, вале
+ * `Intl.RelativeTimeFormat` бо он КАЛИМАҲОИ русиро («сейчас», «3 минуты
+ * назад») ба UI-и тоҷикӣ мебаровард — чени зинда дар саҳифаи lead ва банд.
+ * Тоҷикӣ шакли ҷамъи махсус надорад («2 рӯз», «5 рӯз»), пас созанда одӣ аст.
+ */
+const TG_RELATIVE_UNIT: Readonly<Record<Intl.RelativeTimeFormatUnit & string, string>> = {
+  year: "сол",
+  years: "сол",
+  quarter: "чоряк",
+  quarters: "чоряк",
+  month: "моҳ",
+  months: "моҳ",
+  week: "ҳафта",
+  weeks: "ҳафта",
+  day: "рӯз",
+  days: "рӯз",
+  hour: "соат",
+  hours: "соат",
+  minute: "дақиқа",
+  minutes: "дақиқа",
+  second: "сония",
+  seconds: "сония",
+};
+
+export function formatRelativeTg(amount: number, unit: Intl.RelativeTimeFormatUnit): string {
+  if (amount === 0) return "ҳозир";
+  if (unit === "day" && amount === -1) return "дирӯз";
+  if (unit === "day" && amount === 1) return "фардо";
+  const name = TG_RELATIVE_UNIT[unit] ?? String(unit);
+  const n = Math.abs(amount);
+  return amount < 0 ? `${n} ${name} пеш` : `пас аз ${n} ${name}`;
+}
+
+/**
  * Вақти нисбӣ: «2 рӯз пеш», «баъд аз 3 соат».
  *
  * Матн аз `Intl.RelativeTimeFormat` меояд, на аз луғати мо — ҳамин тавр шакли
@@ -240,14 +276,16 @@ export function formatRelative(
   const diffSeconds = Math.round((date.getTime() - nowMs) / 1000);
   const absolute = Math.abs(diffSeconds);
 
-  const formatter = new Intl.RelativeTimeFormat(INTL_LOCALE[locale], { numeric: "auto" });
+  // Тоҷикӣ: калимаҳо аз худи мо, на аз ICU-и русӣ (ниг. formatRelativeTg).
+  const formatter =
+    locale === "tg" ? null : new Intl.RelativeTimeFormat(INTL_LOCALE[locale], { numeric: "auto" });
   for (const [unit, seconds] of RELATIVE_UNITS) {
     if (absolute >= seconds || unit === "second") {
       const amount = Math.round(diffSeconds / seconds);
-      return formatter.format(amount, unit);
+      return formatter === null ? formatRelativeTg(amount, unit) : formatter.format(amount, unit);
     }
   }
-  return formatter.format(0, "second");
+  return formatter === null ? "ҳозир" : formatter.format(0, "second");
 }
 
 /**

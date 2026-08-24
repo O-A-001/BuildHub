@@ -16,6 +16,7 @@
 import type { CSSProperties } from "react";
 import { formatDate, formatDateTime, type Locale } from "@buildhub/i18n";
 import { useLocale } from "../../../../locale";
+import { formatRelativeTg } from "../format";
 import { crmColors } from "./styles";
 
 /** Теги `Intl` барои ҳар забон (ҳамон қарордоди `@buildhub/i18n`). */
@@ -80,8 +81,12 @@ export function formatRelativeTime(
     }
   }
 
+  const amount = Math.round(diff / step.ms);
+  // Тоҷикӣ: ICU-и tg вуҷуд надорад ва fallback-и ru-RU калимаҳои русиро
+  // («сейчас», «минуты назад») ба UI мебаровард — калимаҳо аз худи мо.
+  if (locale === "tg") return formatRelativeTg(amount, step.unit);
   const formatter = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
-  return formatter.format(Math.round(diff / step.ms), step.unit);
+  return formatter.format(amount, step.unit);
 }
 
 /**
