@@ -114,8 +114,8 @@ describe("UnitDetailPage — Phase-2 fields", () => {
     expect(definitionValue("Коди дохилӣ")).toHaveTextContent("INT-101");
     expect(definitionValue("Рақами кадастрӣ")).toHaveTextContent("77-01-02");
     expect(definitionValue("Истиноди берунӣ")).toHaveTextContent("CRM-9");
-    expect(definitionValue("Масоҳати террас")).toHaveTextContent("3");
-    expect(definitionValue("Масоҳати замин")).toHaveTextContent("120");
+    expect(definitionValue("Масоҳати террас (м²)")).toHaveTextContent("3");
+    expect(definitionValue("Масоҳати замин (м²)")).toHaveTextContent("120");
     expect(definitionValue("Эзоҳи нарх")).toHaveTextContent("campaign");
     expect(definitionValue("Эзоҳи фурӯш")).toHaveTextContent("corner unit");
     expect(definitionValue("Санаи дастрасӣ")).toHaveTextContent("2027");
@@ -163,8 +163,8 @@ describe("UnitDetailPage — Phase-2 fields", () => {
     for (const label of [
       "Рақами кадастрӣ",
       "Истиноди берунӣ",
-      "Масоҳати террас",
-      "Масоҳати замин",
+      "Масоҳати террас (м²)",
+      "Масоҳати замин (м²)",
       "Санаи дастрасӣ",
       "Мӯҳлати захира",
       "Эзоҳи нарх",

@@ -138,10 +138,10 @@ describe("UnitForm — sections and localized labels", () => {
       "Истиноди берунӣ",
       "Хобгоҳҳо",
       "Балконҳо",
-      "Масоҳати террас",
-      "Масоҳати тиҷоратӣ",
-      "Масоҳати вазндор",
-      "Масоҳати замин",
+      "Масоҳати террас (м²)",
+      "Масоҳати тиҷоратӣ (м²)",
+      "Масоҳати вазндор (м²)",
+      "Масоҳати замин (м²)",
       "Ороиш",
       "Ҳолати техникӣ",
       "Навъи манзара",
@@ -191,9 +191,9 @@ describe("UnitForm — create submits the new fields", () => {
     await user.type(screen.getByLabelText("Ҳуҷраҳо"), "3");
     await user.type(screen.getByLabelText("Хобгоҳҳо"), "2");
     await user.type(screen.getByLabelText("Балконҳо"), "1");
-    await user.type(screen.getByLabelText("Масоҳати умумӣ"), "72.5");
-    await user.type(screen.getByLabelText("Масоҳати зист"), "40");
-    await user.type(screen.getByLabelText("Масоҳати террас"), "3.25");
+    await user.type(screen.getByLabelText("Масоҳати умумӣ (м²)"), "72.5");
+    await user.type(screen.getByLabelText("Масоҳати зист (м²)"), "40");
+    await user.type(screen.getByLabelText("Масоҳати террас (м²)"), "3.25");
     await user.selectOptions(screen.getByLabelText("Ороиш"), "turnkey");
     await user.selectOptions(screen.getByLabelText("Навъи манзара"), "park");
     await user.selectOptions(screen.getByLabelText("Ҳолати техникӣ"), "new");
@@ -308,26 +308,26 @@ describe("UnitForm — client-side validation", () => {
     const { onSubmit, onInvalid, user } = renderForm();
 
     await fillRequired(user);
-    await user.type(screen.getByLabelText("Масоҳати умумӣ"), "50");
-    await user.type(screen.getByLabelText("Масоҳати зист"), "60");
+    await user.type(screen.getByLabelText("Масоҳати умумӣ (м²)"), "50");
+    await user.type(screen.getByLabelText("Масоҳати зист (м²)"), "60");
     await user.click(screen.getByRole("button", { name: "Нигоҳ доштан" }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(onInvalid).toHaveBeenCalledWith("Масоҳати зист: Аз масоҳати умумӣ зиёд буда наметавонад");
+    expect(onInvalid).toHaveBeenCalledWith("Масоҳати зист (м²): Аз масоҳати умумӣ зиёд буда наметавонад");
   });
 
   it("rejects a living plus kitchen area larger than the total area", async () => {
     const { onSubmit, onInvalid, user } = renderForm();
 
     await fillRequired(user);
-    await user.type(screen.getByLabelText("Масоҳати умумӣ"), "50");
-    await user.type(screen.getByLabelText("Масоҳати зист"), "30");
-    await user.type(screen.getByLabelText("Масоҳати ошхона"), "25");
+    await user.type(screen.getByLabelText("Масоҳати умумӣ (м²)"), "50");
+    await user.type(screen.getByLabelText("Масоҳати зист (м²)"), "30");
+    await user.type(screen.getByLabelText("Масоҳати ошхона (м²)"), "25");
     await user.click(screen.getByRole("button", { name: "Нигоҳ доштан" }));
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(onInvalid).toHaveBeenCalledWith(
-      "Масоҳати зист: Ҷамъи масоҳати зист ва ошхона аз масоҳати умумӣ зиёд буда наметавонад"
+      "Масоҳати зист (м²): Ҷамъи масоҳати зист ва ошхона аз масоҳати умумӣ зиёд буда наметавонад"
     );
   });
 
@@ -335,11 +335,11 @@ describe("UnitForm — client-side validation", () => {
     const { onSubmit, onInvalid, user } = renderForm();
 
     await fillRequired(user);
-    await user.type(screen.getByLabelText("Масоҳати умумӣ"), "-5");
+    await user.type(screen.getByLabelText("Масоҳати умумӣ (м²)"), "-5");
     await user.click(screen.getByRole("button", { name: "Нигоҳ доштан" }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(onInvalid).toHaveBeenCalledWith("Масоҳати умумӣ: Қимат манфӣ буда наметавонад");
+    expect(onInvalid).toHaveBeenCalledWith("Масоҳати умумӣ (м²): Қимат манфӣ буда наметавонад");
   });
 
   it("rejects a reservation deadline in the past", async () => {
@@ -357,11 +357,11 @@ describe("UnitForm — client-side validation", () => {
     const { onSubmit, onInvalid, user } = renderForm();
 
     await fillRequired(user);
-    await user.type(screen.getByLabelText("Масоҳати умумӣ"), "12,5,7");
+    await user.type(screen.getByLabelText("Масоҳати умумӣ (м²)"), "12,5,7");
     await user.click(screen.getByRole("button", { name: "Нигоҳ доштан" }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(onInvalid).toHaveBeenCalledWith("Маълумот нодуруст аст. — Масоҳати умумӣ");
+    expect(onInvalid).toHaveBeenCalledWith("Маълумот нодуруст аст. — Масоҳати умумӣ (м²)");
   });
 });
 
