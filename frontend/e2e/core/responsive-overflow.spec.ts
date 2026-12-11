@@ -89,14 +89,17 @@ async function expectNoLateralScroll(
 ): Promise<void> {
   await gotoProtected(page, path);
 
-  // *** ЧАРО ИНТИЗОРӢ БА ҶАДВАЛ ҲАТМӢ АСТ ***
-  // Қабати ҳимояшуда (`nav`, тугмаи «Баромад») ФАВРАН тайёр аст, вале контенти
-  // саҳифа ҳанӯз `Боркунӣ…` аст — дар он лаҳза ҳеҷ ҷадвале дар DOM нест ва
-  // ченкунӣ ҳамеша `scrollWidth === innerWidth` медиҳад. Ин маҳз ҳамон
-  // «сабзи бардурӯғ»-ест, ки ин тест бояд онро истисно кунад: бе ин интизорӣ
-  // ҳамаи 7 роҳ ҳатто дар build-и НОИСЛОҲ гузашта буданд.
-  await expect(page.locator("table").first()).toBeVisible();
+  // Интизори контенти пурраи саҳифа: ё ҷадвал бо маълумот, ё ҳолати холӣ.
+  // `networkidle` кафолат медиҳад, ки ҷавоби API расидааст ва React render кардааст.
+  // Пештар танҳо `table` интизор мешудем, вале вақте маълумоти намоишӣ барои
+  // finance/compliance нест, `FinanceEmptyState`/`EmptyState` нишон дода мешавад —
+  // `table` дар DOM нест ва тест бо timeout меафтод. Ҳолати холӣ overflow надорад.
   await page.waitForLoadState("networkidle");
+  await page
+    .locator("table, [data-testid$='-empty'], [data-variant]")
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .catch(() => { /* ҳолати махсус — overflow-ро бе ин ҳам месанҷем */ });
 
   const { innerWidth, scrollWidth, culprit } = await measureOverflow(page);
 

@@ -187,6 +187,7 @@ const ENUM_GROUPS: Record<string, string[]> = {
   nodeType: ["phase", "category", "work_package", "milestone_group"],
   locationKind: ["project", "building", "block", "entrance", "floor", "unit", "zone"],
   zone: ["site", "foundation", "roof", "facade", "yard", "parking", "technical_room", "other"],
+  locationZone: ["site", "foundation", "roof", "facade", "yard", "parking", "technical_room", "other"],
   role: [
     "project_manager",
     "site_manager",
